@@ -127,6 +127,15 @@ public sealed class InspectorTriggersTests : IDisposable
     }
 
     [Fact]
+    public void TickingAWindowsEventAddsARowOnTheSystemLog()
+    {
+        Box("windows.event").IsChecked = true;
+
+        Assert.Equal(new EventTrigger("windows.event") { Log = "System" }, Saved[^1]);
+        Assert.Equal("System", _inspector.Triggers[^1].LogText);
+    }
+
+    [Fact]
     public void ANetworkRowPicksCableWifiOrAWifiName()
     {
         Box("network.connected").IsChecked = true;

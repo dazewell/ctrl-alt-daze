@@ -120,7 +120,7 @@ public sealed class WindowsEventTests : IDisposable
             throw new NotSupportedException();
     }
 
-    private TriggerService Service() => new([_source], _launcher, new Flows(this), _time, () => false, log: _log.Add);
+    private TriggerService Service(TriggerOptions? options = null) => new([_source], _launcher, new Flows(this), _time, () => false, log: _log.Add, options: options);
 
     private void Make(string id, params EventTrigger[] triggers) =>
         _flows[id] = Flow(Step("ok")) with { Id = id, Name = id, Triggers = new([.. triggers]) };
@@ -229,6 +229,35 @@ public sealed class WindowsEventTests : IDisposable
         await service.IdleAsync();
 
         Assert.Single(_history.Recent);
+    }
+
+    [Fact]
+    public async Task AFlowThatMakesWindowsLogItsOwnEventIsStoppedWithANoteInRuns()
+    {
+        Make("on-wake", Wake());
+        using var service = Service();
+        await ApplyAsync(service);
+
+        for (var i = 1; i <= 3; i++)
+        {
+            _eventLog.Write(WakeQuery, WakeXml);
+            await Completed(i);
+            await service.IdleAsync();
+            _time.Advance(TimeSpan.FromSeconds(11)); // past the cooldown: each one would start it again
+        }
+        _eventLog.Write(WakeQuery, WakeXml);
+        await service.IdleAsync();
+
+        Assert.Equal(4, _history.Recent.Count);
+        var note = _history.Recent.Single(r => r.Outcome == FlowOutcome.Cancelled);
+        Assert.Contains("the Windows event it waits for started it 3 times within 5 minutes", note.Nodes[0].Error, StringComparison.Ordinal);
+
+        // A quiet while and it runs again.
+        _time.Advance(TimeSpan.FromMinutes(6));
+        _eventLog.Write(WakeQuery, WakeXml);
+        await Completed(4);
+        await service.IdleAsync();
+        Assert.Equal(4, _history.Recent.Count(r => r.Outcome != FlowOutcome.Cancelled));
     }
 
     [Fact]

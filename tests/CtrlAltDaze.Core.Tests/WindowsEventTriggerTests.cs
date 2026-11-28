@@ -51,16 +51,30 @@ public class WindowsEventTriggerTests
     [InlineData("{ on: windows.event, log: 'Sys<tem', eventId: 1 }", "isn't a Windows log name")]
     [InlineData("{ on: windows.event, log: System, source: \"a'b\" }", "isn't a source name")]
     [InlineData("{ on: windows.event, log: System, eventId: 70000 }", "0 to 65535")]
-    [InlineData("{ on: windows.event, log: System, eventId: one }", "isn't a number")]
     [InlineData("{ on: windows.event, log: System, eventId: 1, query: '*' }", "not both")]
     [InlineData("{ on: windows.event, log: System, query: '<QueryList><Query/></QueryList>' }", "names its own log")]
     [InlineData("{ on: session.lock, log: System }", "only go with windows.event")]
     [InlineData("{ on: session.lock, eventId: 1 }", "only go with windows.event")]
-    public void AWrongWindowsEventIsAProblemOnThatTriggerOnly(string trigger, string expected)
+    public void AWindowsEventThatDoesNotAddUpIsKeptAndTheValidatorSaysItIsIgnored(string trigger, string expected)
     {
         var load = ConfigYaml.Load(Head + $"      - {trigger}\n      - {{ on: session.unlock }}\n");
 
-        Assert.Contains(load.Problems, p => p.Message.Contains(expected, StringComparison.Ordinal));
+        // Kept as written (the editor saves a half-filled row): a reload and the next save must not lose it.
+        Assert.Empty(load.Problems);
+        Assert.Equal(2, load.Config!.Flows[0].Triggers.Count);
+        Assert.Equal(load.Config, ConfigYaml.Load(ConfigYaml.Save(load.Config)).Config);
+        var problem = Assert.Single(ConfigValidator.Validate(load.Config), p => p.Path == "flows.wake.triggers[0]");
+        Assert.Equal(Severity.Warning, problem.Severity);
+        Assert.Contains(expected, problem.Message, StringComparison.Ordinal);
+        Assert.Contains("This trigger is ignored.", problem.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnEventIdThatIsNotANumberIsAProblemOnThatTriggerOnly()
+    {
+        var load = ConfigYaml.Load(Head + "      - { on: windows.event, log: System, eventId: one }\n      - { on: session.unlock }\n");
+
+        Assert.Contains(load.Problems, p => p.Message.Contains("isn't a number", StringComparison.Ordinal));
         Assert.Equal([new EventTrigger("session.unlock")], load.Config!.Flows[0].Triggers);
     }
 

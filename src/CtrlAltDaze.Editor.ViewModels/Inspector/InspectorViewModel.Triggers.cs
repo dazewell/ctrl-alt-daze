@@ -49,7 +49,7 @@ public sealed partial class InspectorViewModel
         if (on)
         {
             _openTrigger = flow.Triggers.Count;
-            EditFlow(f => f with { Triggers = [.. f.Triggers, new EventTrigger(name)] });
+            EditFlow(f => f with { Triggers = [.. f.Triggers, WhenThisRuns.NewEvent(name)] });
         }
         else
             EditFlow(f => f with { Triggers = [.. f.Triggers.Where(t => t is not EventTrigger e || e.Name != name)] });

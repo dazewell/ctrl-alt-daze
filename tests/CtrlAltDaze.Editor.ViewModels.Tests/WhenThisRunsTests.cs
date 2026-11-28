@@ -73,7 +73,10 @@ public sealed class WhenThisRunsTests
         Assert.Equal(new EventTrigger("windows.event") { Log = "System" }, picked); // the usual log is filled in
         picked = WhenThisRuns.WithEventId(WhenThisRuns.WithSource(picked, " Microsoft-Windows-Kernel-Power "), " 42 ");
         Assert.Equal(new EventTrigger("windows.event") { Log = "System", Source = "Microsoft-Windows-Kernel-Power", EventId = 42 }, picked);
-        Assert.Null(((EventTrigger)WhenThisRuns.WithEventId(picked, "x")).EventId);
+        Assert.Equal(42, ((EventTrigger)WhenThisRuns.WithEventId(picked, "4x")).EventId); // a typo keeps the number: never "any event"
+        Assert.Null(((EventTrigger)WhenThisRuns.WithEventId(picked, " ")).EventId);
+        Assert.Equal(new EventTrigger("windows.event") { Log = "System" }, WhenThisRuns.NewEvent("windows.event"));
+        Assert.Equal(new EventTrigger("session.lock"), WhenThisRuns.NewEvent("session.lock"));
         Assert.Equal("*[System[EventID=1]]", ((EventTrigger)WhenThisRuns.WithQuery(picked, " *[System[EventID=1]] ")).Query);
         Assert.Equal(new EventTrigger("session.lock"), WhenThisRuns.WithLog(new EventTrigger("session.lock"), "System"));
     }

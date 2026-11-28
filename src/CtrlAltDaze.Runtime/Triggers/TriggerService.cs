@@ -16,6 +16,14 @@ public sealed record TriggerOptions(TimeSpan Debounce, TimeSpan Cooldown, TimeSp
 
     public TimeSpan FileStartWindow { get; init; } = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// A Windows event trigger may start its flow this often within <see cref="WindowsEventStartWindow"/> (D-160): a flow whose own steps
+    /// make Windows log the event it waits for (a service restart, a driver) would otherwise start again after every cooldown.
+    /// </summary>
+    public int WindowsEventStartLimit { get; init; } = 3;
+
+    public TimeSpan WindowsEventStartWindow { get; init; } = TimeSpan.FromMinutes(5);
+
     public static TriggerOptions Default { get; } = new(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(5));
 }
 
@@ -42,8 +50,8 @@ public sealed class TriggerService : IDisposable
     private readonly Dictionary<(string Name, string? Kind, string? Detail), long> _lastEvent = [];
     private readonly Dictionary<(Subscription Subscription, string? Kind, string? Detail), long> _lastStart = [];
     private readonly HashSet<ITriggerSource> _started = [];
-    private readonly Dictionary<string, Queue<long>> _fileStarts = [];
-    private readonly Dictionary<string, long> _fileNoted = [];
+    private readonly Dictionary<(string Flow, bool Windows), Queue<long>> _fileStarts = [];
+    private readonly Dictionary<(string Flow, bool Windows), long> _fileNoted = [];
 
     private Dictionary<string, List<Subscription>> _byEvent = [];
     private bool _disposed;
@@ -146,9 +154,9 @@ public sealed class TriggerService : IDisposable
             foreach (var key in _lastStart.Keys.Where(k => !live.Contains(k.Subscription)).ToList())
                 _lastStart.Remove(key);
             var liveFlows = live.Select(s => s.FlowId).ToHashSet();
-            foreach (var key in _fileStarts.Keys.Where(k => !liveFlows.Contains(k)).ToList())
+            foreach (var key in _fileStarts.Keys.Where(k => !liveFlows.Contains(k.Flow)).ToList())
                 _fileStarts.Remove(key);
-            foreach (var key in _fileNoted.Keys.Where(k => !liveFlows.Contains(k)).ToList())
+            foreach (var key in _fileNoted.Keys.Where(k => !liveFlows.Contains(k.Flow)).ToList())
                 _fileNoted.Remove(key);
             configured = [.. _sources.OfType<IConfiguredTriggerSource>().Select(s =>
                 (s, (IReadOnlyList<EventTrigger>)[.. s.Events.Where(table.ContainsKey).SelectMany(n => table[n]).Select(x => x.Trigger).Distinct()]))];
@@ -312,24 +320,29 @@ public sealed class TriggerService : IDisposable
             // condition, flow and chain checks, so an event that started nothing doesn't eat the cooldown.
             var tooBusy = false;
             var firstRefusal = false;
+            var windows = TriggerText.IsWindowsEvent(e.Name);
+            var limit = windows ? _options.WindowsEventStartLimit : _options.FileStartLimit;
+            var window = windows ? _options.WindowsEventStartWindow : _options.FileStartWindow;
             lock (_lock)
             {
                 var now = _time.GetTimestamp();
                 if (InCooldown(subscription, e, now))
                     return;
-                if (TriggerText.IsFileEvent(e.Name))
+                if (TriggerText.IsFileEvent(e.Name) || windows)
                 {
-                    // Distinct file names slip past the per-file cooldown, so a flow that writes into its own folder is stopped by count.
-                    if (!_fileStarts.TryGetValue(flowId, out var starts))
-                        _fileStarts[flowId] = starts = [];
-                    while (starts.Count > 0 && _time.GetElapsedTime(starts.Peek(), now) >= _options.FileStartWindow)
+                    // Distinct file names slip past the per-file cooldown, so a flow that writes into its own folder is stopped by count;
+                    // a flow that makes Windows log its own event would start after every cooldown, so it is counted too.
+                    var key = (flowId, windows);
+                    if (!_fileStarts.TryGetValue(key, out var starts))
+                        _fileStarts[key] = starts = [];
+                    while (starts.Count > 0 && _time.GetElapsedTime(starts.Peek(), now) >= window)
                         starts.Dequeue();
-                    if (starts.Count >= _options.FileStartLimit)
+                    if (starts.Count >= limit)
                     {
                         tooBusy = true;
-                        firstRefusal = !_fileNoted.TryGetValue(flowId, out var noted) || _time.GetElapsedTime(noted, now) >= _options.FileStartWindow;
+                        firstRefusal = !_fileNoted.TryGetValue(key, out var noted) || _time.GetElapsedTime(noted, now) >= window;
                         if (firstRefusal)
-                            _fileNoted[flowId] = now;
+                            _fileNoted[key] = now;
                     }
                     else
                         starts.Enqueue(now);
@@ -339,11 +352,14 @@ public sealed class TriggerService : IDisposable
             }
             if (tooBusy)
             {
-                var note = $"Didn't run {called.Name}: changes in the folder it watches started it {_options.FileStartLimit} times within a minute, so this one stopped. " +
-                    "If the flow writes into that folder, watch another folder or add a filter.";
+                var note = windows
+                    ? $"Didn't run {called.Name}: the Windows event it waits for started it {limit} times within {window.TotalMinutes:0} minutes, so this one stopped. " +
+                        "If the flow's own steps make Windows log that event, wait for a narrower one (a source and an event ID)."
+                    : $"Didn't run {called.Name}: changes in the folder it watches started it {limit} times within a minute, so this one stopped. " +
+                        "If the flow writes into that folder, watch another folder or add a filter.";
                 _log($"trigger: {flowId}: {e.Name} not started: {note}");
                 if (firstRefusal)
-                    _launcher.RecordNotStarted(flow, TriggerText.Describe(subscription.Trigger), note); // a loop through the disk is invisible otherwise: say it in Runs
+                    _launcher.RecordNotStarted(flow, TriggerText.Describe(subscription.Trigger), note); // a loop through the disk or the log is invisible otherwise: say it in Runs
                 return;
             }
             var text = TriggerText.Describe(subscription.Trigger);

@@ -75,11 +75,11 @@ internal static class TriggerMapper
                     return (null, $"eventId \"{idText}\" isn't a number.");
                 eventId = id;
             }
+            // Log, source, eventId and query are kept as written even when they don't add up (the editor saves a row half filled):
+            // the validator warns and the runtime skips such a trigger, and the next save writes it back instead of losing it.
             var log = TriggerText.Trimmed(d.Log);
             var source = TriggerText.Trimmed(d.Source);
             var query = TriggerText.Trimmed(d.Query);
-            if (TriggerText.WindowsEventProblem(name, log, source, eventId, query) is { } windowsProblem)
-                return (null, windowsProblem);
             if (name == EngineStartTrigger.Name)
                 return (new EngineStartTrigger { Only = only }, null);
             return TriggerText.IsEvent(name)

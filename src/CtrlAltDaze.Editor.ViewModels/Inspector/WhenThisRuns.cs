@@ -185,11 +185,16 @@ public static class WhenThisRuns
     public static Trigger WithSource(Trigger t, string? source) =>
         t is EventTrigger e && TriggerText.IsWindowsEvent(e.Name) ? e with { Source = TriggerText.Trimmed(source) } : t;
 
-    /// <summary>The event's number; empty or not a number = any number.</summary>
+    /// <summary>The event's number; empty = any number. Text that isn't a number keeps the number there was, so a typo never widens the trigger to every event.</summary>
     public static Trigger WithEventId(Trigger t, string? id) =>
-        t is EventTrigger e && TriggerText.IsWindowsEvent(e.Name)
-            ? e with { EventId = int.TryParse(id?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null }
-            : t;
+        t is not EventTrigger e || !TriggerText.IsWindowsEvent(e.Name) ? t
+        : string.IsNullOrWhiteSpace(id) ? e with { EventId = null }
+        : int.TryParse(id.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? e with { EventId = n }
+        : t;
+
+    /// <summary>A new row for an event: a Windows event starts on the System log, the one Event Viewer opens first.</summary>
+    public static EventTrigger NewEvent(string name, string? only = null) =>
+        TriggerText.IsWindowsEvent(name) ? new EventTrigger(name) { Only = only, Log = "System" } : new EventTrigger(name) { Only = only };
 
     /// <summary>A query instead of source and number (an XPath, or a pasted &lt;QueryList&gt;); empty = none.</summary>
     public static Trigger WithQuery(Trigger t, string? query) =>
@@ -366,8 +371,7 @@ public static class WhenThisRuns
         : t is EventTrigger d && TriggerText.IsDeviceEvent(d.Name) && TriggerText.IsDeviceEvent(name) ? d with { Name = name }
         : t is EventTrigger f && TriggerText.IsFlowEvent(f.Name) && TriggerText.IsFlowEvent(name) ? f with { Name = name }
         : t is EventTrigger g && TriggerText.IsFileEvent(g.Name) && TriggerText.IsFileEvent(name) ? g with { Name = name }
-        : TriggerText.IsWindowsEvent(name) && t is EventTrigger or EngineStartTrigger ? new EventTrigger(name) { Only = t.Only, Log = "System" }
-        : t is EventTrigger or EngineStartTrigger ? new EventTrigger(name) { Only = t.Only }
+        : t is EventTrigger or EngineStartTrigger ? NewEvent(name, t.Only)
         : t;
 
     /// <summary>Any connection, Wi-Fi or cable; leaving Wi-Fi drops the network name.</summary>
