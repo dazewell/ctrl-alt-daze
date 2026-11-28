@@ -36,7 +36,7 @@ public static class WhenThisRuns
     private static List<EventGroup> BuildGroups()
     {
         (string Title, string[] Prefixes)[] groups =
-            [("Session", ["session."]), ("Power", ["power."]), ("Devices", ["device."]), ("Sound and screens", ["audio.", "display."]), ("Network", ["network."]), ("Flows", ["flow."]), ("Files", ["file."])];
+            [("Session", ["session."]), ("Power", ["power."]), ("Devices", ["device."]), ("Sound and screens", ["audio.", "display."]), ("Network", ["network."]), ("Flows", ["flow."]), ("Files", ["file."]), ("Windows", ["windows."])];
         var rest = TriggerText.Events.ToList();
         var result = new List<EventGroup>();
         foreach (var (title, prefixes) in groups)
@@ -77,6 +77,7 @@ public static class WhenThisRuns
             EventTrigger e when TriggerText.IsFlowEvent(e.Name) && TriggerText.FlowFilter(e.Flow) is { } id =>
                 $"When '{flowName?.Invoke(id) ?? id}' {(e.Name == "flow.failed" ? "fails" : "finishes")}",
             EventTrigger e when TriggerText.IsFileEvent(e.Name) => File(e),
+            EventTrigger e when TriggerText.IsWindowsEvent(e.Name) => WindowsEvent(e),
             EventTrigger e => TriggerText.IsNetworkEvent(e.Name) ? Network(e) : e.Device is { Length: > 0 } ? Device(e) : Event(e.Name),
             EngineStartTrigger => Event(EngineStartTrigger.Name),
             _ => "Starts by itself",
@@ -111,6 +112,7 @@ public static class WhenThisRuns
         "file.created" => "When a file appears in a folder",
         "file.changed" => "When a file in a folder changes",
         "file.deleted" => "When a file in a folder is removed",
+        TriggerText.WindowsEvent => "When Windows logs an event",
         _ => "When " + TriggerText.EventLabel(name), // a source added later reads passably until its sentence is written here
     };
 
@@ -157,6 +159,41 @@ public static class WhenThisRuns
         var text = $"When {verb} '{(name.Length > 0 ? name : written)}'";
         return TriggerText.Trimmed(e.Filter) is { } filter ? $"{text} ({filter})" : text;
     }
+
+    /// <summary>"When Windows logs event 1 from 'Microsoft-Windows-Power-Troubleshooter'", "When Windows logs a matching event in 'System'".</summary>
+    public static string WindowsEvent(EventTrigger e)
+    {
+        var log = TriggerText.Trimmed(e.Log);
+        var where = log is null ? "" : $" in '{log}'";
+        if (TriggerText.Trimmed(e.Query) is not null)
+            return $"When Windows logs a matching event{where}";
+        var source = TriggerText.Trimmed(e.Source);
+        return (source, e.EventId) switch
+        {
+            ({ } s, { } id) => string.Create(CultureInfo.InvariantCulture, $"When Windows logs event {id} from '{s}'"),
+            ({ } s, null) => $"When Windows logs an event from '{s}'",
+            (null, { } id) => string.Create(CultureInfo.InvariantCulture, $"When Windows logs event {id}{where}"),
+            _ => Event(e.Name),
+        };
+    }
+
+    /// <summary>The log a Windows event watches (System, Application…); empty = none yet.</summary>
+    public static Trigger WithLog(Trigger t, string? log) =>
+        t is EventTrigger e && TriggerText.IsWindowsEvent(e.Name) ? e with { Log = TriggerText.Trimmed(log) } : t;
+
+    /// <summary>The source (provider) a Windows event comes from; empty = any.</summary>
+    public static Trigger WithSource(Trigger t, string? source) =>
+        t is EventTrigger e && TriggerText.IsWindowsEvent(e.Name) ? e with { Source = TriggerText.Trimmed(source) } : t;
+
+    /// <summary>The event's number; empty or not a number = any number.</summary>
+    public static Trigger WithEventId(Trigger t, string? id) =>
+        t is EventTrigger e && TriggerText.IsWindowsEvent(e.Name)
+            ? e with { EventId = int.TryParse(id?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null }
+            : t;
+
+    /// <summary>A query instead of source and number (an XPath, or a pasted &lt;QueryList&gt;); empty = none.</summary>
+    public static Trigger WithQuery(Trigger t, string? query) =>
+        t is EventTrigger e && TriggerText.IsWindowsEvent(e.Name) ? e with { Query = TriggerText.Trimmed(query) } : t;
 
     /// <summary>The folder a file event watches, as written; empty = none yet. Other events keep the trigger as it is.</summary>
     public static Trigger WithFolder(Trigger t, string? folder) =>
@@ -329,6 +366,7 @@ public static class WhenThisRuns
         : t is EventTrigger d && TriggerText.IsDeviceEvent(d.Name) && TriggerText.IsDeviceEvent(name) ? d with { Name = name }
         : t is EventTrigger f && TriggerText.IsFlowEvent(f.Name) && TriggerText.IsFlowEvent(name) ? f with { Name = name }
         : t is EventTrigger g && TriggerText.IsFileEvent(g.Name) && TriggerText.IsFileEvent(name) ? g with { Name = name }
+        : TriggerText.IsWindowsEvent(name) && t is EventTrigger or EngineStartTrigger ? new EventTrigger(name) { Only = t.Only, Log = "System" }
         : t is EventTrigger or EngineStartTrigger ? new EventTrigger(name) { Only = t.Only }
         : t;
 

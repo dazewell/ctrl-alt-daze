@@ -809,6 +809,7 @@ public static partial class ConfigValidator
                     EventTrigger e when TriggerText.DeviceFilterProblem(e.Name, e.Device) is { } deviceProblem => deviceProblem,
                     EventTrigger e when TriggerText.FlowFilterProblem(e.Name, e.Flow, flow.Id) is { } flowProblem => flowProblem,
                     EventTrigger e when TriggerText.FileFilterProblem(e.Name, e.Path, e.Filter) is { } fileProblem => fileProblem,
+                    EventTrigger e when TriggerText.WindowsEventProblem(e.Name, e.Log, e.Source, e.EventId, e.Query) is { } windowsProblem => windowsProblem,
                     EventTrigger e when TriggerText.FlowFilter(e.Flow) is { } id && calls(id) is null =>
                         $"{id} isn't there anymore. Pick another flow.",
                     EventTrigger { Device: { } sound } e when TriggerText.IsAudioEvent(e.Name) && !library.Contains(LibraryKind.Audio, sound) =>

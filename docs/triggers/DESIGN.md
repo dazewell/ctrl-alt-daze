@@ -15,5 +15,5 @@ and UX §5.4/§5.9; the why is D-107. This file keeps only what is **not built o
 
 ## Not verified live (needs the user's PC; the PR lists how)
 Real USB/Bluetooth plug and unplug, a Wi-Fi switch (with and without `ssid:`), default-sound-device and display changes, lock/unlock
-and sleep/resume, AC/battery; a schedule firing at its time and a missed run after sleep; a prompt on screen (no focus steal,
+and sleep/resume, AC/battery; `windows.event` on a real wake (Power-Troubleshooter 1); a schedule firing at its time and a missed run after sleep; a prompt on screen (no focus steal,
 timeout, controller); the editor card with Narrator.

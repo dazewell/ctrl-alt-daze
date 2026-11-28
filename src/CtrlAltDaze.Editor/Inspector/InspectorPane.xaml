@@ -874,6 +874,15 @@
                                                  Header="Folder" PlaceholderText="C:\Users\you\Downloads" AutomationProperties.Name="Folder to watch" />
                                         <TextBox Text="{x:Bind FilterText, Mode=TwoWay}" Visibility="{x:Bind IsFileEvent}"
                                                  Header="File names" PlaceholderText="Any file, or like *.pdf" AutomationProperties.Name="File names" />
+                                        <TextBox Text="{x:Bind LogText, Mode=TwoWay}" Visibility="{x:Bind IsWindowsEvent}"
+                                                 Header="Windows log" PlaceholderText="System" AutomationProperties.Name="Windows log" />
+                                        <TextBox Text="{x:Bind SourceText, Mode=TwoWay}" Visibility="{x:Bind IsWindowsEvent}"
+                                                 Header="Source" PlaceholderText="Any source, or like Microsoft-Windows-Power-Troubleshooter" AutomationProperties.Name="Event source" />
+                                        <TextBox Text="{x:Bind EventIdText, Mode=TwoWay}" Visibility="{x:Bind IsWindowsEvent}"
+                                                 Header="Event ID" PlaceholderText="Any number" InputScope="Number" AutomationProperties.Name="Event ID" />
+                                        <TextBox Text="{x:Bind QueryText, Mode=TwoWay}" Visibility="{x:Bind IsWindowsEvent}"
+                                                 Header="Or a query (Event Viewer XML or Task Scheduler)" PlaceholderText="*[System[EventID=1]]"
+                                                 AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="Event query" />
                                         <ComboBox ItemsSource="{x:Bind FlowNames}" SelectedIndex="{x:Bind FlowChoice, Mode=TwoWay}"
                                                   Visibility="{x:Bind IsFlowEvent}" HorizontalAlignment="Stretch" Header="Which flow" AutomationProperties.Name="Which flow" />
                                         <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.OnlyNames}" SelectedIndex="{x:Bind OnlyIndex, Mode=TwoWay}"

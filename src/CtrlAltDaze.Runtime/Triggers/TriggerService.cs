@@ -109,6 +109,11 @@ public sealed class TriggerService : IDisposable
                     _log($"trigger: {flow.Id}: {fileProblem} skipped"); // the validator calls it ignored too
                     continue;
                 }
+                if (TriggerText.WindowsEventProblem(trigger.Name, trigger.Log, trigger.Source, trigger.EventId, trigger.Query) is { } windowsProblem)
+                {
+                    _log($"trigger: {flow.Id}: {windowsProblem} skipped"); // the validator calls it ignored too
+                    continue;
+                }
                 if (!known.Contains(trigger.Name))
                 {
                     _log($"trigger: {flow.Id}: {trigger.Name} has no source in this build; skipped");
@@ -178,7 +183,7 @@ public sealed class TriggerService : IDisposable
                 return;
             var now = _time.GetTimestamp();
             // Debounce per name and detail: a connection to another Wi-Fi doesn't swallow the one a trigger waits for.
-            var debounceKey = (e.Name, e.Kind, e.Detail);
+            var debounceKey = (e.Name, e.Kind, KeyDetail(e));
             var seen = _lastEvent.TryGetValue(debounceKey, out var last);
             _lastEvent[debounceKey] = now;
             if (seen && _time.GetElapsedTime(last, now) < _options.Debounce)
@@ -330,7 +335,7 @@ public sealed class TriggerService : IDisposable
                         starts.Enqueue(now);
                 }
                 if (!tooBusy)
-                    _lastStart[(subscription, e.Kind, e.Detail)] = now;
+                    _lastStart[(subscription, e.Kind, KeyDetail(e))] = now;
             }
             if (tooBusy)
             {
@@ -372,6 +377,9 @@ public sealed class TriggerService : IDisposable
             && (TriggerText.ResolveFolder(trigger.Path, out _) is not { } folder || !string.Equals(folder, e.Kind, StringComparison.OrdinalIgnoreCase)
                 || !TriggerText.FilterMatches(TriggerText.Trimmed(trigger.Filter), e.File ?? "")))
             return false;
+        // A Windows event: the subscription (log + query) it came through.
+        if (TriggerText.IsWindowsEvent(e.Name) && !string.Equals(TriggerText.WindowsEventKey(trigger), e.Kind, StringComparison.Ordinal))
+            return false;
         // A flow filter names the ended flow's id (Kind), read as every flow reference is: trimmed.
         if (TriggerText.FlowFilter(trigger.Flow) is { } flowId && !string.Equals(flowId, e.Kind, StringComparison.Ordinal))
             return false;
@@ -393,7 +401,13 @@ public sealed class TriggerService : IDisposable
 
     /// <summary>Under the lock.</summary>
     private bool InCooldown(Subscription subscription, TriggerEvent e, long now) =>
-        _lastStart.TryGetValue((subscription, e.Kind, e.Detail), out var started) && _time.GetElapsedTime(started, now) < _options.Cooldown;
+        _lastStart.TryGetValue((subscription, e.Kind, KeyDetail(e)), out var started) && _time.GetElapsedTime(started, now) < _options.Cooldown;
+
+    /// <summary>
+    /// The detail debounce and cooldown are kept by: a connection or device is its own thing, but a Windows event's data (times,
+    /// counters) differs on every event, so a Windows event counts once per subscription.
+    /// </summary>
+    private static string? KeyDetail(TriggerEvent e) => TriggerText.IsWindowsEvent(e.Name) ? null : e.Detail;
 
     private bool Guarded(ITriggerSource source, string what, Action action)
     {
