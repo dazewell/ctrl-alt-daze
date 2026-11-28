@@ -49,7 +49,7 @@ public sealed partial class InspectorViewModel
         if (on)
         {
             _openTrigger = flow.Triggers.Count;
-            EditFlow(f => f with { Triggers = [.. f.Triggers, new EventTrigger(name)] });
+            EditFlow(f => f with { Triggers = [.. f.Triggers, WhenThisRuns.NewEvent(name)] });
         }
         else
             EditFlow(f => f with { Triggers = [.. f.Triggers.Where(t => t is not EventTrigger e || e.Name != name)] });
@@ -192,6 +192,11 @@ public sealed partial class TriggerRowViewModel : ObservableObject
                 FlowChoice = TriggerText.IsFlowEvent(e.Name) ? Math.Max(0, Array.IndexOf(_flowIds, TriggerText.FlowFilter(e.Flow) ?? "")) : 0;
                 FolderText = TriggerText.IsFileEvent(e.Name) ? e.Path ?? "" : "";
                 FilterText = TriggerText.IsFileEvent(e.Name) ? e.Filter ?? "" : "";
+                var windows = TriggerText.IsWindowsEvent(e.Name);
+                LogText = windows ? e.Log ?? "" : "";
+                SourceText = windows ? e.Source ?? "" : "";
+                EventIdText = windows ? e.EventId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "" : "";
+                QueryText = windows ? e.Query ?? "" : "";
                 break;
             case EngineStartTrigger:
                 EventIndex = 0;
@@ -269,6 +274,25 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     /// <summary>The file name pattern (like *.pdf); empty = any file.</summary>
     [ObservableProperty]
     public partial string FilterText { get; set; } = "";
+
+    /// <summary>A Windows event: the log, source, number and query boxes show.</summary>
+    public bool IsWindowsEvent => Trigger is EventTrigger e && TriggerText.IsWindowsEvent(e.Name);
+
+    /// <summary>The Windows log to watch (System, Application…); empty with a pasted &lt;QueryList&gt;.</summary>
+    [ObservableProperty]
+    public partial string LogText { get; set; } = "";
+
+    /// <summary>The event's source (provider); empty = any.</summary>
+    [ObservableProperty]
+    public partial string SourceText { get; set; } = "";
+
+    /// <summary>The event's number; empty = any.</summary>
+    [ObservableProperty]
+    public partial string EventIdText { get; set; } = "";
+
+    /// <summary>A query instead of source and number; empty = none.</summary>
+    [ObservableProperty]
+    public partial string QueryText { get; set; } = "";
 
     /// <summary>Time of day for "At a time" and "Once".</summary>
     public bool HasTime => Trigger is AtTrigger or OnceTrigger;
@@ -404,6 +428,14 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     partial void OnFolderTextChanged(string value) => Edit(t => WhenThisRuns.WithFolder(t, value));
 
     partial void OnFilterTextChanged(string value) => Edit(t => WhenThisRuns.WithFilter(t, value));
+
+    partial void OnLogTextChanged(string value) => Edit(t => WhenThisRuns.WithLog(t, value));
+
+    partial void OnSourceTextChanged(string value) => Edit(t => WhenThisRuns.WithSource(t, value));
+
+    partial void OnEventIdTextChanged(string value) => Edit(t => WhenThisRuns.WithEventId(t, value));
+
+    partial void OnQueryTextChanged(string value) => Edit(t => WhenThisRuns.WithQuery(t, value));
 
     partial void OnFlowChoiceChanged(int value) => Edit(t => WhenThisRuns.WithFlow(t, value > 0 && value < _flowIds.Length ? _flowIds[value] : null));
 

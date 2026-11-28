@@ -199,6 +199,14 @@ public sealed class TriggerDocument
 
     public string? Filter { get; set; }
 
+    public string? Log { get; set; }
+
+    public string? Source { get; set; }
+
+    public string? EventId { get; set; }
+
+    public string? Query { get; set; }
+
     public string? IfMissed { get; set; }
 
     public string? Grace { get; set; }

@@ -68,10 +68,22 @@ internal static class TriggerMapper
             var pattern = TriggerText.Trimmed(d.Filter);
             if (TriggerText.FileFilterProblem(name, folder, pattern) is { } fileProblem)
                 return (null, fileProblem);
+            int? eventId = null;
+            if (TriggerText.Trimmed(d.EventId) is { } idText)
+            {
+                if (!int.TryParse(idText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id))
+                    return (null, $"eventId \"{idText}\" isn't a number.");
+                eventId = id;
+            }
+            // Log, source, eventId and query are kept as written even when they don't add up (the editor saves a row half filled):
+            // the validator warns and the runtime skips such a trigger, and the next save writes it back instead of losing it.
+            var log = TriggerText.Trimmed(d.Log);
+            var source = TriggerText.Trimmed(d.Source);
+            var query = TriggerText.Trimmed(d.Query);
             if (name == EngineStartTrigger.Name)
                 return (new EngineStartTrigger { Only = only }, null);
             return TriggerText.IsEvent(name)
-                ? (new EventTrigger(name) { Only = only, Ssid = ssid, Via = via, Device = device, Flow = flow, Path = folder, Filter = pattern }, null)
+                ? (new EventTrigger(name) { Only = only, Ssid = ssid, Via = via, Device = device, Flow = flow, Path = folder, Filter = pattern, Log = log, Source = source, EventId = eventId, Query = query }, null)
                 : (null, $"\"{name}\" isn't an event I know ({string.Join(", ", TriggerText.Events)}, {EngineStartTrigger.Name}).");
         }
 
@@ -165,7 +177,8 @@ internal static class TriggerMapper
             },
             OnceTrigger once => new TriggerDocument { Once = TriggerText.FormatDateTime(once.When) },
             EngineStartTrigger => new TriggerDocument { On = EngineStartTrigger.Name },
-            EventTrigger e => new TriggerDocument { On = e.Name, Ssid = e.Ssid, Via = e.Via is { } via ? TriggerText.ViaText(via) : null, Device = e.Device, Flow = e.Flow, Path = e.Path, Filter = e.Filter },
+            EventTrigger e => new TriggerDocument { On = e.Name, Ssid = e.Ssid, Via = e.Via is { } via ? TriggerText.ViaText(via) : null, Device = e.Device, Flow = e.Flow, Path = e.Path, Filter = e.Filter,
+                Log = e.Log, Source = e.Source, EventId = e.EventId?.ToString(System.Globalization.CultureInfo.InvariantCulture), Query = e.Query },
             _ => new TriggerDocument(),
         };
         document.Only = trigger.Only;

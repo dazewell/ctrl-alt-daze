@@ -60,6 +60,28 @@ public sealed class WhenThisRunsTests
     }
 
     [Fact]
+    public void WindowsEventSentencesSayWhatWindowsLogsAndTheEditsFillTheTrigger()
+    {
+        Assert.Equal("When Windows logs an event", WhenThisRuns.Sentence(new EventTrigger("windows.event") { Log = "System" }));
+        Assert.Equal("When Windows logs event 1 from 'Microsoft-Windows-Power-Troubleshooter'",
+            WhenThisRuns.Sentence(new EventTrigger("windows.event") { Log = "System", Source = "Microsoft-Windows-Power-Troubleshooter", EventId = 1 }));
+        Assert.Equal("When Windows logs event 6005 in 'System'", WhenThisRuns.Sentence(new EventTrigger("windows.event") { Log = "System", EventId = 6005 }));
+        Assert.Equal("When Windows logs a matching event", WhenThisRuns.Sentence(new EventTrigger("windows.event") { Query = "<QueryList/>" }));
+        Assert.Contains(WhenThisRuns.EventGroups, g => g.Title == "Windows" && g.Events.Count == 1);
+
+        var picked = WhenThisRuns.WithEvent(new EventTrigger("session.lock"), "windows.event");
+        Assert.Equal(new EventTrigger("windows.event") { Log = "System" }, picked); // the usual log is filled in
+        picked = WhenThisRuns.WithEventId(WhenThisRuns.WithSource(picked, " Microsoft-Windows-Kernel-Power "), " 42 ");
+        Assert.Equal(new EventTrigger("windows.event") { Log = "System", Source = "Microsoft-Windows-Kernel-Power", EventId = 42 }, picked);
+        Assert.Equal(42, ((EventTrigger)WhenThisRuns.WithEventId(picked, "4x")).EventId); // a typo keeps the number: never "any event"
+        Assert.Null(((EventTrigger)WhenThisRuns.WithEventId(picked, " ")).EventId);
+        Assert.Equal(new EventTrigger("windows.event") { Log = "System" }, WhenThisRuns.NewEvent("windows.event"));
+        Assert.Equal(new EventTrigger("session.lock"), WhenThisRuns.NewEvent("session.lock"));
+        Assert.Equal("*[System[EventID=1]]", ((EventTrigger)WhenThisRuns.WithQuery(picked, " *[System[EventID=1]] ")).Query);
+        Assert.Equal(new EventTrigger("session.lock"), WhenThisRuns.WithLog(new EventTrigger("session.lock"), "System"));
+    }
+
+    [Fact]
     public void FileEventSentencesNameTheFolderAndTheEditsKeepItAcrossTheThreeEvents()
     {
         Assert.Equal("When a file appears in a folder", WhenThisRuns.Sentence(new EventTrigger("file.created")));

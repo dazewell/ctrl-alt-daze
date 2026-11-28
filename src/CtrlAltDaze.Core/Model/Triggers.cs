@@ -97,6 +97,21 @@ public sealed record EventTrigger(string Name) : Trigger
 
     /// <summary><c>filter:</c> (T26.5) on a file event: a file name pattern with <c>*</c> and <c>?</c> (like <c>*.pdf</c>). Null = any name.</summary>
     public string? Filter { get; init; }
+
+    /// <summary><c>log:</c> on <c>windows.event</c>: the Windows log to watch (System, Application, or a full channel name). Null with a pasted <c>&lt;QueryList&gt;</c>.</summary>
+    public string? Log { get; init; }
+
+    /// <summary><c>source:</c> on <c>windows.event</c>: the event's provider (like Microsoft-Windows-Power-Troubleshooter). Null = any source.</summary>
+    public string? Source { get; init; }
+
+    /// <summary><c>eventId:</c> on <c>windows.event</c>: the event's number. Null = any number.</summary>
+    public int? EventId { get; init; }
+
+    /// <summary>
+    /// <c>query:</c> on <c>windows.event</c>, instead of source and eventId: an XPath like Event Viewer's XML tab
+    /// (<c>*[System[EventID=1]]</c>, with <c>log</c>), or a whole <c>&lt;QueryList&gt;</c> pasted from Task Scheduler (names its own log).
+    /// </summary>
+    public string? Query { get; init; }
 }
 
 /// <summary>The kind of connection a network event is about (<c>via:</c>); each connection raises its own event.</summary>
@@ -120,6 +135,7 @@ public static class TriggerText
         "display.off", "display.on", "session.away", "session.back",
         "flow.finished", "flow.failed",
         "file.created", "file.changed", "file.deleted",
+        TriggerText.WindowsEvent,
     ];
 
     /// <summary>
@@ -268,6 +284,74 @@ public static class TriggerText
         return p == filter.Length;
     }
 
+    /// <summary><c>windows.event</c>: an event Windows writes to one of its logs (what Task Scheduler's "On an event" reads).</summary>
+    public const string WindowsEvent = "windows.event";
+
+    public static bool IsWindowsEvent(string? name) => name == WindowsEvent;
+
+    /// <summary>Longest <c>query:</c>, <c>log:</c> and <c>source:</c>.</summary>
+    public const int MaxQueryLength = 4096, MaxLogLength = 256;
+
+    private static readonly System.Buffers.SearchValues<char> NotInLog = System.Buffers.SearchValues.Create("<>&'\"*?|");
+
+    private static readonly System.Buffers.SearchValues<char> NotInSource = System.Buffers.SearchValues.Create("<>&'\"[]");
+
+    /// <summary>Whether a query is a whole pasted <c>&lt;QueryList&gt;</c> (it names its own log), not one XPath.</summary>
+    public static bool IsQueryList(string? query) => Trimmed(query)?.StartsWith("<QueryList", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Why log / source / eventId / query can't stand on this event, or null; the reader, validator and runtime say the same.</summary>
+    public static string? WindowsEventProblem(string name, string? log, string? source, int? eventId, string? query)
+    {
+        log = Trimmed(log);
+        source = Trimmed(source);
+        query = Trimmed(query);
+        if (!IsWindowsEvent(name))
+            return log is not null || source is not null || eventId is not null || query is not null
+                ? "log, source, eventId and query only go with windows.event." : null;
+        if (query is not null && query.Length > MaxQueryLength)
+            return $"query is at most {MaxQueryLength} characters.";
+        if (IsQueryList(query))
+            return log is not null || source is not null || eventId is not null
+                ? "A pasted <QueryList> names its own log; leave log, source and eventId out." : null;
+        if (log is null)
+            return "log names the Windows log to watch (like System or Application).";
+        if (log.Length > MaxLogLength || log.AsSpan().IndexOfAny(NotInLog) >= 0)
+            return $"{log} isn't a Windows log name (like System, Application or Microsoft-Windows-Diagnostics-Performance/Operational).";
+        if (string.Equals(log, "Security", StringComparison.OrdinalIgnoreCase))
+            return "The Security log can only be read as an administrator, and Ctrl Alt Daze never runs as one. Pick another log.";
+        if (query is not null)
+            return source is not null || eventId is not null ? "Use source and eventId, or a query, not both." : null;
+        if (source is null && eventId is null)
+            return "Say which events: a source, an event id, or both (or write a query).";
+        if (source is not null && (source.Length > MaxLogLength || source.AsSpan().IndexOfAny(NotInSource) >= 0))
+            return $"{source} isn't a source name (like Microsoft-Windows-Power-Troubleshooter).";
+        return eventId is < 0 or > 65535 ? "eventId is a number from 0 to 65535." : null;
+    }
+
+    /// <summary>
+    /// What a <c>windows.event</c> trigger subscribes to: the log (null for a pasted <c>&lt;QueryList&gt;</c>) and the query Windows
+    /// gets. Source and eventId become <c>*[System[Provider[@Name='…'] and EventID=…]]</c>. Null when the trigger has a problem.
+    /// </summary>
+    public static (string? Log, string Query)? WindowsEventQuery(EventTrigger e)
+    {
+        if (!IsWindowsEvent(e.Name) || WindowsEventProblem(e.Name, e.Log, e.Source, e.EventId, e.Query) is not null)
+            return null;
+        if (Trimmed(e.Query) is { } query)
+            return (IsQueryList(query) ? null : Trimmed(e.Log), query);
+        List<string> parts = [];
+        if (Trimmed(e.Source) is { } source)
+            parts.Add($"Provider[@Name='{source}']");
+        if (e.EventId is { } id)
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"EventID={id}"));
+        return (Trimmed(e.Log), $"*[System[{string.Join(" and ", parts)}]]");
+    }
+
+    /// <summary>One subscription's key: the trigger service matches an event's <c>Kind</c> against it.</summary>
+    public static string? WindowsEventKey(EventTrigger e) =>
+        WindowsEventQuery(e) is { } q ? WindowsEventKey(q.Log, q.Query) : null;
+
+    public static string WindowsEventKey(string? log, string query) => (log ?? "") + "|" + query;
+
     /// <summary>Why <c>device</c> can't stand on this event, or null.</summary>
     public static string? DeviceFilterProblem(string name, string? device) =>
         device is not null && !IsDeviceEvent(name) && !IsAudioEvent(name)
@@ -323,6 +407,7 @@ public static class TriggerText
         "file.created" => "a file appeared",
         "file.changed" => "a file changed",
         "file.deleted" => "a file was removed",
+        WindowsEvent => "Windows logged an event",
         _ => name,
     };
 

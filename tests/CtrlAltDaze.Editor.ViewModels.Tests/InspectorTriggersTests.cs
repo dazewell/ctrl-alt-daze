@@ -106,7 +106,7 @@ public sealed class InspectorTriggersTests : IDisposable
     [Fact]
     public void EventPickerListsEveryEventGroupedAndTicksTheUsedOnes()
     {
-        Assert.Equal(["Session", "Power", "Devices", "Sound and screens", "Network", "Flows", "Files"], _inspector.EventGroups.Select(g => g.Title));
+        Assert.Equal(["Session", "Power", "Devices", "Sound and screens", "Network", "Flows", "Files", "Windows"], _inspector.EventGroups.Select(g => g.Title));
         Assert.Equal(TriggerText.Events.Order(), _inspector.EventGroups.SelectMany(g => g.Events).Select(e => e.Name).Order());
         Assert.True(Box("session.unlock").IsChecked);
         Assert.False(Box("power.resume").IsChecked);
@@ -124,6 +124,15 @@ public sealed class InspectorTriggersTests : IDisposable
         Assert.Equal([new EventTrigger("session.unlock"), new EventTrigger("network.connected")], Saved.Skip(1));
         Assert.True(Box("network.connected").IsChecked);
         Assert.False(Box("power.resume").IsChecked);
+    }
+
+    [Fact]
+    public void TickingAWindowsEventAddsARowOnTheSystemLog()
+    {
+        Box("windows.event").IsChecked = true;
+
+        Assert.Equal(new EventTrigger("windows.event") { Log = "System" }, Saved[^1]);
+        Assert.Equal("System", _inspector.Triggers[^1].LogText);
     }
 
     [Fact]

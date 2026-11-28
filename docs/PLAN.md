@@ -896,6 +896,9 @@ Self-contained: nothing resident is added, no scheduler semantics change, every 
 - [x] T26.5 File events (Sonnet, M; parallel-safe). `file.created` / `file.changed` / `file.deleted`, `path:`, `filter:`, `{@event}` =
   the path. Files: `Triggers.cs`, `Engine/Triggers/FileSource.cs`. Done when: tests on a temp folder (a burst of writes = one start;
   folder removed and back = the trigger works again without a timer); footprint row.
+- [x] T26.8 Windows log events (user, 2026-11-28; D-160) `windows.event`: `log` + `source`/`eventId` or `query` (XPath or a pasted
+  Task Scheduler `<QueryList>`), `EvtSubscribe` push, `{@event}` = the event's data (feat/windows-event-trigger). Live: a real event
+  arrived through `EventLogWatcher` on 10.0.26300; the user's wake flow on a real wake is still to check.
 - [ ] T26.6 More schedules (Sonnet, M; parallel-safe). `dayOfMonth: 1..31|last`, `every: Nd`, `at: sunrise|sunset±hh:mm` with
   latitude / longitude in Settings. Files: `Core/Model/ScheduleTable.cs`, `Triggers.cs`, `TriggerMapper.cs`, the schedule editor.
   Done when: `ManualTime` tests (month ends, DST, polar day = skipped with a sentence); samples round-trip.
