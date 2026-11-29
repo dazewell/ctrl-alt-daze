@@ -900,7 +900,7 @@ Self-contained: nothing resident is added, no scheduler semantics change, every 
   Task Scheduler `<QueryList>`), `EvtSubscribe` push, `{@event}` = the event's data (feat/windows-event-trigger). Live: a real event
   arrived through `EventLogWatcher` on 10.0.26300; the user's wake flow on a real wake is still to check.
 - [x] T26.9 Unsaved screens (user, 2026-11-28; D-161, X-020) `remember: false` on `display.layout` / `display.outputs`: applied without
-  `SDC_SAVE_TO_DATABASE`, so a reboot's sign-in screen stays on the saved desk screen (feat/pc-shutdown-trigger). Live: spike restart on
+  `SDC_SAVE_TO_DATABASE`, so a reboot's sign-in screen stays on the saved desk screen (feat/display-keep-after-restart). Live: spike restart on
   the laptop came back on the laptop screen; the user's TV flow through the engine is still to check.
 - [ ] T26.6 More schedules (Sonnet, M; parallel-safe). `dayOfMonth: 1..31|last`, `every: Nd`, `at: sunrise|sunset±hh:mm` with
   latitude / longitude in Settings. Files: `Core/Model/ScheduleTable.cs`, `Triggers.cs`, `TriggerMapper.cs`, the schedule editor.
