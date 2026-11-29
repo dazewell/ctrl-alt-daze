@@ -18,15 +18,16 @@ public class DisplayProviderTests
 
         public void SetTopology(DisplayTopology topology, CancellationToken cancellationToken) => Calls.Add($"topology {topology}");
 
-        public IReadOnlyList<string> UseOnly(IReadOnlyList<string> outputs, CancellationToken cancellationToken)
+        public IReadOnlyList<string> UseOnly(IReadOnlyList<string> outputs, bool remember, CancellationToken cancellationToken)
         {
-            Calls.Add($"only {string.Join("+", outputs)}");
+            Calls.Add($"only {string.Join("+", outputs)}{(remember ? "" : " not saved")}");
             return [.. outputs.Where(o => o == "VGA-9")];
         }
 
         public DisplayLayout CaptureLayout(string key) => new(key, ["mon"], OneScreen);
 
-        public void ApplyLayout(DisplayLayout layout, CancellationToken cancellationToken) => Calls.Add($"layout {layout.Key}");
+        public void ApplyLayout(DisplayLayout layout, bool remember, CancellationToken cancellationToken) =>
+            Calls.Add($"layout {layout.Key}{(remember ? "" : " not saved")}");
 
         public string? Difference { get; init; }
 
@@ -39,6 +40,22 @@ public class DisplayProviderTests
 
     private static StepContext WithLayout(params (string Name, string Value)[] with) =>
         Steps.Context("display.check", with) with { Library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] } };
+
+    [Fact]
+    public async Task KeepAfterARestartOffAppliesTheScreensWithoutWindowsSavingThem()
+    {
+        var displays = new FakeDisplays();
+        var token = TestContext.Current.CancellationToken;
+        StepContext Layout(params (string Name, string Value)[] with) =>
+            Steps.Context("display.layout", with) with { Library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] } };
+
+        await new DisplayLayoutProvider(displays).ExecuteAsync(Layout(("layout", "desk")), token);
+        await new DisplayLayoutProvider(displays).ExecuteAsync(Layout(("layout", "desk"), ("remember", "false")), token);
+        await new DisplayOutputsProvider(displays).ExecuteAsync(Steps.Context("display.outputs", ("outputs", "HDMI-1"), ("remember", "false")), token);
+        await new DisplayOutputsProvider(displays).ExecuteAsync(Steps.Context("display.outputs", ("outputs", "HDMI-1")), token);
+
+        Assert.Equal(["layout desk", "layout desk not saved", "only HDMI-1 not saved", "only HDMI-1"], displays.Calls);
+    }
 
     [Fact]
     public async Task CheckPassesWhenTheScreensMatchAndOnlyReads()
@@ -113,7 +130,8 @@ public class DisplayProviderTests
         var active = displays.Outputs().Where(o => o.Active).Select(o => o.Port).ToList();
         if (active.Count == 0)
             return; // headless CI runner
-        Assert.Empty(displays.UseOnly(active, TestContext.Current.CancellationToken));
+        Assert.Empty(displays.UseOnly(active, true, TestContext.Current.CancellationToken));
+        Assert.Empty(displays.UseOnly(active, false, TestContext.Current.CancellationToken)); // D-161: the unsaved write Windows accepts too
         if (active.Count >= 2)
             displays.SetTopology(DisplayTopology.Extend, TestContext.Current.CancellationToken);
     }
@@ -134,7 +152,7 @@ public class DisplayProviderTests
     public void DamagedLayoutFailsPlainly()
     {
         var failure = Assert.Throws<StepFailedException>(
-            () => new CcdDisplays(validateOnly: true).ApplyLayout(new DisplayLayout("desk", ["mon"], "not base64!"), TestContext.Current.CancellationToken));
+            () => new CcdDisplays(validateOnly: true).ApplyLayout(new DisplayLayout("desk", ["mon"], "not base64!"), true, TestContext.Current.CancellationToken));
         Assert.Equal("The layout \"desk\" is damaged; capture it again.", failure.Message);
     }
 
@@ -147,7 +165,8 @@ public class DisplayProviderTests
             return; // headless CI runner
         var layout = displays.CaptureLayout("now");
         Assert.All(layout.Monitors, m => Assert.Contains("DISPLAY#", m, StringComparison.OrdinalIgnoreCase));
-        displays.ApplyLayout(layout, TestContext.Current.CancellationToken);
+        displays.ApplyLayout(layout, true, TestContext.Current.CancellationToken);
+        displays.ApplyLayout(layout, false, TestContext.Current.CancellationToken); // D-161
     }
 
     [Fact]
@@ -158,10 +177,10 @@ public class DisplayProviderTests
         var active = displays.Outputs().Where(o => o.Active).Select(o => o.Port).ToList();
         if (active.Count == 0)
             return; // headless CI runner
-        Assert.Throws<OperationCanceledException>(() => displays.UseOnly(active, new CancellationToken(canceled: true)));
+        Assert.Throws<OperationCanceledException>(() => displays.UseOnly(active, true, new CancellationToken(canceled: true)));
         Assert.Throws<OperationCanceledException>(() => displays.SetTopology(DisplayTopology.Extend, new CancellationToken(canceled: true)));
         Assert.Throws<OperationCanceledException>(
-            () => displays.ApplyLayout(displays.CaptureLayout("now"), new CancellationToken(canceled: true)));
+            () => displays.ApplyLayout(displays.CaptureLayout("now"), true, new CancellationToken(canceled: true)));
     }
 
     [Theory]

@@ -62,7 +62,7 @@ internal static unsafe class CcdLayout
         return DisplayCheck.Differences(wanted, CcdDisplays.ActiveScreens(), layout.Key);
     }
 
-    public static void Apply(DisplayLayout layout, bool validateOnly, CancellationToken cancellationToken)
+    public static void Apply(DisplayLayout layout, bool validateOnly, bool remember, CancellationToken cancellationToken)
     {
         var (paths, modes) = Decode(layout);
         if (paths.Length != layout.Monitors.Count)
@@ -144,7 +144,7 @@ internal static unsafe class CcdLayout
         var error = Set(paths, modes, Supplied | SET_DISPLAY_CONFIG_FLAGS.SDC_VALIDATE);
         if (error == CcdDisplays.InvalidParameter)
         {
-            CcdDisplays.SwitchSet([.. paths], validateOnly, $"turn on the screens of \"{layout.Key}\"", cancellationToken);
+            CcdDisplays.SwitchSet([.. paths], validateOnly, remember, $"turn on the screens of \"{layout.Key}\"", cancellationToken);
             if (validateOnly)
                 return;
             error = Set(paths, modes, Supplied | SET_DISPLAY_CONFIG_FLAGS.SDC_VALIDATE);
@@ -152,7 +152,8 @@ internal static unsafe class CcdLayout
         if (error == 0 && !validateOnly)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            error = Set(paths, modes, Supplied | SET_DISPLAY_CONFIG_FLAGS.SDC_APPLY | SET_DISPLAY_CONFIG_FLAGS.SDC_SAVE_TO_DATABASE);
+            // Not saved (D-161): Windows keeps the arrangement it starts with after a restart.
+            error = Set(paths, modes, Supplied | SET_DISPLAY_CONFIG_FLAGS.SDC_APPLY | (remember ? SET_DISPLAY_CONFIG_FLAGS.SDC_SAVE_TO_DATABASE : 0));
         }
         if (error != 0)
             throw new StepFailedException($"Windows didn't accept the layout \"{layout.Key}\" (error {error}); capture it again.");

@@ -28,12 +28,15 @@ public interface IDisplays
     void SetTopology(DisplayTopology topology, CancellationToken cancellationToken);
 
     /// <summary>Turns on exactly these outputs (by port or monitor name), the rest off; returns the names it didn't find.</summary>
-    IReadOnlyList<string> UseOnly(IReadOnlyList<string> outputs, CancellationToken cancellationToken);
+    /// <remarks><paramref name="remember"/> false: Windows doesn't save it for this set of screens, so a restart or a
+    /// screen plugged back in returns to the arrangement it saved before (D-161).</remarks>
+    IReadOnlyList<string> UseOnly(IReadOnlyList<string> outputs, bool remember, CancellationToken cancellationToken);
 
     /// <summary>The screens as they are now, for <c>display.layout</c>.</summary>
     DisplayLayout CaptureLayout(string key);
 
-    void ApplyLayout(DisplayLayout layout, CancellationToken cancellationToken);
+    /// <summary><paramref name="remember"/> as for <see cref="UseOnly"/>.</summary>
+    void ApplyLayout(DisplayLayout layout, bool remember, CancellationToken cancellationToken);
 
     /// <summary>Read-only (D-077): null when the screens on now are what <paramref name="layout"/> describes, else how they differ.</summary>
     string? LayoutDifferences(DisplayLayout layout);
@@ -69,7 +72,7 @@ public sealed class DisplayOutputsProvider(IDisplays displays) : IStepProvider
         var wanted = context.TextList("outputs");
         if (wanted.Count == 0)
             throw new StepFailedException("List at least one screen.");
-        var missing = displays.UseOnly(wanted, cancellationToken);
+        var missing = displays.UseOnly(wanted, context.Boolean("remember", fallback: true), cancellationToken);
         return missing.Count == 0
             ? Task.CompletedTask
             : Task.FromException(new StepFailedException($"Not found: {string.Join(", ", missing)}. Connected: {Known(displays)}."));
@@ -89,7 +92,7 @@ public sealed class DisplayLayoutProvider(IDisplays displays) : IStepProvider
         var key = context.RequiredText("layout");
         var layout = context.Library.Displays.FirstOrDefault(d => d.Key == key)
             ?? throw new StepFailedException(Library.Missing(LibraryKind.Display, key));
-        displays.ApplyLayout(layout, cancellationToken);
+        displays.ApplyLayout(layout, context.Boolean("remember", fallback: true), cancellationToken);
         return Task.CompletedTask;
     }
 }
