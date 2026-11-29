@@ -21,6 +21,14 @@ public static class ProviderCatalog
     /// <summary>The "Wait until" recipe in the check steps' help (T18.5, D-081).</summary>
     private const string WaitUntilHelp = "Fails when it isn't. To wait until it is, set Try again and Wait between tries.";
 
+    /// <summary>D-161: off applies the screens without Windows saving them, so a restart comes back to the saved ones.</summary>
+    private static readonly ParamSpec Remember = new("remember", ParamKind.Boolean, "Keep after a restart")
+    {
+        Default = "true",
+        Help = "Off: Windows goes back to the screens it had before when the PC restarts or a screen is plugged in again. "
+            + "Turn it off for a TV, so the PC always starts on your desk screen.",
+    };
+
     /// <summary>UX §5.4.</summary>
     private static readonly ValueList<ParamExample> PowerShellExamples =
     [
@@ -136,10 +144,11 @@ public static class ProviderCatalog
             {
                 Required = true, Help = "The others are turned off.", Suggest = ParamSuggest.Devices("displays"),
             },
+            Remember,
         ])
         { Resources = ["display"] },
         new("display.layout", "Restore screen layout", Display, Short,
-            [Ref("layout", "Layout", LibraryKind.Display, help: "A layout captured with cad capture-display-layout.")])
+            [Ref("layout", "Layout", LibraryKind.Display, help: "A layout captured with cad capture-display-layout."), Remember])
         { Resources = ["display"] },
         new("display.screensOff", "Turn screens off", Display, Short, [])
         {

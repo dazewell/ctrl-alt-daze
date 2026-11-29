@@ -35,7 +35,7 @@ public sealed unsafe class CcdDisplays(bool validateOnly = false) : IDisplays
         Check(PInvoke.SetDisplayConfig(0, null, 0, null, flag | Apply), "switch the display mode");
     }
 
-    public IReadOnlyList<string> UseOnly(IReadOnlyList<string> outputs, CancellationToken cancellationToken)
+    public IReadOnlyList<string> UseOnly(IReadOnlyList<string> outputs, bool remember, CancellationToken cancellationToken)
     {
         var all = QueryAllPaths();
         // Same order as Outputs(), which the editor's checklist matches against (D-051).
@@ -67,7 +67,7 @@ public sealed unsafe class CcdDisplays(bool validateOnly = false) : IDisplays
                 && p.sourceInfo.adapterId.Equals(target.targetInfo.adapterId));
         }
 
-        SwitchSet(paths, validateOnly, "switch the screens", cancellationToken);
+        SwitchSet(paths, validateOnly, remember, "switch the screens", cancellationToken);
         if (!validateOnly)
             Verify([.. chosen.Select((c, i) => new ScreenWant(Name(c.Output), Identity(c.Path.targetInfo.adapterId, c.Path.targetInfo.id), i))], null);
         return [];
@@ -77,8 +77,10 @@ public sealed unsafe class CcdDisplays(bool validateOnly = false) : IDisplays
     /// Turns on exactly these paths (their source and target ids are used; modes aren't). Windows is asked for this
     /// set's saved arrangement first (<c>SDC_TOPOLOGY_SUPPLIED</c>); only a set it has never seen is left to Windows to
     /// arrange, and then saved (X-009). Any other error fails the step. The token is checked right before each write.
+    /// <paramref name="remember"/> false (D-161): straight to the supplied set and never saved, so Windows' saved
+    /// arrangement for these screens, the one it starts with after a restart, stays as it was.
     /// </summary>
-    internal static void SwitchSet(DISPLAYCONFIG_PATH_INFO[] paths, bool validateOnly, string what, CancellationToken cancellationToken)
+    internal static void SwitchSet(DISPLAYCONFIG_PATH_INFO[] paths, bool validateOnly, bool remember, string what, CancellationToken cancellationToken)
     {
         for (var i = 0; i < paths.Length; i++)
         {
@@ -89,17 +91,20 @@ public sealed unsafe class CcdDisplays(bool validateOnly = false) : IDisplays
         var apply = validateOnly ? SET_DISPLAY_CONFIG_FLAGS.SDC_VALIDATE : SET_DISPLAY_CONFIG_FLAGS.SDC_APPLY;
         fixed (DISPLAYCONFIG_PATH_INFO* first = paths)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var error = PInvoke.SetDisplayConfig((uint)paths.Length, first, 0, null, apply | SET_DISPLAY_CONFIG_FLAGS.SDC_TOPOLOGY_SUPPLIED);
-            if (error == 0)
-                return;
-            // ERROR_INVALID_PARAMETER is what a set with no saved arrangement gives; anything else is a real failure.
-            if (error != InvalidParameter)
-                Check(error, what);
+            if (remember)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var error = PInvoke.SetDisplayConfig((uint)paths.Length, first, 0, null, apply | SET_DISPLAY_CONFIG_FLAGS.SDC_TOPOLOGY_SUPPLIED);
+                if (error == 0)
+                    return;
+                // ERROR_INVALID_PARAMETER is what a set with no saved arrangement gives; anything else is a real failure.
+                if (error != InvalidParameter)
+                    Check(error, what);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             Check(PInvoke.SetDisplayConfig((uint)paths.Length, first, 0, null,
                 apply | SET_DISPLAY_CONFIG_FLAGS.SDC_USE_SUPPLIED_DISPLAY_CONFIG | SET_DISPLAY_CONFIG_FLAGS.SDC_ALLOW_CHANGES
-                | (validateOnly ? 0 : SET_DISPLAY_CONFIG_FLAGS.SDC_SAVE_TO_DATABASE)), what);
+                | (validateOnly || !remember ? 0 : SET_DISPLAY_CONFIG_FLAGS.SDC_SAVE_TO_DATABASE)), what);
         }
     }
 
@@ -145,7 +150,7 @@ public sealed unsafe class CcdDisplays(bool validateOnly = false) : IDisplays
 
     public DisplayLayout CaptureLayout(string key) => CcdLayout.Capture(key);
 
-    public void ApplyLayout(DisplayLayout layout, CancellationToken cancellationToken) => CcdLayout.Apply(layout, validateOnly, cancellationToken);
+    public void ApplyLayout(DisplayLayout layout, bool remember, CancellationToken cancellationToken) => CcdLayout.Apply(layout, validateOnly, remember, cancellationToken);
 
     public string? LayoutDifferences(DisplayLayout layout) => CcdLayout.Differences(layout);
 
