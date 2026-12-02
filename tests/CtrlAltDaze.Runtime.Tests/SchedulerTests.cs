@@ -169,6 +169,18 @@ public class SchedulerTests
         Assert.Equal(FlowOutcome.Succeeded, scheduler.Result); // handled by fix (D-065)
     }
 
+    [Fact]
+    public void AMayFailStepThatFailsWithoutAFallbackStillEndsDone()
+    {
+        // "May fail" means the flow is ready for it: no "Done, with a problem" (D-163).
+        var scheduler = new Scheduler(Flow(Step("a", "onFailure: ignore"), Step("b", "after: [a]")));
+
+        Run(scheduler, ("a", StepResult.Failed));
+
+        AssertOutcomes(scheduler, ("a", NodeOutcome.FailedIgnored), ("b", NodeOutcome.Succeeded));
+        Assert.Equal(FlowOutcome.Succeeded, scheduler.Result);
+    }
+
     /// <summary>The user's Connect Technics flow (2026-11-03): Technics, else Sony and the speakers.</summary>
     private static Flow Technics(string btPolicy) => Flow(
         Step("bt", $"onFailure: {btPolicy}"),

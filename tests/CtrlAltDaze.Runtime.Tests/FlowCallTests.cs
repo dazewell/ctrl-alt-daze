@@ -101,7 +101,7 @@ public sealed class FlowCallTests : IDisposable
     public async Task APartialCalledFlowSucceedsTheStepButMakesTheCallerPartial()
     {
         _provider.On("set", (_, _) => FakeProvider.Fail("no"));
-        DefineCaller(Notify("set", "onFailure: ignore"), Notify("more"));
+        DefineCaller(Notify("set", "onFailure: skip"), Notify("more")); // "may fail" would be fine (D-163)
 
         var result = await Run("top");
 
@@ -402,7 +402,7 @@ public sealed class FlowCallTests : IDisposable
     public async Task APartialCallSaysTheCalledFlowFirst()
     {
         _provider.On("connect", (_, _) => FakeProvider.Fail("no"));
-        DefineCaller("{ id: connect, name: Connect, step: notify, with: { text: x }, onFailure: ignore }", Notify("more"));
+        DefineCaller("{ id: connect, name: Connect, step: notify, with: { text: x }, onFailure: skip }", Notify("more"));
 
         await Run("top");
 

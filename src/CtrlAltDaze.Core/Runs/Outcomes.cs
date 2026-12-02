@@ -22,7 +22,8 @@ public enum FlowOutcome
 {
     Succeeded,
 
-    /// <summary>Finished, but something failed or was skipped on the way (not counting what a fallback fixed).</summary>
+    /// <summary>Finished, but something failed or was skipped on the way (not counting what a fallback fixed or a
+    /// "may fail" step's failure: the flow was ready for those, D-163).</summary>
     PartiallySucceeded,
     Failed,
     Cancelled,
@@ -89,7 +90,8 @@ public static class Outcomes
         Summarize(nodes.Select(o => (o, false)), cancelled, stopped);
 
     /// <param name="nodes">Outcomes of every node in the flow; <c>Handled</c> marks a failure its fallback took
-    /// over (the unit has a failure edge), or a skip that only follows from such a failure (D-065).</param>
+    /// over (the unit has a failure edge), or a skip that only follows from such a failure (D-065). A
+    /// <see cref="NodeOutcome.FailedIgnored"/> ("may fail") counts as fine either way (D-163).</param>
     /// <param name="cancelled">The run was cancelled from outside (user, <c>whenRunning: restart</c>, exit).</param>
     /// <param name="stopped">A node failed with policy <c>stop</c> and ended the run.</param>
     /// <param name="partialCall">A <c>flow.run</c> step succeeded but the flow it ran had a problem
@@ -109,10 +111,13 @@ public static class Outcomes
         if (stopped)
             return FlowOutcome.Failed;
         var all = nodes.ToList();
-        if (all.TrueForAll(n => n.Outcome is NodeOutcome.Succeeded or NodeOutcome.NotNeeded
-                || (n.Handled && n.Outcome is NodeOutcome.Failed or NodeOutcome.FailedIgnored or NodeOutcome.Skipped)))
+        var worked = all.Exists(n => n.Outcome == NodeOutcome.Succeeded);
+        // Every failure was one the flow was ready for; but when nothing worked at all, it still didn't finish.
+        if (all.TrueForAll(n => n.Outcome is NodeOutcome.Succeeded or NodeOutcome.NotNeeded or NodeOutcome.FailedIgnored
+                || (n.Handled && n.Outcome is NodeOutcome.Failed or NodeOutcome.Skipped))
+            && (worked || !all.Exists(n => n.Outcome is NodeOutcome.Failed or NodeOutcome.FailedIgnored)))
             return FlowOutcome.Succeeded;
-        return all.Exists(n => n.Outcome == NodeOutcome.Succeeded) ? FlowOutcome.PartiallySucceeded : FlowOutcome.Failed;
+        return worked ? FlowOutcome.PartiallySucceeded : FlowOutcome.Failed;
     }
 
     /// <summary>A check step (D-081, D-118; <see cref="Catalog.ProviderCatalog.Checks"/>). Unmet it fails, so its words are the probe's, not "didn't work".</summary>

@@ -99,10 +99,11 @@ public class ModelTests
     [Theory]
     [InlineData(new[] { NodeOutcome.Succeeded, NodeOutcome.Succeeded }, FlowOutcome.Succeeded)]
     [InlineData(new NodeOutcome[0], FlowOutcome.Succeeded)]
-    [InlineData(new[] { NodeOutcome.Succeeded, NodeOutcome.FailedIgnored }, FlowOutcome.PartiallySucceeded)]
+    [InlineData(new[] { NodeOutcome.Succeeded, NodeOutcome.FailedIgnored }, FlowOutcome.Succeeded)] // ready for it (D-163)
     [InlineData(new[] { NodeOutcome.Failed, NodeOutcome.Skipped, NodeOutcome.Succeeded }, FlowOutcome.PartiallySucceeded)]
     [InlineData(new[] { NodeOutcome.Failed, NodeOutcome.Skipped }, FlowOutcome.Failed)]
-    [InlineData(new[] { NodeOutcome.FailedIgnored }, FlowOutcome.Failed)]
+    [InlineData(new[] { NodeOutcome.FailedIgnored }, FlowOutcome.Failed)] // nothing worked
+    [InlineData(new[] { NodeOutcome.FailedIgnored, NodeOutcome.Skipped, NodeOutcome.Succeeded }, FlowOutcome.PartiallySucceeded)]
     public void SummarizesFinishedRuns(NodeOutcome[] nodes, FlowOutcome expected) =>
         Assert.Equal(expected, Outcomes.Summarize(nodes));
 
