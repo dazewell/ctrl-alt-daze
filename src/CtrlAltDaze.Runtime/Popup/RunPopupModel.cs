@@ -177,7 +177,9 @@ public sealed class RunPopupModel
         var duration = TimeSpan.FromSeconds(settings.Seconds);
         var view = new PopupView(runId, flowId, run.Flow.Name, "Done", null, 1, "Took " + Seconds(took), null,
             PopupTone.Succeeded, duration, false);
-        var problem = run.Finished.FirstOrDefault(r => r.Outcome is NodeOutcome.Failed or NodeOutcome.FailedIgnored || r.IsPartialCall);
+        // Only what the flow wasn't ready for: a may-fail step or a failure with a fallback isn't the problem (D-163).
+        var handled = FlowShape.WithFallback(run.Flow);
+        var problem = run.Finished.FirstOrDefault(r => r.Outcome == NodeOutcome.Failed && !handled.Contains(r.NodeId) || r.IsPartialCall);
         return outcome switch
         {
             // A failure its fallback fixed is the plan working: "Done", in the normal tone (#48, D-065).
@@ -223,8 +225,10 @@ public sealed class RunPopupModel
         if (!problem.IsPartialCall)
             return $"{run.NameOf(problem.NodeId)} didn't work, so it went on without it.";
         var called = problem.Called!;
-        var inner = called.Nodes.FirstOrDefault(r => r.Outcome is NodeOutcome.Failed or NodeOutcome.FailedIgnored || r.IsPartialCall);
-        var track = new RunTrack(run.CalledFlows.GetValueOrDefault(called.RunId) ?? new Flow(called.FlowId, called.FlowName, []), run.Started);
+        var calledFlow = run.CalledFlows.GetValueOrDefault(called.RunId) ?? new Flow(called.FlowId, called.FlowName, []);
+        var handled = FlowShape.WithFallback(calledFlow);
+        var inner = called.Nodes.FirstOrDefault(r => r.Outcome == NodeOutcome.Failed && !handled.Contains(r.NodeId) || r.IsPartialCall);
+        var track = new RunTrack(calledFlow, run.Started);
         foreach (var flow in run.CalledFlows)
             track.CalledFlows[flow.Key] = flow.Value;
         return $"{called.FlowName}: " + (inner is null ? "some steps were skipped." : Problem(track, inner));

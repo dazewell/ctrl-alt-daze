@@ -2103,3 +2103,13 @@ Status: accepted (user, 2026-12-01). Extends D-046.
   a new one meant editing each flow, or Remove (refused while used) + Capture + Rename.
 - Why not: capture new + rename over the old key (the rename refuses a taken name, and two steps for one intent);
   a per-step "use the screens now" picker (the Library is the one place a layout lives, D-046).
+
+## D-163 · 2026-12-01 · A "may fail" step's failure doesn't make the run "Done, with a problem"
+Status: accepted (user, 2026-12-01). Extends D-065.
+- Decision: `Outcomes.Summarize` counts FailedIgnored as fine, like a failure its fallback handled: the pop-up says
+  "Done", the tray shows no problem. Exception: when nothing Succeeded and something failed, the run is still Failed.
+  The partial wording (pop-up, Runs, canvas) names only an unhandled Failed step; old history records fall back to the
+  may-fail one.
+- Why: user: "may fail" and "if it fails" both mean the flow is ready for that failure, so it shouldn't warn.
+- Why not keeping the warning for may-fail without a fallback: that's the setting the user picks exactly to say "fine
+  if this doesn't work". The Runs page still shows the step's caution bar, "didn't work, the flow went on".

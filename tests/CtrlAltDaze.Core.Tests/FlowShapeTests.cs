@@ -46,6 +46,7 @@ public class FlowShapeTests
     [InlineData(new[] { NodeOutcome.Skipped, NodeOutcome.Succeeded }, new[] { true, false }, FlowOutcome.Succeeded)]
     [InlineData(new[] { NodeOutcome.Skipped, NodeOutcome.Succeeded }, new[] { false, false }, FlowOutcome.PartiallySucceeded)]
     [InlineData(new[] { NodeOutcome.Failed, NodeOutcome.FailedIgnored }, new[] { true, false }, FlowOutcome.Failed)]
+    [InlineData(new[] { NodeOutcome.Failed, NodeOutcome.FailedIgnored }, new[] { false, false }, FlowOutcome.Failed)]
     [InlineData(new[] { NodeOutcome.Cancelled, NodeOutcome.Succeeded }, new[] { true, false }, FlowOutcome.PartiallySucceeded)]
     public void SummaryCountsHandledFailuresAndNotNeededAsFine(NodeOutcome[] outcomes, bool[] handled, FlowOutcome expected) =>
         Assert.Equal(expected, Outcomes.Summarize(outcomes.Zip(handled)));

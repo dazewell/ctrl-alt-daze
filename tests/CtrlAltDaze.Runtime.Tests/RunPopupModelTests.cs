@@ -94,16 +94,16 @@ public sealed class RunPopupModelTests
     }
 
     [Fact]
-    public void PartialNamesTheStepThatDidntWork()
+    public void PartialNamesTheStepThatDidntWorkNotTheOneAllowedToFail()
     {
         var model = Started();
-        Node(model, "bt");
         Node(model, "hp", NodeOutcome.FailedIgnored, "Bluetooth didn't connect in 10 s.");
-        Node(model, "out");
+        Node(model, "bt");
+        Node(model, "out", NodeOutcome.Failed, "No such device.");
         var view = Finish(model, FlowOutcome.PartiallySucceeded);
 
         Assert.Equal(("", "Done, with a problem", PopupTone.Partial), (view.Status, view.Headline, view.Tone));
-        Assert.Equal("Connect headphones didn't work, so it went on without it.", view.Detail);
+        Assert.Equal("Set default device didn't work, so it went on without it.", view.Detail);
         Assert.False(view.Clickable);
     }
 

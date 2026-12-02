@@ -328,8 +328,9 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   28): glyph 20 | name BodyStrong | status Caption "2 of 3" on 20/*/44 columns · Row 2: 4-px determinate track
   (finished nodes) · Row 3: Caption current step "Connecting Technics…". ~104 DIP, grows with text size.
   Success: "Done" (status column) / "Took 3.1 s", hides after the duration, click-through. Longer outcomes are
-  row 3's first line in the tone colour (D-035). Partial: "Done, with a problem" (caution) / "Connect headphones
-  didn't work, so it went on without it." Failure: critical glyph, "Didn't finish", first failure in plain
+  row 3's first line in the tone colour (D-035). Partial: "Done, with a problem" (caution) / "Set default device
+  didn't work, so it went on without it." A "may fail" step or one with an "if it fails" link never makes it partial
+  (D-163). Failure: critical glyph, "Didn't finish", first failure in plain
   words (≤ 2 lines), Row 4 "Select to see what happened" (opens the run),
   stays 6 s and is clickable (still never activates on show).
 - Fallbacks (D-065, built): "n of m" is every step of the flow, fixed when the run starts (D-127, F-012); a
