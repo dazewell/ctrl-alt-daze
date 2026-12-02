@@ -71,7 +71,7 @@ service, file; the screen and Android checks only read, the Android one asks an 
 
 **F4 Library** — named, reusable resources referenced by steps: audio devices (match text + flow), Bluetooth
 devices (address + name), **bound devices** (a Bluetooth device + its audio device used as one: Bluetooth steps act on
-the Bluetooth side, audio steps on the audio side; listed in both pickers, D-116), display layouts/outputs, Android devices + key sequences (edited on the card: keys in send order; address and adb path editable, D-078, D-156), programs, credentials (secret in
+the Bluetooth side, audio steps on the audio side; listed in both pickers, D-116), display layouts/outputs (a layout can be replaced with the current screens in place, keeping its name so its flows follow, D-162), Android devices + key sequences (edited on the card: keys in send order; address and adb path editable, D-078, D-156), programs, credentials (secret in
 Windows Credential Manager, only the name in YAML). Each has a Test action. Audio, Bluetooth and Android devices can also be **added by hand** (name text / address, D-123), for a device that is off, away or not paired yet; it matches the real one when it shows up.
 
 **F5 Runtime** — DAG scheduler with parallel branches, engine-wide resource locks, timeouts + cancellation

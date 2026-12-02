@@ -354,7 +354,8 @@ problem. Connect headphones didn't work, so it went on without it." · 15 "Skipp
 didn't work." · 16 "Connect Technics didn't finish. Bluetooth didn't connect in 10 s." · 17 "Connect Technics
 is already running, so this press was ignored." · 18 "Another app uses Alt+Z. Try another one." · 19
 "Couldn't save your changes" / "They'll work until you quit the app." · 20 "Capture current layout" / "Saves
-how your screens are set up now." · 21 "Shortcuts are paused. Select Pause shortcuts again to turn them back
+how your screens are set up now." (a card's "Replace with current layout": "Saves how your screens are set up now in
+place of this layout. Flows that use it get the new layout.") · 21 "Shortcuts are paused. Select Pause shortcuts again to turn them back
 on." · 22 "You can edit again when this run finishes." · 23 "Add to desktop" / "Puts a shortcut on your desktop
 that runs this flow." · 24 "This shortcut's flow isn't there anymore. You can delete the shortcut." · 25 "Start Daze
 Control to add a desktop shortcut." · 26 "Ctrl Alt Daze can connect only headphones and speakers." · 27 "Use the

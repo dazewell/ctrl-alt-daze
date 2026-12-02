@@ -320,6 +320,7 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
             item.Problem = row.Problem;
             item.Removable = kind is not null && CanEdit;
             item.CanRename = kind is LibraryKind.Display or LibraryKind.Android or LibraryKind.Bluetooth or LibraryKind.Bound && CanEdit;
+            item.CanReplace = kind is LibraryKind.Display && CanEdit;
             item.RenameText = kind is LibraryKind.Bluetooth or LibraryKind.Bound ? row.Title : row.Key;
             item.BoundIn = kind is { } side && config.Library.BoundWith(side, row.Key).FirstOrDefault() is { } binding
                 ? binding.Name ?? binding.Key
@@ -858,6 +859,43 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
             }
             var unique = LibraryDevices.NewKey(_session.Current.Library, LibraryKind.Display, captured.Key);
             _session.Update(c => c with { Library = c.Library with { Displays = [.. c.Library.Displays, captured with { Key = unique }] } });
+        });
+    }
+
+    /// <summary>
+    /// Displays: overwrites a saved layout with how the screens are set up now (reads only, changes nothing). The key
+    /// stays, so every flow that uses the layout gets the new one without being edited.
+    /// </summary>
+    [RelayCommand]
+    private async Task ReplaceAsync(LibraryItemViewModel item)
+    {
+        var section = Section(LibraryKind.Display);
+        if (!CanEdit || section.IsCapturing || !section.Items.Contains(item))
+            return;
+        section.IsCapturing = true;
+        section.Note = null;
+        var key = item.Key;
+        var answer = await _engine.SendAsync(new PipeRequest { Op = Ops.CaptureDisplayLayout, Key = key }).ConfigureAwait(false);
+        _post(() =>
+        {
+            section.IsCapturing = false;
+            var captured = answer is { Ok: true, Yaml: { } yaml } && ConfigYaml.Load(yaml).Config?.Library.Displays is { Count: > 0 } displays
+                ? displays[0]
+                : null;
+            if (captured is null)
+            {
+                section.Note = answer is null ? "Start Ctrl Alt Daze to capture the layout." : $"Couldn't capture the layout: {answer.Error ?? "no screens found."}";
+                return;
+            }
+            if (!CanEdit || _session.Current.Library.Displays.All(d => d.Key != key))
+                return; // removed or renamed while capturing
+            _session.Update(c => c with
+            {
+                Library = c.Library with
+                {
+                    Displays = [.. c.Library.Displays.Select(d => d.Key == key ? captured with { Key = key } : d)],
+                },
+            });
         });
     }
 

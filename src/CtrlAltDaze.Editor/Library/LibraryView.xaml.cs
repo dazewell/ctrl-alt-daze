@@ -288,6 +288,13 @@ public sealed partial class LibraryView : UserControl
         }
     }
 
+    private void OnReplace(object sender, RoutedEventArgs e)
+    {
+        CloseFlyouts(sender);
+        if ((sender as FrameworkElement)?.Tag is LibraryItemViewModel item)
+            _ = _viewModel?.ReplaceCommand.ExecuteAsync(item);
+    }
+
     private void OnRemove(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is LibraryItemViewModel item)

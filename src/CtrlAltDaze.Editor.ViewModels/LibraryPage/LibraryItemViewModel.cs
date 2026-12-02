@@ -59,7 +59,7 @@ public sealed partial class LibraryItemViewModel : ObservableObject
     public string Glyph { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AutomationName), nameof(TestName), nameof(RemoveName), nameof(RenameName), nameof(SidesName), nameof(DetailsName), nameof(OpenLocationName), nameof(SequencesName), nameof(EditName))]
+    [NotifyPropertyChangedFor(nameof(AutomationName), nameof(TestName), nameof(RemoveName), nameof(RenameName), nameof(SidesName), nameof(DetailsName), nameof(OpenLocationName), nameof(SequencesName), nameof(EditName), nameof(ReplaceName))]
     public partial string Title { get; internal set; } = "";
 
     public string TestName => $"Test {Title}";
@@ -68,6 +68,8 @@ public sealed partial class LibraryItemViewModel : ObservableObject
     public string RemoveName => CanRemove ? $"Remove {Title} from Library" : $"Remove {Title} from Library, not available. {RemoveTip}";
 
     public string RenameName => $"Rename {Title}";
+
+    public string ReplaceName => $"Replace {Title} with the current layout";
 
     public string DetailsName => $"Details of {Title}";
 
@@ -199,6 +201,11 @@ public sealed partial class LibraryItemViewModel : ObservableObject
     /// Bluetooth and bound devices (their display name changes, the key stays).</summary>
     [ObservableProperty]
     public partial bool CanRename { get; internal set; }
+
+    /// <summary>Displays: the saved layout can be overwritten with how the screens are set up now, keeping its name,
+    /// so flows that use it get the new layout without being edited.</summary>
+    [ObservableProperty]
+    public partial bool CanReplace { get; internal set; }
 
     /// <summary>Why the last rename didn't happen, or null.</summary>
     [ObservableProperty]
