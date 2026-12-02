@@ -902,6 +902,8 @@ Self-contained: nothing resident is added, no scheduler semantics change, every 
 - [x] T26.9 Unsaved screens (user, 2026-11-28; D-161, X-020) `remember: false` on `display.layout` / `display.outputs`: applied without
   `SDC_SAVE_TO_DATABASE`, so a reboot's sign-in screen stays on the saved desk screen (feat/display-keep-after-restart). Live: spike restart on
   the laptop came back on the laptop screen; the user's TV flow through the engine is still to check.
+- [x] T26.10 Replace a layout in place (user, 2026-12-01; D-162) Displays card "Replace with current layout": new capture under the
+  same key, so flows that use it need no edit (claude/displays-config-replace-inplace-767ab0).
 - [ ] T26.6 More schedules (Sonnet, M; parallel-safe). `dayOfMonth: 1..31|last`, `every: Nd`, `at: sunrise|sunset±hh:mm` with
   latitude / longitude in Settings. Files: `Core/Model/ScheduleTable.cs`, `Triggers.cs`, `TriggerMapper.cs`, the schedule editor.
   Done when: `ManualTime` tests (month ends, DST, polar day = skipped with a sentence); samples round-trip.

@@ -203,6 +203,35 @@ public sealed class LibraryPageViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ReplaceOverwritesTheLayoutUnderTheSameKey()
+    {
+        var layout = _session.Current.Library.Displays[0] with { Key = "layout", Monitors = [@"\\?\DISPLAY#NEW#1"] };
+        var yaml = ConfigYaml.Snippet(layout);
+        var answer = _engine.Answer!;
+        _engine.Answer = r => r.Op == Ops.CaptureDisplayLayout ? new PipeMessage { Ok = true, Yaml = yaml } : answer(r);
+        var flows = _session.Current.Flows;
+
+        await _page.ReplaceCommand.ExecuteAsync(Item(LibraryKind.Display, "desk"));
+
+        var after = Assert.Single(_session.Current.Library.Displays);
+        Assert.Equal("desk", after.Key);
+        Assert.Equal(layout.Monitors, after.Monitors);
+        Assert.Equal(flows, _session.Current.Flows);
+    }
+
+    [Fact]
+    public async Task ReplaceWithoutTheEngineKeepsTheLayout()
+    {
+        _engine.IsRunning = false;
+        var before = _session.Current.Library.Displays[0];
+
+        await _page.ReplaceCommand.ExecuteAsync(Item(LibraryKind.Display, "desk"));
+
+        Assert.Equal("Start Ctrl Alt Daze to capture the layout.", _page.Section(LibraryKind.Display).Note);
+        Assert.Equal(before, Assert.Single(_session.Current.Library.Displays));
+    }
+
+    [Fact]
     public async Task CaptureWithoutTheEngineSaysSo()
     {
         _engine.IsRunning = false;

@@ -2093,3 +2093,13 @@ Status: accepted, built · supersedes G-32 and REVIEW §3 "Discord/Telegram step
 - Why not: change the screens on shutdown (X-020: refused, Windows is on its own desktop by then); a restart flow alone (misses Start → Restart, updates, crashes); auto sign-in (security, and the layout still needs the engine).
 - Trade-off: an unplugged-and-replugged screen, or a TV that drops its HDMI link in standby, brings Windows' saved arrangement back; run the flow again. `display.topology` can't do this (the Win+P presets always save), so a TV-only step that shouldn't stick is `display.outputs` or a captured `display.layout`.
 
+
+## D-162 · 2026-12-01 · Replace a saved layout in place (T26.10)
+Status: accepted (user, 2026-12-01). Extends D-046.
+- Decision: each Displays card gets "Replace with current layout" (confirm flyout): the editor asks the engine for a
+  capture (`CaptureDisplayLayout`, reads only) and swaps that item's monitors and CCD data under the same key, in one
+  edit (one undo, one save). Flows that name the layout aren't touched.
+- Why: the user's screens changed (new monitor, new arrangement) and every flow names the layout by key; capturing
+  a new one meant editing each flow, or Remove (refused while used) + Capture + Rename.
+- Why not: capture new + rename over the old key (the rename refuses a taken name, and two steps for one intent);
+  a per-step "use the screens now" picker (the Library is the one place a layout lives, D-046).

@@ -224,6 +224,20 @@
                                                     </Flyout>
                                                 </Button.Flyout>
                                             </Button>
+                                            <Button Visibility="{x:Bind CanReplace, Mode=OneWay}" ToolTipService.ToolTip="Replace with current layout"
+                                                    AutomationProperties.Name="{x:Bind ReplaceName, Mode=OneWay}" Style="{StaticResource IconButton}">
+                                                <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                                                <Button.Flyout>
+                                                    <Flyout Placement="Bottom">
+                                                        <StackPanel Spacing="8" MaxWidth="300">
+                                                            <TextBlock Text="Saves how your screens are set up now in place of this layout. Flows that use it get the new layout."
+                                                                       Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                                                            <Button Content="Replace" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"
+                                                                    Click="OnReplace" Tag="{x:Bind}" />
+                                                        </StackPanel>
+                                                    </Flyout>
+                                                </Button.Flyout>
+                                            </Button>
                                             <Button Visibility="{x:Bind CanOpenLocation}" Click="OnOpenLocation" Tag="{x:Bind}"
                                                     ToolTipService.ToolTip="Open file location" AutomationProperties.Name="{x:Bind OpenLocationName, Mode=OneWay}" Style="{StaticResource IconButton}">
                                                 <FontIcon Glyph="&#xE838;" FontSize="14" />
