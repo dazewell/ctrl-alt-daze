@@ -10,7 +10,11 @@ public interface IMonitorPower
     void TurnOff();
 }
 
-/// <summary><c>WM_SYSCOMMAND / SC_MONITORPOWER 2</c> posted to every top-level window: no admin, no focus, no window of ours.</summary>
+/// <summary>
+/// <c>WM_SYSCOMMAND / SC_MONITORPOWER 2</c> posted to the desktop window (Program Manager) only: no admin, no focus, no
+/// window of ours. Not broadcast: every top-level window then turns the screens off whenever it gets to the message,
+/// so they flash back off for seconds after input woke them (X-021). Broadcast only when Explorer's desktop is gone.
+/// </summary>
 public sealed partial class WindowsMonitorPower : IMonitorPower
 {
     private const uint WmSysCommand = 0x0112;
@@ -20,14 +24,18 @@ public sealed partial class WindowsMonitorPower : IMonitorPower
 
     public void TurnOff()
     {
+        var desktop = FindWindowW("Progman", null);
         // Posted, not sent: a hung window can't block the step.
-        if (!PostMessageW(HwndBroadcast, WmSysCommand, ScMonitorPower, MonitorOff))
+        if (!PostMessageW(desktop != 0 ? desktop : HwndBroadcast, WmSysCommand, ScMonitorPower, MonitorOff))
             throw new StepFailedException($"Windows refused to turn the screens off (error {Marshal.GetLastPInvokeError()}).");
     }
 
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PostMessageW(nint hWnd, uint message, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowW(string? className, string? windowName);
 }
 
 /// <summary>

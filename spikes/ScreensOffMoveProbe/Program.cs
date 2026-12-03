@@ -1,6 +1,7 @@
 // Spike: turn the screens off (SC_MONITORPOWER 2), swallow mouse moves in a WH_MOUSE_LL hook, and log what the
 // console display state does. Question: do swallowed moves still wake the screens? Clicks and keys pass through.
-// Usage: dotnet run -- [seconds=30] [--pass]   (--pass = don't swallow, the baseline)
+// Usage: dotnet run -- [seconds=30] [--pass] [--broadcast]   (--pass = don't swallow; --broadcast = HWND_BROADCAST, not Progman)
+// The hook comes off as soon as the display state says ON, so a woken screen never has a frozen cursor.
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -9,6 +10,7 @@ unsafe
 {
     var seconds = args.FirstOrDefault(a => int.TryParse(a, out _)) is { } s ? int.Parse(s) : 30;
     Probe.Swallow = !args.Contains("--pass");
+    var target = args.Contains("--broadcast") ? 0xFFFF : Native.FindWindowW("Progman", null);
     Probe.Clock.Start();
     var mainThread = Native.GetCurrentThreadId();
 
@@ -25,8 +27,9 @@ unsafe
     new Thread(() =>
     {
         Thread.Sleep(1500);
-        Probe.Log("turning screens off");
-        _ = Native.PostMessageW(0xFFFF, 0x0112, 0xF170, 2);
+        Probe.Log($"turning screens off via 0x{target:X}");
+        Probe.Armed = true;
+        _ = Native.PostMessageW(target, 0x0112, 0xF170, 2);
         Thread.Sleep(seconds * 1000);
         _ = Native.PostThreadMessageW(mainThread, 0x0012 /* WM_QUIT */, 0, 0);
     }) { IsBackground = true }.Start();
@@ -45,6 +48,7 @@ static unsafe class Probe
 {
     public static readonly Stopwatch Clock = new();
     public static bool Swallow;
+    public static volatile bool Armed;
     public static int Moves, Clicks, Keys;
     private static int s_lastLoggedMoves;
 
@@ -64,7 +68,7 @@ static unsafe class Probe
                     s_lastLoggedMoves = Moves;
                     Log($"move #{Moves} (flags 0x{flags:X}) {(Swallow ? "swallowed" : "passed")}");
                 }
-                if (Swallow)
+                if (Swallow && Armed)
                     return 1;
             }
             else
@@ -93,6 +97,11 @@ static unsafe class Probe
         if (type == 0x8013 && setting != 0)
         {
             var value = *(int*)((byte*)setting + 20);
+            if (value == 1 && Armed)
+            {
+                Armed = false;
+                Log("screens on: no longer swallowing moves");
+            }
             Log($"display state -> {value switch { 0 => "OFF", 1 => "ON", 2 => "dimmed", _ => value.ToString() }}");
         }
         return 0;
@@ -121,5 +130,6 @@ static unsafe partial class Native
     [LibraryImport("user32.dll")] public static partial int GetMessageW(Msg* msg, nint hwnd, uint min, uint max);
     [LibraryImport("user32.dll")] public static partial nint DispatchMessageW(Msg* msg);
     [LibraryImport("kernel32.dll")] public static partial uint GetCurrentThreadId();
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)] public static partial nint FindWindowW(string? className, string? windowName);
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)] public static partial nint GetModuleHandleW(string? name);
 }
