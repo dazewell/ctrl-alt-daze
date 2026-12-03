@@ -74,8 +74,11 @@ public readonly record struct CoverOptions(bool KeepAwake, bool Black, bool AnyI
 /// </summary>
 public interface IScreenCover
 {
-    /// <summary>Covers every screen in black now (or holds the PC awake, see <see cref="CoverOptions"/>); input doesn't take it away yet (the guard).</summary>
-    void Show(CoverOptions options);
+    /// <summary>
+    /// Covers every screen in black now (or holds the PC awake, see <see cref="CoverOptions"/>); input doesn't take it
+    /// away yet (the guard). True once it is up; false when its window couldn't be made.
+    /// </summary>
+    Task<bool> ShowAsync(CoverOptions options);
 
     /// <summary>From now on the next click or key press takes the covers away.</summary>
     void Arm();
@@ -106,9 +109,15 @@ public sealed class DisplayScreensOffProvider(IMonitorPower power, TimeProvider 
         var stayOn = keepAwake && Cover is not null && power.TurnOffSleepsThePC;
         var black = !mouseWakes || stayOn;
         var cover = black || keepAwake ? Cover : null; // mouse wakes and no keep-awake: nothing to hold
-        cover?.Show(new CoverOptions(keepAwake, black, AnyInputCloses: mouseWakes, KeepScreensOn: stayOn));
         try
         {
+            if (cover is not null
+                && !await cover.ShowAsync(new CoverOptions(keepAwake, black, AnyInputCloses: mouseWakes, KeepScreensOn: stayOn))
+                    .WaitAsync(cancellationToken).ConfigureAwait(false))
+            {
+                cover = null;
+                stayOn = false; // no cover to hold the screens black: power them off after all (the PC sleeps there)
+            }
             await Task.Delay(Guard, time, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             if (!stayOn)

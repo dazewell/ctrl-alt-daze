@@ -51,37 +51,46 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
     private nint _awake; // power request handle while keeping the PC awake
     private bool _awakeDisplay; // the request also holds the display on (Modern Standby, X-022)
 
-    /// <summary>Told true while covered, false when the cover goes: the wake trigger ignores display changes meanwhile.</summary>
-    public Action<bool>? Holding { get; set; }
+    /// <summary>
+    /// Told (true, screensStayOn) while covered, (false, false) when the cover goes: the triggers ignore display changes
+    /// meanwhile; with the screens kept on (Modern Standby) the cover itself is the screens going off and on.
+    /// </summary>
+    public Action<bool, bool>? Holding { get; set; }
 
-    public void Show(CoverOptions options) => window.Post(() => ShowNow(options));
+    public Task<bool> ShowAsync(CoverOptions options)
+    {
+        var shown = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        window.Post(() => shown.TrySetResult(ShowNow(options)));
+        return shown.Task;
+    }
 
     public void Arm() => window.Post(ArmNow);
 
     public void Hide() => window.Post(() => Close("the step was stopped"));
 
-    private void ShowNow(CoverOptions options)
+    private bool ShowNow(CoverOptions options)
     {
         var black = options.Black;
         s_current = this;
         _armed = false; // a second "Turn screens off" restarts the guard
         if (_hwnd == 0 && !Create())
-            return;
+            return false;
         if (_black && !black)
         {
             _ = ShowWindow(_hwnd, 0 /* SW_HIDE */); // a black run was still up: this run asked for no cover
-            Holding?.Invoke(false);
+            Holding?.Invoke(false, false);
         }
         _black = black;
         _anyInput = options.AnyInputCloses || !black;
         if (black)
         {
             Place();
-            Holding?.Invoke(true);
+            Holding?.Invoke(true, options.KeepScreensOn);
         }
         ReleaseAwake(); // a second run may ask for something else
         if (options.KeepAwake)
             StayAwake(options.KeepScreensOn);
+        return true;
     }
 
     private void ArmNow()
@@ -164,7 +173,7 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         _armed = false;
         _ = DestroyWindow(hwnd);
         if (_black)
-            Holding?.Invoke(false);
+            Holding?.Invoke(false, false);
         ReleaseAwake();
         Log.Info($"screens off: black cover closed ({why})");
     }

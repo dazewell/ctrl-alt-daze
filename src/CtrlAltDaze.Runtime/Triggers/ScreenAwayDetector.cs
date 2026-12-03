@@ -17,13 +17,19 @@ public sealed class ScreenAwayDetector
     /// <summary>
     /// "Turn screens off" covers the screens (true) or the cover is gone (false), D-164. While held, the monitors waking
     /// to the black cover on a mouse move is no <c>display.on</c> (nor the next <c>display.off</c>); when the cover
-    /// goes with the screens on, that is the one <c>display.on</c>. Returns the event to raise, or null.
+    /// goes with the screens on, that is the one <c>display.on</c>. <paramref name="screensStayOn"/> (Modern Standby,
+    /// X-022): the monitors are never powered off, so covering is the <c>display.off</c>. Returns the event to raise, or null.
     /// </summary>
-    public string? Hold(bool held)
+    public string? Hold(bool held, bool screensStayOn = false)
     {
         lock (_lock)
         {
             _held = held;
+            if (held && screensStayOn && _off == 0)
+            {
+                _off = 1;
+                return "display.off";
+            }
             if (held || _off != 1 || _actual != 0)
                 return null;
             _off = 0;

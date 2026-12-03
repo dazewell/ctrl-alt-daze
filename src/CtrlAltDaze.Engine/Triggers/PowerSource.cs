@@ -164,9 +164,9 @@ internal sealed unsafe partial class ScreenSource : ITriggerSource
     public void Dispose() => Unload();
 
     /// <summary>The screens-off cover is up or gone (message thread): see <see cref="ScreenAwayDetector.Hold"/>.</summary>
-    public void HoldScreens(bool held)
+    public void HoldScreens(bool held, bool screensStayOn)
     {
-        if (_detector.Hold(held) is { } name && _started)
+        if (_detector.Hold(held, screensStayOn) is { } name && _started)
             Raised?.Invoke(new TriggerEvent(name));
     }
 

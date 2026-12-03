@@ -258,7 +258,7 @@ public class NewStepsTests
         Assert.Equal(0, power.Off);
     }
 
-    private sealed class FakeCover : IScreenCover
+    private sealed class FakeCover(bool fails = false) : IScreenCover
     {
         public List<string> Calls { get; } = [];
 
@@ -268,10 +268,11 @@ public class NewStepsTests
 
         public bool Black => Options.Black;
 
-        public void Show(CoverOptions options)
+        public Task<bool> ShowAsync(CoverOptions options)
         {
             Options = options;
             Calls.Add("show");
+            return Task.FromResult(!fails);
         }
 
         public void Arm() => Calls.Add("arm");
@@ -353,6 +354,23 @@ public class NewStepsTests
 
         Assert.Equal(0, power.Off); // SC_MONITORPOWER would be the sleep button there (X-022)
         Assert.Equal(new CoverOptions(KeepAwake: true, Black: true, AnyInputCloses: true, KeepScreensOn: true), cover.Options);
+    }
+
+    [Fact]
+    public async Task OnModernStandbyACoverThatCantBeMadeStillTurnsTheScreensOff()
+    {
+        var time = new ManualTime();
+        var power = new FakePower(modernStandby: true);
+        var cover = new FakeCover(fails: true);
+
+        var step = new DisplayScreensOffProvider(power, time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff"), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal(1, power.Off); // not a step that does nothing and says it worked
+        Assert.Equal(["show"], cover.Calls); // never armed
     }
 
     [Fact]

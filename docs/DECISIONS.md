@@ -2131,7 +2131,7 @@ should"; for OLED laptops working in the background). Extends T18.9.
   still holds (user 2026-12-03: their Screens Off flow had `mouseWakes` on and the laptop slept): the hidden cover
   window keeps the request until any raw input, a move too. On Modern Standby PCs (`GetPwrCapabilities` AoAc)
   keep-awake never sends `SC_MONITORPOWER` (X-022): the black cover only, closing on a click/key (any input with
-  `mouseWakes`), plus `PowerRequestDisplayRequired` so Windows' display timeout can't start standby either. An LCD
+  `mouseWakes`), plus `PowerRequestDisplayRequired` so Windows' display timeout can't start standby either; the cover going up and away raises `display.off`/`on` itself. If the cover can't be made, the screens are powered off after all (the PC sleeps). An LCD
   then stays lit black. New param `mouseWakes` ("Moving the mouse wakes them", default false) = the old behaviour, no cover.
 - Why: on OLED black pixels are off, so the panel is as safe as powered off; no focus taken, nothing hooked.
 - Why not an LL hook that swallows moves: X-021 (screens still wake and then flicker). Why not a `WH_KEYBOARD_LL` to
