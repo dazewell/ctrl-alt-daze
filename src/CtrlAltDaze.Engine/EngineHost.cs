@@ -123,10 +123,10 @@ internal sealed class EngineHost : IDisposable
         var resume = _resume = new ResumeMonitor(_window);
         var screens = new ScreenSource(_window);
         // A mouse move under the cover is neither "the PC woke up" nor "the screens came on" (D-164).
-        _cover.Holding = held =>
+        _cover.Holding = (held, screensStayOn) =>
         {
             resume.HoldScreens(held);
-            screens.HoldScreens(held);
+            screens.HoldScreens(held, screensStayOn);
         };
         _triggers = new TriggerService([new SessionSource(_window), new PowerSource(_window, resume), screens, new DeviceSource(), new AudioSource(), new DisplaySource(_window), new NetworkSource(), new FlowEventSource(_launcher), new FileEventSource(new SystemFolderWatcher(), TimeProvider.System, Log.Info), new WindowsEventSource(new EventLogWatcher(), Log.Info)], _launcher, calls, TimeProvider.System,
             () => _hotkeyTable.Paused, PowerCondition.All(), Log.Info);

@@ -220,9 +220,11 @@ public class NewStepsTests
 
     // --- display.screensOff ---
 
-    private sealed class FakePower : IMonitorPower
+    private sealed class FakePower(bool modernStandby = false) : IMonitorPower
     {
         public int Off { get; private set; }
+
+        public bool TurnOffSleepsThePC => modernStandby;
 
         public void TurnOff() => Off++;
     }
@@ -256,16 +258,21 @@ public class NewStepsTests
         Assert.Equal(0, power.Off);
     }
 
-    private sealed class FakeCover : IScreenCover
+    private sealed class FakeCover(bool fails = false) : IScreenCover
     {
         public List<string> Calls { get; } = [];
 
-        public bool KeepAwake { get; private set; }
+        public CoverOptions Options { get; private set; }
 
-        public void Show(bool keepAwake)
+        public bool KeepAwake => Options.KeepAwake;
+
+        public bool Black => Options.Black;
+
+        public Task<bool> ShowAsync(CoverOptions options)
         {
-            KeepAwake = keepAwake;
+            Options = options;
             Calls.Add("show");
+            return Task.FromResult(!fails);
         }
 
         public void Arm() => Calls.Add("arm");
@@ -275,6 +282,8 @@ public class NewStepsTests
 
     private sealed class FailingPower : IMonitorPower
     {
+        public bool TurnOffSleepsThePC => false;
+
         public void TurnOff() => throw new StepFailedException("Windows refused to turn the screens off.");
     }
 
@@ -294,6 +303,7 @@ public class NewStepsTests
 
         Assert.Equal(["show", "arm"], cover.Calls);
         Assert.True(cover.KeepAwake); // on unless turned off
+        Assert.True(cover.Black);
         Assert.Equal(1, power.Off);
     }
 
@@ -313,14 +323,82 @@ public class NewStepsTests
     }
 
     [Fact]
-    public async Task MouseWakesSkipsTheCover()
+    public async Task MouseWakesStillKeepsThePCAwakeWithoutTheBlackCover()
+    {
+        var time = new ManualTime();
+        var cover = new FakeCover();
+
+        var step = new DisplayScreensOffProvider(new FakePower(), time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff", ("mouseWakes", "true")), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal(["show", "arm"], cover.Calls);
+        Assert.True(cover.KeepAwake);
+        Assert.False(cover.Black);
+    }
+
+    [Fact]
+    public async Task OnModernStandbyKeepAwakeCoversWithoutPoweringTheScreensOff()
+    {
+        var time = new ManualTime();
+        var power = new FakePower(modernStandby: true);
+        var cover = new FakeCover();
+
+        var step = new DisplayScreensOffProvider(power, time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff", ("mouseWakes", "true")), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal(0, power.Off); // SC_MONITORPOWER would be the sleep button there (X-022)
+        Assert.Equal(new CoverOptions(KeepAwake: true, Black: true, AnyInputCloses: true, KeepScreensOn: true), cover.Options);
+    }
+
+    [Fact]
+    public async Task OnModernStandbyACoverThatCantBeMadeStillTurnsTheScreensOff()
+    {
+        var time = new ManualTime();
+        var power = new FakePower(modernStandby: true);
+        var cover = new FakeCover(fails: true);
+
+        var step = new DisplayScreensOffProvider(power, time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff"), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal(1, power.Off); // not a step that does nothing and says it worked
+        Assert.Equal(["show"], cover.Calls); // never armed
+    }
+
+    [Fact]
+    public async Task OnModernStandbyWithoutKeepAwakeTheScreensGoOffAsBefore()
+    {
+        var time = new ManualTime();
+        var power = new FakePower(modernStandby: true);
+        var cover = new FakeCover();
+
+        var step = new DisplayScreensOffProvider(power, time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff", ("keepAwake", "false")), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal(1, power.Off);
+        Assert.False(cover.Options.KeepScreensOn);
+    }
+
+    [Fact]
+    public async Task MouseWakesWithoutKeepAwakeSkipsTheCover()
     {
         var time = new ManualTime();
         var power = new FakePower();
         var cover = new FakeCover();
 
         var step = new DisplayScreensOffProvider(power, time) { Cover = cover }
-            .ExecuteAsync(Steps.Context("display.screensOff", ("mouseWakes", "true")), Token);
+            .ExecuteAsync(Steps.Context("display.screensOff", ("mouseWakes", "true"), ("keepAwake", "false")), Token);
         await time.WaitForTimerAsync();
         time.Advance(DisplayScreensOffProvider.Guard);
         await step.WaitAsync(TimeSpan.FromSeconds(5), Token);

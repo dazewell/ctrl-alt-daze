@@ -38,6 +38,16 @@ public sealed class ScreenAwayDetectorTests
     }
 
     [Fact]
+    public void WithTheScreensKeptOnTheCoverItselfIsOffAndOn()
+    {
+        _detector.Display(1);
+        Assert.Equal("display.off", _detector.Hold(true, screensStayOn: true)); // Modern Standby: never powered off
+        Assert.Null(_detector.Display(2)); // dimmed or on readings meanwhile change nothing
+        Assert.Null(_detector.Display(1));
+        Assert.Equal("display.on", _detector.Hold(false));
+    }
+
+    [Fact]
     public void ACoverGoneWithTheScreensOffRaisesOnLater()
     {
         _detector.Display(1);
