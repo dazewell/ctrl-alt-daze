@@ -220,9 +220,11 @@ public class NewStepsTests
 
     // --- display.screensOff ---
 
-    private sealed class FakePower : IMonitorPower
+    private sealed class FakePower(bool modernStandby = false) : IMonitorPower
     {
         public int Off { get; private set; }
+
+        public bool TurnOffSleepsThePC => modernStandby;
 
         public void TurnOff() => Off++;
     }
@@ -260,13 +262,15 @@ public class NewStepsTests
     {
         public List<string> Calls { get; } = [];
 
-        public bool KeepAwake { get; private set; }
+        public CoverOptions Options { get; private set; }
 
-        public bool Black { get; private set; }
+        public bool KeepAwake => Options.KeepAwake;
 
-        public void Show(bool keepAwake, bool black)
+        public bool Black => Options.Black;
+
+        public void Show(CoverOptions options)
         {
-            (KeepAwake, Black) = (keepAwake, black);
+            Options = options;
             Calls.Add("show");
         }
 
@@ -277,6 +281,8 @@ public class NewStepsTests
 
     private sealed class FailingPower : IMonitorPower
     {
+        public bool TurnOffSleepsThePC => false;
+
         public void TurnOff() => throw new StepFailedException("Windows refused to turn the screens off.");
     }
 
@@ -330,6 +336,40 @@ public class NewStepsTests
         Assert.Equal(["show", "arm"], cover.Calls);
         Assert.True(cover.KeepAwake);
         Assert.False(cover.Black);
+    }
+
+    [Fact]
+    public async Task OnModernStandbyKeepAwakeCoversWithoutPoweringTheScreensOff()
+    {
+        var time = new ManualTime();
+        var power = new FakePower(modernStandby: true);
+        var cover = new FakeCover();
+
+        var step = new DisplayScreensOffProvider(power, time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff", ("mouseWakes", "true")), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal(0, power.Off); // SC_MONITORPOWER would be the sleep button there (X-022)
+        Assert.Equal(new CoverOptions(KeepAwake: true, Black: true, AnyInputCloses: true, KeepScreensOn: true), cover.Options);
+    }
+
+    [Fact]
+    public async Task OnModernStandbyWithoutKeepAwakeTheScreensGoOffAsBefore()
+    {
+        var time = new ManualTime();
+        var power = new FakePower(modernStandby: true);
+        var cover = new FakeCover();
+
+        var step = new DisplayScreensOffProvider(power, time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff", ("keepAwake", "false")), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal(1, power.Off);
+        Assert.False(cover.Options.KeepScreensOn);
     }
 
     [Fact]

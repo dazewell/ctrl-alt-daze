@@ -162,7 +162,9 @@ public static class ProviderCatalog
             {
                 Default = "true",
                 Help = "The PC doesn't go to sleep on its own until a click or a key brings the desktop back, so "
-                    + "downloads and other work go on. Closing the lid or the power button still puts it to sleep.",
+                    + "downloads and other work go on. Closing the lid or the power button still puts it to sleep. "
+                    + "On laptops that sleep when the screen goes off (Modern Standby), the screens stay on but black "
+                    + "instead: on OLED, black pixels are off.",
             },
         ])
         {

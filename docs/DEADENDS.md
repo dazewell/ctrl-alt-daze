@@ -164,3 +164,10 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 - Run 1 posted to `HWND_BROADCAST` (what `display.screensOff` did since T18.9): the screens then cycled OFF/ON every
   ~1.7 s with or without input and keys didn't wake them reliably, because every top-level window handles the posted
   `SC_MONITORPOWER` whenever it gets to it. Post to the desktop window (`FindWindow("Progman")`) only.
+
+## X-022 · 2026-12-03 · Keeping a Modern Standby laptop awake after SC_MONITORPOWER
+- On the user's Zenbook (`powercfg /a`: S0 Low Power Idle only), every `SC_MONITORPOWER 2` (ours, and the user's
+  AHK script) logged Kernel-Power 506 "entering Modern Standby, Reason: SC_MONITORPOWER" (session reason
+  SleepButton) within 1 s; a time-print loop stopped until the next input (507). A `PowerRequestSystemRequired`
+  request held by the engine did not prevent it. On Modern Standby, monitor-off is the sleep button: to keep working,
+  don't send it; keep the display on and black instead (D-164).

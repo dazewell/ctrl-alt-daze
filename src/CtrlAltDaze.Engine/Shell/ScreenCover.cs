@@ -13,7 +13,9 @@ namespace CtrlAltDaze.Engine.Shell;
 /// with <c>RIDEV_INPUTSINK</c>: read-only, no hook, nothing swallowed; the key still reaches the app in front) takes it
 /// away; so does a lock or any other session change. The window, the raw-input registration and
 /// the session notification exist only while it is shown. With "Moving the mouse wakes them" on there is no cover:
-/// the same hidden window only holds the PC awake until any input (a move too), as the screens wake on it anyway. "Keep the PC awake" holds a <c>PowerRequestSystemRequired</c>
+/// the same hidden window only holds the PC awake until any input (a move too), as the screens wake on it anyway. On a
+/// Modern Standby PC with keep-awake the screens are never powered off (X-022): the cover is all there is, and the
+/// request also holds the display on. "Keep the PC awake" holds a <c>PowerRequestSystemRequired</c>
 /// power request for as long (shows in <c>powercfg /requests</c>); lid and power button still sleep. Calls are safe from any thread; the work runs on the
 /// message thread.
 /// </summary>
@@ -45,19 +47,22 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
     private nint _hwnd;
     private bool _armed, _rawInput, _sessionNotify;
     private bool _black = true; // false: no cover, only keeping the PC awake until any input ("Moving the mouse wakes them")
+    private bool _anyInput; // a mouse move takes it away too
     private nint _awake; // power request handle while keeping the PC awake
+    private bool _awakeDisplay; // the request also holds the display on (Modern Standby, X-022)
 
     /// <summary>Told true while covered, false when the cover goes: the wake trigger ignores display changes meanwhile.</summary>
     public Action<bool>? Holding { get; set; }
 
-    public void Show(bool keepAwake, bool black) => window.Post(() => ShowNow(keepAwake, black));
+    public void Show(CoverOptions options) => window.Post(() => ShowNow(options));
 
     public void Arm() => window.Post(ArmNow);
 
     public void Hide() => window.Post(() => Close("the step was stopped"));
 
-    private void ShowNow(bool keepAwake, bool black)
+    private void ShowNow(CoverOptions options)
     {
+        var black = options.Black;
         s_current = this;
         _armed = false; // a second "Turn screens off" restarts the guard
         if (_hwnd == 0 && !Create())
@@ -68,15 +73,15 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
             Holding?.Invoke(false);
         }
         _black = black;
+        _anyInput = options.AnyInputCloses || !black;
         if (black)
         {
             Place();
             Holding?.Invoke(true);
         }
-        if (keepAwake)
-            StayAwake();
-        else
-            ReleaseAwake();
+        ReleaseAwake(); // a second run may ask for something else
+        if (options.KeepAwake)
+            StayAwake(options.KeepScreensOn);
     }
 
     private void ArmNow()
@@ -164,10 +169,8 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         Log.Info($"screens off: black cover closed ({why})");
     }
 
-    private void StayAwake()
+    private void StayAwake(bool screensOn)
     {
-        if (_awake != 0)
-            return;
         fixed (char* reason = "Ctrl Alt Daze: the screens are off, the PC keeps working")
         {
             var context = new ReasonContext { Version = 0 /* POWER_REQUEST_CONTEXT_VERSION */, Flags = 0x1 /* SIMPLE_STRING */, Reason = reason };
@@ -183,6 +186,8 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
                 _ = CloseHandle(request);
                 return;
             }
+            // Modern Standby: the screens stay on (black), else Windows' display timeout is a standby too.
+            _awakeDisplay = screensOn && PowerSetRequest(request, 0 /* PowerRequestDisplayRequired */);
             _awake = request;
         }
     }
@@ -192,15 +197,18 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         if (_awake == 0)
             return;
         _ = PowerClearRequest(_awake, 1);
+        if (_awakeDisplay)
+            _ = PowerClearRequest(_awake, 0);
+        _awakeDisplay = false;
         _ = CloseHandle(_awake);
         _awake = 0;
     }
 
     /// <summary>
-    /// Black cover: true for a key press or the wheel (clicks close it in WM_MOUSEACTIVATE). No cover: any mouse input,
-    /// moves included, or a key press, since that is what wakes the screens.
+    /// True for a key press or the wheel (clicks close a black cover in WM_MOUSEACTIVATE). With any input (no cover, or
+    /// "Moving the mouse wakes them"): any mouse input too, moves included.
     /// </summary>
-    private static bool Wakes(nint rawInput, bool black)
+    private static bool Wakes(nint rawInput, bool anyInput)
     {
         var buffer = stackalloc byte[64];
         var size = 64u;
@@ -209,7 +217,7 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         var type = *(uint*)buffer;
         return type switch
         {
-            RIM_TYPEMOUSE => !black || (*(ushort*)(buffer + RawHeaderSize + 4) & WakingButtons) != 0,
+            RIM_TYPEMOUSE => anyInput || (*(ushort*)(buffer + RawHeaderSize + 4) & WakingButtons) != 0,
             RIM_TYPEKEYBOARD => (*(ushort*)(buffer + RawHeaderSize + 2) & RI_KEY_BREAK) == 0,
             _ => false,
         };
@@ -235,7 +243,7 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
                         _ = SetCursor(0);
                         return 1;
                     case WM_INPUT:
-                        if (self._armed && Wakes(lParam, self._black))
+                        if (self._armed && Wakes(lParam, self._anyInput))
                         {
                             self.Close("a click or a key");
                             return 0; // the window is gone

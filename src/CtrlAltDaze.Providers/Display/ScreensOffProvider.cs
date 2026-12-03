@@ -8,6 +8,12 @@ public interface IMonitorPower
 {
     /// <summary>Puts every screen into power-off; the PC stays on and any input wakes it again.</summary>
     void TurnOff();
+
+    /// <summary>
+    /// True on Modern Standby PCs (S0 low power idle): there Windows takes <c>SC_MONITORPOWER</c> as the sleep button
+    /// and the PC goes to standby, whatever power requests say (X-022).
+    /// </summary>
+    bool TurnOffSleepsThePC { get; }
 }
 
 /// <summary>
@@ -21,6 +27,17 @@ public sealed partial class WindowsMonitorPower : IMonitorPower
     private const nint ScMonitorPower = 0xF170;
     private const nint MonitorOff = 2;
     private const nint HwndBroadcast = 0xFFFF;
+
+    private static readonly Lazy<bool> s_modernStandby = new(ReadModernStandby);
+
+    public bool TurnOffSleepsThePC => s_modernStandby.Value;
+
+    /// <summary><c>SYSTEM_POWER_CAPABILITIES.AoAc</c> (byte 20): the PC uses Modern Standby.</summary>
+    private static unsafe bool ReadModernStandby()
+    {
+        var capabilities = stackalloc byte[128]; // the struct is 76 bytes
+        return GetPwrCapabilities(capabilities) && capabilities[20] != 0;
+    }
 
     public void TurnOff()
     {
@@ -36,7 +53,19 @@ public sealed partial class WindowsMonitorPower : IMonitorPower
 
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint FindWindowW(string? className, string? windowName);
+
+    [LibraryImport("powrprof.dll")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static unsafe partial bool GetPwrCapabilities(byte* capabilities);
 }
+
+/// <summary>How the engine's screens-off cover behaves (D-164).</summary>
+/// <param name="KeepAwake">Hold a system-required power request until the cover goes.</param>
+/// <param name="Black">Show the black cover; false = a hidden window that only holds the PC awake.</param>
+/// <param name="AnyInputCloses">A mouse move takes it away too ("Moving the mouse wakes them").</param>
+/// <param name="KeepScreensOn">The screens are not powered off (Modern Standby, X-022): also hold display-required, so
+/// Windows' own display timeout doesn't send the PC to standby either.</param>
+public readonly record struct CoverOptions(bool KeepAwake, bool Black, bool AnyInputCloses, bool KeepScreensOn);
 
 /// <summary>
 /// Black covers over every screen while they are off (D-164): Windows wakes the monitors on any mouse move and an
@@ -45,10 +74,8 @@ public sealed partial class WindowsMonitorPower : IMonitorPower
 /// </summary>
 public interface IScreenCover
 {
-    /// <summary>Covers every screen in black now; input doesn't take it away yet (the guard).</summary>
-    /// <param name="keepAwake">Also keep the PC from sleeping until the cover goes (a system-required power request).</param>
-    /// <param name="black">False: no cover, only keep the PC awake until any input, a mouse move included.</param>
-    void Show(bool keepAwake, bool black);
+    /// <summary>Covers every screen in black now (or holds the PC awake, see <see cref="CoverOptions"/>); input doesn't take it away yet (the guard).</summary>
+    void Show(CoverOptions options);
 
     /// <summary>From now on the next click or key press takes the covers away.</summary>
     void Arm();
@@ -59,7 +86,9 @@ public interface IScreenCover
 /// <summary>
 /// <c>display.screensOff</c>: turns the screens off, the PC keeps running. A short guard delay first, so the key or
 /// click that started the flow (its release counts as input) doesn't wake them again at once. Unless "Moving the
-/// mouse wakes them" is on, the screens are covered in black first, so a move wakes them to black (D-164).
+/// mouse wakes them" is on, the screens are covered in black first, so a move wakes them to black (D-164). On a Modern
+/// Standby PC with "Keep the PC awake" on, the screens are not powered off at all (that would be the sleep button,
+/// X-022): the black cover holds them on and black, which on OLED leaves the pixels off.
 /// </summary>
 public sealed class DisplayScreensOffProvider(IMonitorPower power, TimeProvider time) : IStepProvider
 {
@@ -72,15 +101,18 @@ public sealed class DisplayScreensOffProvider(IMonitorPower power, TimeProvider 
 
     public async Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
     {
-        var black = !context.Boolean("mouseWakes", fallback: false);
+        var mouseWakes = context.Boolean("mouseWakes", fallback: false);
         var keepAwake = context.Boolean("keepAwake", fallback: true);
+        var stayOn = keepAwake && Cover is not null && power.TurnOffSleepsThePC;
+        var black = !mouseWakes || stayOn;
         var cover = black || keepAwake ? Cover : null; // mouse wakes and no keep-awake: nothing to hold
-        cover?.Show(keepAwake, black);
+        cover?.Show(new CoverOptions(keepAwake, black, AnyInputCloses: mouseWakes, KeepScreensOn: stayOn));
         try
         {
             await Task.Delay(Guard, time, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            power.TurnOff();
+            if (!stayOn)
+                power.TurnOff();
         }
         catch
         {
