@@ -199,6 +199,9 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
                 switch (message)
                 {
                     case WM_MOUSEACTIVATE:
+                        // Without raw input a click on the cover is the way back (keys then can't take it away).
+                        if (self._armed && !self._rawInput)
+                            self.Close("a click");
                         return MA_NOACTIVATEANDEAT; // never take focus; the click doesn't reach the app below
                     case WM_SETCURSOR:
                         _ = SetCursor(0);
