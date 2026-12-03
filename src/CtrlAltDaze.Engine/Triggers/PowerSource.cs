@@ -214,6 +214,9 @@ internal sealed unsafe partial class ResumeMonitor : IDisposable
     /// <summary>Raised on the message-loop thread once per wake-up.</summary>
     public event Action? Resumed;
 
+    /// <summary>"Turn screens off" covers the screens (true) or the cover is gone (false): see <see cref="ResumeDetector.HoldScreens"/>.</summary>
+    public void HoldScreens(bool held) => _detector.HoldScreens(held);
+
     /// <summary>
     /// An owner (the power source, the schedules) needs the signal: the first one registers the display-state
     /// notification. Fail-soft: without it only classic resume works. Nobody needs it = nothing registered.

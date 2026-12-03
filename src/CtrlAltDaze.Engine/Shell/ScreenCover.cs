@@ -39,6 +39,9 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
     private nint _hwnd;
     private bool _armed, _rawInput, _sessionNotify;
 
+    /// <summary>Told true while covered, false when the cover goes: the wake trigger ignores display changes meanwhile.</summary>
+    public Action<bool>? Holding { get; set; }
+
     public void Show() => window.Post(ShowNow);
 
     public void Arm() => window.Post(ArmNow);
@@ -52,6 +55,7 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         if (_hwnd == 0 && !Create())
             return;
         Place();
+        Holding?.Invoke(true);
     }
 
     private void ArmNow()
@@ -126,6 +130,7 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         _hwnd = 0;
         _armed = false;
         _ = DestroyWindow(hwnd);
+        Holding?.Invoke(false);
         Log.Info($"screens off: black cover closed ({why})");
     }
 

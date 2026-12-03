@@ -66,7 +66,7 @@ static unsafe class Probe
                 if (Moves - s_lastLoggedMoves >= 25 || Moves == 1)
                 {
                     s_lastLoggedMoves = Moves;
-                    Log($"move #{Moves} (flags 0x{flags:X}) {(Swallow ? "swallowed" : "passed")}");
+                    Log($"move #{Moves} (flags 0x{flags:X}) {(Swallow && Armed ? "swallowed" : "passed")}");
                 }
                 if (Swallow && Armed)
                     return 1;

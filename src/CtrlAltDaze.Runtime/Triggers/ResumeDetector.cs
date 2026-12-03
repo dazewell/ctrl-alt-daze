@@ -6,7 +6,9 @@ namespace CtrlAltDaze.Runtime.Triggers;
 /// off and then on again. So: a display-on after a display-off counts as a resume, a classic resume counts too, and
 /// both signals for one wake-up (S3 sends both) collapse into one event inside <see cref="Window"/>. The first
 /// display reading after registration is the baseline, never an event. Windows calls on its own thread; thread-safe.
-/// Known cost: a display-timeout wake (screen off, then mouse moved) also looks like this exit.
+/// Known cost: a display-timeout wake (screen off, then mouse moved) also looks like this exit. While "Turn screens
+/// off" holds the screens under its black cover (<see cref="HoldScreens"/>, D-164) display changes are the monitors
+/// waking to black on a mouse move, not the PC: they never raise.
 /// </summary>
 public sealed class ResumeDetector(TimeProvider time, Action resumed)
 {
@@ -17,6 +19,14 @@ public sealed class ResumeDetector(TimeProvider time, Action resumed)
     private int _display = -1; // -1 = no baseline yet; 0 off, 1 on, 2 dimmed
     private long _last;
     private bool _raisedBefore;
+    private bool _held;
+
+    /// <summary>The engine's own screens-off cover is up (true) or gone (false); a classic resume still raises.</summary>
+    public void HoldScreens(bool held)
+    {
+        lock (_lock)
+            _held = held;
+    }
 
     /// <summary>Forgets the display state: the next <see cref="DisplayState"/> is a baseline.</summary>
     public void Reset()
@@ -34,7 +44,7 @@ public sealed class ResumeDetector(TimeProvider time, Action resumed)
         bool wake;
         lock (_lock)
         {
-            wake = _display == 0 && state != 0;
+            wake = _display == 0 && state != 0 && !_held;
             _display = state;
         }
         if (wake)

@@ -39,6 +39,38 @@ public sealed class ResumeDetectorTests : IDisposable
     }
 
     [Fact]
+    public void MouseWakesUnderTheScreensOffCoverDoNotRaise()
+    {
+        _detector.DisplayState(1);
+        _detector.HoldScreens(true);
+        _detector.DisplayState(0); // Turn screens off
+        _detector.DisplayState(1); // a mouse move wakes the monitors to the black cover
+        _detector.DisplayState(0); // Windows' display timeout
+        _detector.DisplayState(1);
+        _detector.HoldScreens(false); // a click or key took the cover away; the screens are already on
+        Assert.Equal(0, _count);
+    }
+
+    [Fact]
+    public void AClassicResumeStillRaisesUnderTheCover()
+    {
+        _detector.HoldScreens(true);
+        _detector.ResumeAutomatic();
+        Assert.Equal(1, _count);
+    }
+
+    [Fact]
+    public void AfterTheCoverGoesDisplayWakesRaiseAgain()
+    {
+        _detector.DisplayState(1);
+        _detector.HoldScreens(true);
+        _detector.DisplayState(0);
+        _detector.HoldScreens(false); // e.g. the session locked with the screens off
+        _detector.DisplayState(1);
+        Assert.Equal(1, _count);
+    }
+
+    [Fact]
     public void RepeatedOnReadingsDoNotRaise()
     {
         _detector.DisplayState(1);

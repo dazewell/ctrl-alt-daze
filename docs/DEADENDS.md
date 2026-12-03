@@ -159,6 +159,8 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 ## X-021 · 2026-12-02 · Keeping screens off by swallowing mouse moves in a WH_MOUSE_LL hook
 - Spike `spikes/ScreensOffMoveProbe` (10.0.26300, user's PC): `SC_MONITORPOWER 2`, then a `WH_MOUSE_LL` hook that
   returns 1 for every `WM_MOUSEMOVE`, display state logged with `PowerSettingRegisterNotification`
-  (`GUID_CONSOLE_DISPLAY_STATE`). The first swallowed move woke the screens anyway (OFF 2.55 s → ON 3.36 s), then
-  Windows cycled OFF/ON every ~1.7 s with or without input, keys didn't reliably wake them, and once on, the hook
-  froze the cursor. Windows decides "user present" before LL hooks run. Use a black cover instead (D-164).
+  (`GUID_CONSOLE_DISPLAY_STATE`). Run 2, posted to `Progman` only: the first swallowed move still woke the screens
+  (OFF 2.53 s, move 4.65 s, ON 5.40 s). Windows decides "user present" before LL hooks run. Use a black cover (D-164).
+- Run 1 posted to `HWND_BROADCAST` (what `display.screensOff` did since T18.9): the screens then cycled OFF/ON every
+  ~1.7 s with or without input and keys didn't wake them reliably, because every top-level window handles the posted
+  `SC_MONITORPOWER` whenever it gets to it. Post to the desktop window (`FindWindow("Progman")`) only.

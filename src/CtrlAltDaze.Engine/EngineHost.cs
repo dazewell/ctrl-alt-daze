@@ -121,6 +121,7 @@ internal sealed class EngineHost : IDisposable
         _launcher.StartPrompts = new InputPrompts(menus);
         // Event triggers (M20, D-107): sources load only while a flow subscribes; events are dropped while shortcuts are paused.
         var resume = _resume = new ResumeMonitor(_window);
+        _cover.Holding = resume.HoldScreens; // a mouse move under the cover is not "the PC woke up" (D-164)
         _triggers = new TriggerService([new SessionSource(_window), new PowerSource(_window, resume), new ScreenSource(_window), new DeviceSource(), new AudioSource(), new DisplaySource(_window), new NetworkSource(), new FlowEventSource(_launcher), new FileEventSource(new SystemFolderWatcher(), TimeProvider.System, Log.Info), new WindowsEventSource(new EventLogWatcher(), Log.Info)], _launcher, calls, TimeProvider.System,
             () => _hotkeyTable.Paused, PowerCondition.All(), Log.Info);
         _launcher.RunCompleted += OnRunCompleted;
