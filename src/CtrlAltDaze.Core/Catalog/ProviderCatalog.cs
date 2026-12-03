@@ -150,7 +150,22 @@ public static class ProviderCatalog
         new("display.layout", "Restore screen layout", Display, Short,
             [Ref("layout", "Layout", LibraryKind.Display, help: "A layout captured with cad capture-display-layout."), Remember])
         { Resources = ["display"] },
-        new("display.screensOff", "Turn screens off", Display, Short, [])
+        new("display.screensOff", "Turn screens off", Display, Short,
+        [
+            new("mouseWakes", ParamKind.Boolean, "Moving the mouse wakes them")
+            {
+                Default = "false",
+                Help = "Off: moving the mouse shows only black (on OLED, black pixels stay off); a click or a key "
+                    + "brings the desktop back. On: any input wakes them.",
+            },
+            new("keepAwake", ParamKind.Boolean, "Keep the PC awake while they're off")
+            {
+                Default = "true",
+                Help = "The PC doesn't go to sleep on its own until a click or a key brings the desktop back, so "
+                    + "downloads and other work go on. Closing the lid or the power button still puts it to sleep. "
+                    + "Works when moving the mouse doesn't wake them.",
+            },
+        ])
         {
             Resources = ["display"],
             Keywords = "monitor power sleep blank",

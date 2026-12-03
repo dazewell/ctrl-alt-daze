@@ -155,3 +155,12 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 
 ## X-020 · 2026-11-28 · Changing the screens when Windows restarts or shuts down
 - Goal: the sign-in screen after a reboot was on the TV whenever the last layout before the restart was TV-only (Windows saves the layout per set of connected screens and applies it at boot). Spike: a hidden top-level window called `SetDisplayConfig(SDC_APPLY | SDC_TOPOLOGY_INTERNAL)` on `WM_QUERYENDSESSION` and again on `WM_ENDSESSION` (Start → Restart, 10.0.26300). Both returned 5 (access denied) within 1 ms: `OpenInputDesktop` also failed with 5, so Windows had already switched to its own desktop (the "Restarting" screen) before telling apps. No layout step can run from a shutdown or sign-out trigger; change the screens before Windows starts to restart (a flow that sets the layout, then runs `shutdown /r /t 0`), or don't let Windows save a layout that mustn't come back (D-161).
+
+## X-021 · 2026-12-02 · Keeping screens off by swallowing mouse moves in a WH_MOUSE_LL hook
+- Spike `spikes/ScreensOffMoveProbe` (10.0.26300, user's PC): `SC_MONITORPOWER 2`, then a `WH_MOUSE_LL` hook that
+  returns 1 for every `WM_MOUSEMOVE`, display state logged with `PowerSettingRegisterNotification`
+  (`GUID_CONSOLE_DISPLAY_STATE`). Run 2, posted to `Progman` only: the first swallowed move still woke the screens
+  (OFF 2.53 s, move 4.65 s, ON 5.40 s). Windows decides "user present" before LL hooks run. Use a black cover (D-164).
+- Run 1 posted to `HWND_BROADCAST` (what `display.screensOff` did since T18.9): the screens then cycled OFF/ON every
+  ~1.7 s with or without input and keys didn't wake them reliably, because every top-level window handles the posted
+  `SC_MONITORPOWER` whenever it gets to it. Post to the desktop window (`FindWindow("Progman")`) only.

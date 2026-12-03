@@ -110,7 +110,8 @@ internal sealed unsafe partial class PowerSource : ITriggerSource
 /// <c>display.off/on</c> (console display state) and <c>session.away/back</c> (user presence), T24.4: two power-setting
 /// notifications on the engine's window, registered only between Load and Unload. Windows reports the current value on
 /// registration (the baseline, swallowed by <see cref="ScreenAwayDetector"/>); "away" follows the screen-off time, so
-/// there is no timer here. Our own "Turn screens off" step raises <c>display.off</c> like any other cause. No thread, no admin.
+/// there is no timer here. Our own "Turn screens off" step raises <c>display.off</c> like any other cause; under its
+/// black cover a mouse move is no <c>display.on</c> (D-164). No thread, no admin.
 /// </summary>
 internal sealed unsafe partial class ScreenSource : ITriggerSource
 {
@@ -161,6 +162,13 @@ internal sealed unsafe partial class ScreenSource : ITriggerSource
     }
 
     public void Dispose() => Unload();
+
+    /// <summary>The screens-off cover is up or gone (message thread): see <see cref="ScreenAwayDetector.Hold"/>.</summary>
+    public void HoldScreens(bool held)
+    {
+        if (_detector.Hold(held) is { } name && _started)
+            Raised?.Invoke(new TriggerEvent(name));
+    }
 
     private bool OnMessage(uint message, Windows.Win32.Foundation.WPARAM wParam, Windows.Win32.Foundation.LPARAM lParam)
     {
@@ -213,6 +221,9 @@ internal sealed unsafe partial class ResumeMonitor : IDisposable
 
     /// <summary>Raised on the message-loop thread once per wake-up.</summary>
     public event Action? Resumed;
+
+    /// <summary>"Turn screens off" covers the screens (true) or the cover is gone (false): see <see cref="ResumeDetector.HoldScreens"/>.</summary>
+    public void HoldScreens(bool held) => _detector.HoldScreens(held);
 
     /// <summary>
     /// An owner (the power source, the schedules) needs the signal: the first one registers the display-state

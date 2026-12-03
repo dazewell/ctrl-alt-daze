@@ -11,6 +11,25 @@ public sealed class ScreenAwayDetector
     private readonly Lock _lock = new();
     private int _off = -1; // -1 = no baseline yet; 1 = the screens are off, 0 = on or dimmed
     private int _away = -1; // -1 = no baseline yet; 1 = away, 0 = at the PC
+    private int _actual = -1; // the last display reading, also while held
+    private bool _held;
+
+    /// <summary>
+    /// "Turn screens off" covers the screens (true) or the cover is gone (false), D-164. While held, the monitors waking
+    /// to the black cover on a mouse move is no <c>display.on</c> (nor the next <c>display.off</c>); when the cover
+    /// goes with the screens on, that is the one <c>display.on</c>. Returns the event to raise, or null.
+    /// </summary>
+    public string? Hold(bool held)
+    {
+        lock (_lock)
+        {
+            _held = held;
+            if (held || _off != 1 || _actual != 0)
+                return null;
+            _off = 0;
+            return "display.on";
+        }
+    }
 
     /// <summary>Forgets both readings: the next ones are baselines (the source was unloaded and loaded again).</summary>
     public void Reset()
@@ -25,6 +44,9 @@ public sealed class ScreenAwayDetector
         var off = state == 0 ? 1 : 0;
         lock (_lock)
         {
+            _actual = off;
+            if (_held && _off == 1)
+                return null; // still "off" for the user: the monitors woke to the black cover
             var previous = _off;
             _off = off;
             return previous == -1 || previous == off ? null : off == 1 ? "display.off" : "display.on";

@@ -53,6 +53,7 @@ internal sealed class EngineHost : IDisposable
     private readonly GlobalHotkey _hotkeys;
     private readonly RunPopup _popup = new();
     private readonly FlowMenu _menu;
+    private readonly ScreenCover _cover;
     private readonly RunPopupModel _popupModel = new();
     private readonly HotkeyTable _hotkeyTable;
     private readonly GamepadService _gamepads = new(new GamepadSource());
@@ -107,6 +108,10 @@ internal sealed class EngineHost : IDisposable
         stepProviders.Add(new MenuProvider(menus, calls));
         stepProviders.Add(new StopProvider()); // flow.stop (T24.1, D-133)
         // prompt.ask and ask-at-start inputs (M20, D-107) use the same window, so they never take focus either.
+        // Turn screens off (D-164): the black cover is one of our windows, so the engine hands it to the step.
+        _cover = new ScreenCover(_window);
+        foreach (var screensOff in stepProviders.OfType<CtrlAltDaze.Providers.Display.DisplayScreensOffProvider>())
+            screensOff.Cover = _cover;
         var flagStore = stepProviders.OfType<CtrlAltDaze.Providers.Basic.FlagSetProvider>().FirstOrDefault()?.Flags;
         stepProviders.Add(new PromptProvider(menus, flagStore is null ? null : flagStore.Set));
         stepProviders.Add(new PickProvider(menus));
@@ -116,7 +121,14 @@ internal sealed class EngineHost : IDisposable
         _launcher.StartPrompts = new InputPrompts(menus);
         // Event triggers (M20, D-107): sources load only while a flow subscribes; events are dropped while shortcuts are paused.
         var resume = _resume = new ResumeMonitor(_window);
-        _triggers = new TriggerService([new SessionSource(_window), new PowerSource(_window, resume), new ScreenSource(_window), new DeviceSource(), new AudioSource(), new DisplaySource(_window), new NetworkSource(), new FlowEventSource(_launcher), new FileEventSource(new SystemFolderWatcher(), TimeProvider.System, Log.Info), new WindowsEventSource(new EventLogWatcher(), Log.Info)], _launcher, calls, TimeProvider.System,
+        var screens = new ScreenSource(_window);
+        // A mouse move under the cover is neither "the PC woke up" nor "the screens came on" (D-164).
+        _cover.Holding = held =>
+        {
+            resume.HoldScreens(held);
+            screens.HoldScreens(held);
+        };
+        _triggers = new TriggerService([new SessionSource(_window), new PowerSource(_window, resume), screens, new DeviceSource(), new AudioSource(), new DisplaySource(_window), new NetworkSource(), new FlowEventSource(_launcher), new FileEventSource(new SystemFolderWatcher(), TimeProvider.System, Log.Info), new WindowsEventSource(new EventLogWatcher(), Log.Info)], _launcher, calls, TimeProvider.System,
             () => _hotkeyTable.Paused, PowerCondition.All(), Log.Info);
         _launcher.RunCompleted += OnRunCompleted;
         _launcher.ListenerFailed += e => Log.Error("run: completion listener", e);
@@ -510,6 +522,7 @@ internal sealed class EngineHost : IDisposable
         _gamepads.Dispose();
         _hotkeys.Dispose();
         _menu.Dispose();
+        _cover.Dispose();
         _popup.Dispose();
         _notices.Dispose();
         _tray.Dispose();
