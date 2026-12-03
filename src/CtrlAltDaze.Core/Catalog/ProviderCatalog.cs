@@ -150,7 +150,15 @@ public static class ProviderCatalog
         new("display.layout", "Restore screen layout", Display, Short,
             [Ref("layout", "Layout", LibraryKind.Display, help: "A layout captured with cad capture-display-layout."), Remember])
         { Resources = ["display"] },
-        new("display.screensOff", "Turn screens off", Display, Short, [])
+        new("display.screensOff", "Turn screens off", Display, Short,
+        [
+            new("mouseWakes", ParamKind.Boolean, "Moving the mouse wakes them")
+            {
+                Default = "false",
+                Help = "Off: moving the mouse shows only black (on OLED, black pixels stay off); a click or a key "
+                    + "brings the desktop back. On: any input wakes them.",
+            },
+        ])
         {
             Resources = ["display"],
             Keywords = "monitor power sleep blank",

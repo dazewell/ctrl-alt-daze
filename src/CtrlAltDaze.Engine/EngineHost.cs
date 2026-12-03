@@ -53,6 +53,7 @@ internal sealed class EngineHost : IDisposable
     private readonly GlobalHotkey _hotkeys;
     private readonly RunPopup _popup = new();
     private readonly FlowMenu _menu;
+    private readonly ScreenCover _cover;
     private readonly RunPopupModel _popupModel = new();
     private readonly HotkeyTable _hotkeyTable;
     private readonly GamepadService _gamepads = new(new GamepadSource());
@@ -107,6 +108,10 @@ internal sealed class EngineHost : IDisposable
         stepProviders.Add(new MenuProvider(menus, calls));
         stepProviders.Add(new StopProvider()); // flow.stop (T24.1, D-133)
         // prompt.ask and ask-at-start inputs (M20, D-107) use the same window, so they never take focus either.
+        // Turn screens off (D-164): the black cover is one of our windows, so the engine hands it to the step.
+        _cover = new ScreenCover(_window);
+        foreach (var screensOff in stepProviders.OfType<CtrlAltDaze.Providers.Display.DisplayScreensOffProvider>())
+            screensOff.Cover = _cover;
         var flagStore = stepProviders.OfType<CtrlAltDaze.Providers.Basic.FlagSetProvider>().FirstOrDefault()?.Flags;
         stepProviders.Add(new PromptProvider(menus, flagStore is null ? null : flagStore.Set));
         stepProviders.Add(new PickProvider(menus));
@@ -510,6 +515,7 @@ internal sealed class EngineHost : IDisposable
         _gamepads.Dispose();
         _hotkeys.Dispose();
         _menu.Dispose();
+        _cover.Dispose();
         _popup.Dispose();
         _notices.Dispose();
         _tray.Dispose();

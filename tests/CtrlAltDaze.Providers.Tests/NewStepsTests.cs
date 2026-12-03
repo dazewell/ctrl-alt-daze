@@ -255,4 +255,85 @@ public class NewStepsTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => step);
         Assert.Equal(0, power.Off);
     }
+
+    private sealed class FakeCover : IScreenCover
+    {
+        public List<string> Calls { get; } = [];
+
+        public void Show() => Calls.Add("show");
+
+        public void Arm() => Calls.Add("arm");
+
+        public void Hide() => Calls.Add("hide");
+    }
+
+    private sealed class FailingPower : IMonitorPower
+    {
+        public void TurnOff() => throw new StepFailedException("Windows refused to turn the screens off.");
+    }
+
+    [Fact]
+    public async Task ScreensOffCoversFirstAndArmsTheCoverOnlyAfterTheGuard()
+    {
+        var time = new ManualTime();
+        var power = new FakePower();
+        var cover = new FakeCover();
+
+        var step = new DisplayScreensOffProvider(power, time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff"), Token);
+        await time.WaitForTimerAsync();
+        Assert.Equal(["show"], cover.Calls); // black at once, but the triggering key's release must not take it away
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal(["show", "arm"], cover.Calls);
+        Assert.Equal(1, power.Off);
+    }
+
+    [Fact]
+    public async Task MouseWakesSkipsTheCover()
+    {
+        var time = new ManualTime();
+        var power = new FakePower();
+        var cover = new FakeCover();
+
+        var step = new DisplayScreensOffProvider(power, time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff", ("mouseWakes", "true")), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Empty(cover.Calls);
+        Assert.Equal(1, power.Off);
+    }
+
+    [Fact]
+    public async Task StoppedDuringTheGuardTakesTheCoverAway()
+    {
+        var time = new ManualTime();
+        var cover = new FakeCover();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var step = new DisplayScreensOffProvider(new FakePower(), time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff"), cancel.Token);
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => step);
+        Assert.Equal(["show", "hide"], cover.Calls);
+    }
+
+    [Fact]
+    public async Task AFailedPowerOffTakesTheCoverAway()
+    {
+        var time = new ManualTime();
+        var cover = new FakeCover();
+
+        var step = new DisplayScreensOffProvider(new FailingPower(), time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff"), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+
+        await Assert.ThrowsAsync<StepFailedException>(() => step.WaitAsync(TimeSpan.FromSeconds(5), Token));
+        Assert.Equal(["show", "hide"], cover.Calls);
+    }
 }

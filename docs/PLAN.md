@@ -261,6 +261,7 @@ T18.8, T18.10 and T18.11 are not planned (the user kept them for later / no id r
 - [x] T18.7 Android Stop app only (Disconnect and Wake stay later) (feat/m18-android, after T18.1). Files: `Providers/Android`, catalog. Done when: fake-adb tests, same lock and timeout.
 - [ ] T18.8 NOT PLANNED (user: later) Web: Wake on LAN, web address check (feat/m18-web, after T18.1). Files: `Providers/Http` (+ `Providers/Network`), catalog.
 - [x] T18.9 (live check open: ask the user, it blanks the screens) Displays: Turn screens off (feat/m18-screens-off, after T18.1; HDR spike only if asked). Files: `Providers/Display`, catalog. Done when: live on the dev PC (ask the user first, it blanks the screens).
+  - [ ] T18.9b Mouse moves wake the screens to black only, a click or key brings the desktop back (D-164, claude/disable-monitor-action-0b102e). Done when: live on the dev PC (ask first).
 - [ ] T18.10 NOT PLANNED (user: later) Flows: Stop flow (feat/m18-stop-flow, after T18.1). Files: `Runtime/Providers`, catalog, validator. Done when: stopping a running flow and "this flow" are tested.
 - [ ] T18.11 NOT PLANNED (choice 9: no id renames): alias table in `ConfigMapper`, kept forever, only if ids are ever renamed.
 

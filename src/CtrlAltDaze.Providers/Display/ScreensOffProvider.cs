@@ -31,8 +31,25 @@ public sealed partial class WindowsMonitorPower : IMonitorPower
 }
 
 /// <summary>
+/// Black covers over every screen while they are off (D-164): Windows wakes the monitors on any mouse move and an
+/// input hook can't stop it (X-021), so a move wakes them to black only. A click or key press takes the covers away.
+/// The engine's covers never take focus; all three calls are safe from any thread and return at once.
+/// </summary>
+public interface IScreenCover
+{
+    /// <summary>Covers every screen in black now; input doesn't take it away yet (the guard).</summary>
+    void Show();
+
+    /// <summary>From now on the next click or key press takes the covers away.</summary>
+    void Arm();
+
+    void Hide();
+}
+
+/// <summary>
 /// <c>display.screensOff</c>: turns the screens off, the PC keeps running. A short guard delay first, so the key or
-/// click that started the flow (its release counts as input) doesn't wake them again at once.
+/// click that started the flow (its release counts as input) doesn't wake them again at once. Unless "Moving the
+/// mouse wakes them" is on, the screens are covered in black first, so a move wakes them to black (D-164).
 /// </summary>
 public sealed class DisplayScreensOffProvider(IMonitorPower power, TimeProvider time) : IStepProvider
 {
@@ -40,10 +57,24 @@ public sealed class DisplayScreensOffProvider(IMonitorPower power, TimeProvider 
 
     public string Id => "display.screensOff";
 
+    /// <summary>Set by the engine (it owns the windows); none = any input wakes the screens, as before.</summary>
+    public IScreenCover? Cover { get; set; }
+
     public async Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
     {
-        await Task.Delay(Guard, time, cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        power.TurnOff();
+        var cover = context.Boolean("mouseWakes", fallback: false) ? null : Cover;
+        cover?.Show();
+        try
+        {
+            await Task.Delay(Guard, time, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            power.TurnOff();
+        }
+        catch
+        {
+            cover?.Hide(); // a stopped or failed step leaves the desktop as it was
+            throw;
+        }
+        cover?.Arm();
     }
 }

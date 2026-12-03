@@ -2113,3 +2113,20 @@ Status: accepted (user, 2026-12-01). Extends D-065.
 - Why: user: "may fail" and "if it fails" both mean the flow is ready for that failure, so it shouldn't warn.
 - Why not keeping the warning for may-fail without a fallback: that's the setting the user picks exactly to say "fine
   if this doesn't work". The Runs page still shows the step's caution bar, "didn't work, the flow went on".
+
+## D-164 · 2026-12-02 · Turn screens off: a mouse move wakes the screens to a black cover, a click or key ends it
+Status: accepted (user, 2026-12-02: "mouse moves should not wake them up - but clicks or keyboard button clicks
+should"; for OLED laptops working in the background). Extends T18.9.
+- Decision: `display.screensOff` shows the engine's `Shell/ScreenCover` before the 1 s guard, then powers the
+  screens off and arms it: one topmost `WS_EX_NOACTIVATE` black popup over the virtual screen, cursor hidden over it.
+  A mouse move wakes the monitors (Windows does it), they show black. Raw Input (`RIDEV_INPUTSINK`, mouse + keyboard,
+  read-only) sees a button down, the wheel or a key down and destroys it; a click on it is eaten
+  (`MA_NOACTIVATEANDEAT`), a key still reaches the app in front. A lock or any session change also ends it;
+  `WM_DISPLAYCHANGE` re-covers the new virtual screen. Window, raw input and session notification exist only while
+  covered. New param `mouseWakes` ("Moving the mouse wakes them", default false) = the old behaviour, no cover.
+- Why: on OLED black pixels are off, so the panel is as safe as powered off; no focus taken, nothing hooked.
+- Why not an LL hook that swallows moves: X-021 (screens still wake and then flicker). Why not a `WH_KEYBOARD_LL` to
+  eat the waking key: D-055's reasons, and swallowing input confused Windows' display state in X-021.
+- Open: an LCD woken by a move glows black until Windows' own display timeout; a topmost pop-up shown later (run
+  pop-up, toast) can appear above the cover. Raw input may miss keys while an elevated window is in front; a click
+  always works.
