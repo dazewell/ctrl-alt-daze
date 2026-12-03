@@ -46,7 +46,8 @@ public sealed partial class WindowsMonitorPower : IMonitorPower
 public interface IScreenCover
 {
     /// <summary>Covers every screen in black now; input doesn't take it away yet (the guard).</summary>
-    void Show();
+    /// <param name="keepAwake">Also keep the PC from sleeping until the cover goes (a system-required power request).</param>
+    void Show(bool keepAwake);
 
     /// <summary>From now on the next click or key press takes the covers away.</summary>
     void Arm();
@@ -71,7 +72,7 @@ public sealed class DisplayScreensOffProvider(IMonitorPower power, TimeProvider 
     public async Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
     {
         var cover = context.Boolean("mouseWakes", fallback: false) ? null : Cover;
-        cover?.Show();
+        cover?.Show(context.Boolean("keepAwake", fallback: true));
         try
         {
             await Task.Delay(Guard, time, cancellationToken).ConfigureAwait(false);

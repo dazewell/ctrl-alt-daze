@@ -2124,7 +2124,9 @@ should"; for OLED laptops working in the background). Extends T18.9.
   (`MA_NOACTIVATEANDEAT`), a key still reaches the app in front. A lock or any session change also ends it;
   `WM_DISPLAYCHANGE` re-covers the new virtual screen. Window, raw input and session notification exist only while
   covered. While covered, `ResumeDetector.HoldScreens` keeps display off→on from raising `power.resume` (a classic
-  resume still does). New param `mouseWakes` ("Moving the mouse wakes them", default false) = the old behaviour, no cover.
+  resume still does). Param `keepAwake` ("Keep the PC awake while they're off", default true, user 2026-12-02: the
+  laptop works on in the background) holds a `PowerRequestSystemRequired` request while covered; lid and power
+  button still sleep; a lock ends the cover and the request. New param `mouseWakes` ("Moving the mouse wakes them", default false) = the old behaviour, no cover.
 - Why: on OLED black pixels are off, so the panel is as safe as powered off; no focus taken, nothing hooked.
 - Why not an LL hook that swallows moves: X-021 (screens still wake and then flicker). Why not a `WH_KEYBOARD_LL` to
   eat the waking key: D-055's reasons, and swallowing input confused Windows' display state in X-021.

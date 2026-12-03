@@ -158,6 +158,13 @@ public static class ProviderCatalog
                 Help = "Off: moving the mouse shows only black (on OLED, black pixels stay off); a click or a key "
                     + "brings the desktop back. On: any input wakes them.",
             },
+            new("keepAwake", ParamKind.Boolean, "Keep the PC awake while they're off")
+            {
+                Default = "true",
+                Help = "The PC doesn't go to sleep on its own until a click or a key brings the desktop back, so "
+                    + "downloads and other work go on. Closing the lid or the power button still puts it to sleep. "
+                    + "Works when moving the mouse doesn't wake them.",
+            },
         ])
         {
             Resources = ["display"],

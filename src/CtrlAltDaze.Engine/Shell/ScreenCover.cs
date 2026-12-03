@@ -12,7 +12,8 @@ namespace CtrlAltDaze.Engine.Shell;
 /// mouse button, the wheel or a key press (Raw Input with <c>RIDEV_INPUTSINK</c>: read-only, no hook, nothing
 /// swallowed) takes it away; so does a lock or any other session change. A click on it is eaten
 /// (<c>MA_NOACTIVATEANDEAT</c>), a key still reaches the app in front. The window, the raw-input registration and
-/// the session notification exist only while it is shown. Calls are safe from any thread; the work runs on the
+/// the session notification exist only while it is shown. "Keep the PC awake" holds a <c>PowerRequestSystemRequired</c>
+/// power request for as long (shows in <c>powercfg /requests</c>); lid and power button still sleep. Calls are safe from any thread; the work runs on the
 /// message thread.
 /// </summary>
 internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreenCover, IDisposable
@@ -38,17 +39,18 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
     private static bool s_registered;
     private nint _hwnd;
     private bool _armed, _rawInput, _sessionNotify;
+    private nint _awake; // power request handle while keeping the PC awake
 
     /// <summary>Told true while covered, false when the cover goes: the wake trigger ignores display changes meanwhile.</summary>
     public Action<bool>? Holding { get; set; }
 
-    public void Show() => window.Post(ShowNow);
+    public void Show(bool keepAwake) => window.Post(() => ShowNow(keepAwake));
 
     public void Arm() => window.Post(ArmNow);
 
     public void Hide() => window.Post(() => Close("the step was stopped"));
 
-    private void ShowNow()
+    private void ShowNow(bool keepAwake)
     {
         s_current = this;
         _armed = false; // a second "Turn screens off" restarts the guard
@@ -56,6 +58,10 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
             return;
         Place();
         Holding?.Invoke(true);
+        if (keepAwake)
+            StayAwake();
+        else
+            ReleaseAwake();
     }
 
     private void ArmNow()
@@ -131,7 +137,40 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         _armed = false;
         _ = DestroyWindow(hwnd);
         Holding?.Invoke(false);
+        ReleaseAwake();
         Log.Info($"screens off: black cover closed ({why})");
+    }
+
+    private void StayAwake()
+    {
+        if (_awake != 0)
+            return;
+        fixed (char* reason = "Ctrl Alt Daze: the screens are off, the PC keeps working")
+        {
+            var context = new ReasonContext { Version = 0 /* POWER_REQUEST_CONTEXT_VERSION */, Flags = 0x1 /* SIMPLE_STRING */, Reason = reason };
+            var request = PowerCreateRequest(&context);
+            if (request == -1 || request == 0)
+            {
+                Log.Warn($"screens off: keep-awake request not created, error {Marshal.GetLastPInvokeError()}; the PC may sleep on its own");
+                return;
+            }
+            if (!PowerSetRequest(request, 1 /* PowerRequestSystemRequired */))
+            {
+                Log.Warn($"screens off: keep-awake request refused, error {Marshal.GetLastPInvokeError()}; the PC may sleep on its own");
+                _ = CloseHandle(request);
+                return;
+            }
+            _awake = request;
+        }
+    }
+
+    private void ReleaseAwake()
+    {
+        if (_awake == 0)
+            return;
+        _ = PowerClearRequest(_awake, 1);
+        _ = CloseHandle(_awake);
+        _awake = 0;
     }
 
     /// <summary>True for a key press, a mouse button down or the wheel; false for moves and releases.</summary>
@@ -198,6 +237,14 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct ReasonContext
+    {
+        public uint Version, Flags;
+        public char* Reason; // SimpleReasonString; the union's larger member is 2 pointers + 2 ints, padded below
+        private nint _pad0, _pad1;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct RawInputDevice
     {
         public ushort UsagePage, Usage;
@@ -252,6 +299,21 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
 
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint GetModuleHandleW(string? name);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial nint PowerCreateRequest(ReasonContext* context);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PowerSetRequest(nint request, int type);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PowerClearRequest(nint request, int type);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseHandle(nint handle);
 
     [LibraryImport("wtsapi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -260,7 +260,13 @@ public class NewStepsTests
     {
         public List<string> Calls { get; } = [];
 
-        public void Show() => Calls.Add("show");
+        public bool KeepAwake { get; private set; }
+
+        public void Show(bool keepAwake)
+        {
+            KeepAwake = keepAwake;
+            Calls.Add("show");
+        }
 
         public void Arm() => Calls.Add("arm");
 
@@ -287,7 +293,23 @@ public class NewStepsTests
         await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
 
         Assert.Equal(["show", "arm"], cover.Calls);
+        Assert.True(cover.KeepAwake); // on unless turned off
         Assert.Equal(1, power.Off);
+    }
+
+    [Fact]
+    public async Task KeepAwakeOffIsPassedToTheCover()
+    {
+        var time = new ManualTime();
+        var cover = new FakeCover();
+
+        var step = new DisplayScreensOffProvider(new FakePower(), time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff", ("keepAwake", "false")), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.False(cover.KeepAwake);
     }
 
     [Fact]
