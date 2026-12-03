@@ -25,6 +25,29 @@ public sealed class ScreenAwayDetectorTests
     }
 
     [Fact]
+    public void UnderTheScreensOffCoverOnlyTheFirstOffAndTheLastOnRaise()
+    {
+        _detector.Display(1);
+        Assert.Null(_detector.Hold(true)); // the cover goes up before the screens go off
+        Assert.Equal("display.off", _detector.Display(0));
+        Assert.Null(_detector.Display(1)); // a mouse move wakes the monitors to black
+        Assert.Null(_detector.Display(0)); // Windows' display timeout
+        Assert.Null(_detector.Display(1));
+        Assert.Equal("display.on", _detector.Hold(false)); // a click or key: the desktop is back
+        Assert.Null(_detector.Display(1));
+    }
+
+    [Fact]
+    public void ACoverGoneWithTheScreensOffRaisesOnLater()
+    {
+        _detector.Display(1);
+        _detector.Hold(true);
+        _detector.Display(0);
+        Assert.Null(_detector.Hold(false)); // e.g. the session locked
+        Assert.Equal("display.on", _detector.Display(1));
+    }
+
+    [Fact]
     public void DimmingIsNotOffOrOn()
     {
         _detector.Display(1);

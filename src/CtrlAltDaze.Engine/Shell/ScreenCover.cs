@@ -8,10 +8,10 @@ namespace CtrlAltDaze.Engine.Shell;
 /// <summary>
 /// The black cover "Turn screens off" puts over every screen (D-164): one topmost, never-activated <c>WS_POPUP</c>
 /// over the whole virtual screen, painted by its black class brush, the cursor hidden over it. Windows wakes the
-/// monitors on any mouse move (X-021); they then show black, which on OLED leaves the pixels off. Once armed, a
-/// mouse button, the wheel or a key press (Raw Input with <c>RIDEV_INPUTSINK</c>: read-only, no hook, nothing
-/// swallowed) takes it away; so does a lock or any other session change. A click on it is eaten
-/// (<c>MA_NOACTIVATEANDEAT</c>), a key still reaches the app in front. The window, the raw-input registration and
+/// monitors on any mouse move (X-021); they then show black, which on OLED leaves the pixels off. Once armed, a click
+/// or tap on it (<c>WM_MOUSEACTIVATE</c>, eaten: it doesn't reach the app below), the wheel or a key press (Raw Input
+/// with <c>RIDEV_INPUTSINK</c>: read-only, no hook, nothing swallowed; the key still reaches the app in front) takes it
+/// away; so does a lock or any other session change. The window, the raw-input registration and
 /// the session notification exist only while it is shown. "Keep the PC awake" holds a <c>PowerRequestSystemRequired</c>
 /// power request for as long (shows in <c>powercfg /requests</c>); lid and power button still sleep. Calls are safe from any thread; the work runs on the
 /// message thread.
@@ -23,15 +23,19 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
     private const uint WS_POPUP = 0x80000000;
     private const uint WS_EX_TOPMOST = 0x8, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
     private const uint WM_DESTROY = 0x0002, WM_CLOSE = 0x0010, WM_SETCURSOR = 0x0020, WM_MOUSEACTIVATE = 0x0021,
-        WM_DISPLAYCHANGE = 0x007E, WM_INPUT = 0x00FF, WM_WTSSESSION_CHANGE = 0x02B1;
-    private const int MA_NOACTIVATEANDEAT = 4;
+        WM_DISPLAYCHANGE = 0x007E, WM_INPUT = 0x00FF, WM_WTSSESSION_CHANGE = 0x02B1, WM_POINTERACTIVATE = 0x024B;
+    private const int MA_NOACTIVATEANDEAT = 4, PA_NOACTIVATE = 3;
     private const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
     private const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
     private const uint RIDEV_REMOVE = 0x1, RIDEV_INPUTSINK = 0x100;
     private const uint RID_INPUT = 0x10000003, RIM_TYPEMOUSE = 0, RIM_TYPEKEYBOARD = 1;
     private const ushort RI_KEY_BREAK = 1;
-    /// <summary>Any button down, the wheel and the tilt wheel (RI_MOUSE_*); ups are ignored, so a release after the guard does nothing.</summary>
-    private const ushort WakingButtons = 0x0001 | 0x0004 | 0x0010 | 0x0040 | 0x0100 | 0x0400 | 0x0800;
+    /// <summary>
+    /// The wheel and the tilt wheel (RI_MOUSE_*). Button downs are not here: a click or tap on the cover closes it in
+    /// <c>WM_MOUSEACTIVATE</c>, so the cover is still there to eat it (closing on the raw button first could let the
+    /// click reach the app below). Touch and pen arrive the same way.
+    /// </summary>
+    private const ushort WakingButtons = 0x0400 | 0x0800;
     private const int BLACK_BRUSH = 4;
     private const int RawHeaderSize = 24; // RAWINPUTHEADER on x64
 
@@ -198,11 +202,13 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
             {
                 switch (message)
                 {
+                    case WM_POINTERACTIVATE:
+                        return PA_NOACTIVATE; // a tap: its promoted mouse click closes the cover below
                     case WM_MOUSEACTIVATE:
-                        // Without raw input a click on the cover is the way back (keys then can't take it away).
-                        if (self._armed && !self._rawInput)
+                        // A click or tap on the armed cover is the way back; it is eaten, so it doesn't reach the app below.
+                        if (self._armed)
                             self.Close("a click");
-                        return MA_NOACTIVATEANDEAT; // never take focus; the click doesn't reach the app below
+                        return MA_NOACTIVATEANDEAT; // never take focus
                     case WM_SETCURSOR:
                         _ = SetCursor(0);
                         return 1;
