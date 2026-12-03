@@ -262,9 +262,11 @@ public class NewStepsTests
 
         public bool KeepAwake { get; private set; }
 
-        public void Show(bool keepAwake)
+        public bool Black { get; private set; }
+
+        public void Show(bool keepAwake, bool black)
         {
-            KeepAwake = keepAwake;
+            (KeepAwake, Black) = (keepAwake, black);
             Calls.Add("show");
         }
 
@@ -294,6 +296,7 @@ public class NewStepsTests
 
         Assert.Equal(["show", "arm"], cover.Calls);
         Assert.True(cover.KeepAwake); // on unless turned off
+        Assert.True(cover.Black);
         Assert.Equal(1, power.Off);
     }
 
@@ -313,14 +316,31 @@ public class NewStepsTests
     }
 
     [Fact]
-    public async Task MouseWakesSkipsTheCover()
+    public async Task MouseWakesStillKeepsThePCAwakeWithoutTheBlackCover()
+    {
+        var time = new ManualTime();
+        var cover = new FakeCover();
+
+        var step = new DisplayScreensOffProvider(new FakePower(), time) { Cover = cover }
+            .ExecuteAsync(Steps.Context("display.screensOff", ("mouseWakes", "true")), Token);
+        await time.WaitForTimerAsync();
+        time.Advance(DisplayScreensOffProvider.Guard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal(["show", "arm"], cover.Calls);
+        Assert.True(cover.KeepAwake);
+        Assert.False(cover.Black);
+    }
+
+    [Fact]
+    public async Task MouseWakesWithoutKeepAwakeSkipsTheCover()
     {
         var time = new ManualTime();
         var power = new FakePower();
         var cover = new FakeCover();
 
         var step = new DisplayScreensOffProvider(power, time) { Cover = cover }
-            .ExecuteAsync(Steps.Context("display.screensOff", ("mouseWakes", "true")), Token);
+            .ExecuteAsync(Steps.Context("display.screensOff", ("mouseWakes", "true"), ("keepAwake", "false")), Token);
         await time.WaitForTimerAsync();
         time.Advance(DisplayScreensOffProvider.Guard);
         await step.WaitAsync(TimeSpan.FromSeconds(5), Token);

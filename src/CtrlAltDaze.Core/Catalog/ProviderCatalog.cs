@@ -162,8 +162,7 @@ public static class ProviderCatalog
             {
                 Default = "true",
                 Help = "The PC doesn't go to sleep on its own until a click or a key brings the desktop back, so "
-                    + "downloads and other work go on. Closing the lid or the power button still puts it to sleep. "
-                    + "Works when moving the mouse doesn't wake them.",
+                    + "downloads and other work go on. Closing the lid or the power button still puts it to sleep.",
             },
         ])
         {

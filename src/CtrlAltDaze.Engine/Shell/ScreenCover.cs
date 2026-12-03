@@ -12,7 +12,8 @@ namespace CtrlAltDaze.Engine.Shell;
 /// or tap on it (<c>WM_MOUSEACTIVATE</c>, eaten: it doesn't reach the app below), the wheel or a key press (Raw Input
 /// with <c>RIDEV_INPUTSINK</c>: read-only, no hook, nothing swallowed; the key still reaches the app in front) takes it
 /// away; so does a lock or any other session change. The window, the raw-input registration and
-/// the session notification exist only while it is shown. "Keep the PC awake" holds a <c>PowerRequestSystemRequired</c>
+/// the session notification exist only while it is shown. With "Moving the mouse wakes them" on there is no cover:
+/// the same hidden window only holds the PC awake until any input (a move too), as the screens wake on it anyway. "Keep the PC awake" holds a <c>PowerRequestSystemRequired</c>
 /// power request for as long (shows in <c>powercfg /requests</c>); lid and power button still sleep. Calls are safe from any thread; the work runs on the
 /// message thread.
 /// </summary>
@@ -43,25 +44,35 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
     private static bool s_registered;
     private nint _hwnd;
     private bool _armed, _rawInput, _sessionNotify;
+    private bool _black = true; // false: no cover, only keeping the PC awake until any input ("Moving the mouse wakes them")
     private nint _awake; // power request handle while keeping the PC awake
 
     /// <summary>Told true while covered, false when the cover goes: the wake trigger ignores display changes meanwhile.</summary>
     public Action<bool>? Holding { get; set; }
 
-    public void Show(bool keepAwake) => window.Post(() => ShowNow(keepAwake));
+    public void Show(bool keepAwake, bool black) => window.Post(() => ShowNow(keepAwake, black));
 
     public void Arm() => window.Post(ArmNow);
 
     public void Hide() => window.Post(() => Close("the step was stopped"));
 
-    private void ShowNow(bool keepAwake)
+    private void ShowNow(bool keepAwake, bool black)
     {
         s_current = this;
         _armed = false; // a second "Turn screens off" restarts the guard
         if (_hwnd == 0 && !Create())
             return;
-        Place();
-        Holding?.Invoke(true);
+        if (_black && !black)
+        {
+            _ = ShowWindow(_hwnd, 0 /* SW_HIDE */); // a black run was still up: this run asked for no cover
+            Holding?.Invoke(false);
+        }
+        _black = black;
+        if (black)
+        {
+            Place();
+            Holding?.Invoke(true);
+        }
         if (keepAwake)
             StayAwake();
         else
@@ -77,6 +88,13 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         devices[0] = new RawInputDevice { UsagePage = 1, Usage = 2, Flags = RIDEV_INPUTSINK, Target = _hwnd }; // mouse
         devices[1] = new RawInputDevice { UsagePage = 1, Usage = 6, Flags = RIDEV_INPUTSINK, Target = _hwnd }; // keyboard
         _rawInput = RegisterRawInputDevices(devices, 2, (uint)sizeof(RawInputDevice));
+        if (!_rawInput && !_black)
+        {
+            // Without the cover, raw input is the only way to know the user is back: don't hold the PC awake blind.
+            Log.Warn($"screens off: raw input not registered, error {Marshal.GetLastPInvokeError()}: the PC is not kept awake");
+            Close("no raw input");
+            return;
+        }
         if (!_rawInput)
             Log.Warn($"screens off: raw input not registered, error {Marshal.GetLastPInvokeError()}: only a click on the black screen brings the desktop back");
         Log.Info("screens off: black cover armed, a click or a key brings the desktop back");
@@ -140,7 +158,8 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         _hwnd = 0;
         _armed = false;
         _ = DestroyWindow(hwnd);
-        Holding?.Invoke(false);
+        if (_black)
+            Holding?.Invoke(false);
         ReleaseAwake();
         Log.Info($"screens off: black cover closed ({why})");
     }
@@ -177,8 +196,11 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         _awake = 0;
     }
 
-    /// <summary>True for a key press, a mouse button down or the wheel; false for moves and releases.</summary>
-    private static bool Wakes(nint rawInput)
+    /// <summary>
+    /// Black cover: true for a key press or the wheel (clicks close it in WM_MOUSEACTIVATE). No cover: any mouse input,
+    /// moves included, or a key press, since that is what wakes the screens.
+    /// </summary>
+    private static bool Wakes(nint rawInput, bool black)
     {
         var buffer = stackalloc byte[64];
         var size = 64u;
@@ -187,7 +209,7 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
         var type = *(uint*)buffer;
         return type switch
         {
-            RIM_TYPEMOUSE => (*(ushort*)(buffer + RawHeaderSize + 4) & WakingButtons) != 0,
+            RIM_TYPEMOUSE => !black || (*(ushort*)(buffer + RawHeaderSize + 4) & WakingButtons) != 0,
             RIM_TYPEKEYBOARD => (*(ushort*)(buffer + RawHeaderSize + 2) & RI_KEY_BREAK) == 0,
             _ => false,
         };
@@ -213,7 +235,7 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
                         _ = SetCursor(0);
                         return 1;
                     case WM_INPUT:
-                        if (self._armed && Wakes(lParam))
+                        if (self._armed && Wakes(lParam, self._black))
                         {
                             self.Close("a click or a key");
                             return 0; // the window is gone
@@ -223,7 +245,8 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
                         self.Close("the session changed");
                         return 0;
                     case WM_DISPLAYCHANGE:
-                        self.Place(); // a screen came or went: cover the new virtual screen
+                        if (self._black)
+                            self.Place(); // a screen came or went: cover the new virtual screen
                         return 0;
                     case WM_CLOSE:
                         return 0; // only we close it
@@ -292,6 +315,10 @@ internal sealed unsafe partial class ScreenCover(MessageWindow window) : IScreen
 
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ShowWindow(nint hwnd, int command);
 
     [LibraryImport("user32.dll")]
     private static partial nint SetCursor(nint cursor);
