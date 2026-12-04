@@ -2140,3 +2140,13 @@ should"; for OLED laptops working in the background). Extends T18.9.
   pop-up, toast) can appear above the cover. With `mouseWakes` on, waking the screens still looks like a resume (ResumeDetector's known cost). Raw input misses keys while an elevated window is in front (UIPI); a click
   always works. A Modern Standby sleep and wake while covered and not locked raises no `power.resume` (closing the lid
   normally locks, which ends the cover first).
+
+## D-165 · 2026-12-04 · `android.start` resolves the launcher activity, then starts it by component
+Status: accepted (refines D-094)
+- Decision: per category (LAUNCHER, then LEANBACK_LAUNCHER) `cmd package resolve-activity --brief` names the
+  activity; `am start -n 'pkg/.Activity'` opens it. When the answer isn't this package's component (old device, "No
+  activity found") the D-094 `am start -p` runs as before.
+- Why: `am start` with an implicit intent adds CATEGORY_DEFAULT, so apps whose launcher filter lacks it never resolve
+  (user 2026-12-04: Spotify `com.spotify.tv.android` on an Ugoos X5M, Android 14, "isn't installed"). Launchers start
+  by component too.
+- Why not `monkey -p`: D-094's reasons.

@@ -166,8 +166,10 @@ public sealed class AndroidRemote(IAdb adb, TimeProvider time)
     }
 
     /// <summary>
-    /// Opens an app by package id (D-094): <c>am start</c> for the phone launcher, then the TV one. <c>am</c> exits 0 when
-    /// nothing could start, so its "Error" answer decides.
+    /// Opens an app by package id (D-094, D-165): for the phone launcher, then the TV one, the package manager names the
+    /// launcher activity and <c>am start -n</c> opens it, as a launcher does. <c>am start -p</c> alone adds
+    /// CATEGORY_DEFAULT and so misses apps whose launcher filter lacks it (Spotify on Android TV); it stays the fallback
+    /// when the device can't resolve. <c>am</c> exits 0 when nothing could start, so its "Error" answer decides.
     /// </summary>
     public async Task StartAppAsync(AndroidDevice device, string package, CancellationToken cancellationToken)
     {
@@ -179,8 +181,14 @@ public sealed class AndroidRemote(IAdb adb, TimeProvider time)
         cancellationToken.ThrowIfCancellationRequested();
         foreach (var category in (string[])["LAUNCHER", "LEANBACK_LAUNCHER"])
         {
+            var intent = $"-a android.intent.action.MAIN -c android.intent.category.{category}";
+            var resolved = await adb.RunAsync(exe,
+                ["-s", serial, "shell", $"cmd package resolve-activity --brief {intent} {package}"],
+                cancellationToken).ConfigureAwait(false);
+            var component = resolved.ExitCode == 0 ? LauncherComponent(resolved.Output, package) : null;
+            var target = component is null ? $"-p {package}" : $"-n '{component}'";
             var result = await adb.RunAsync(exe,
-                ["-s", serial, "shell", $"am start -a android.intent.action.MAIN -c android.intent.category.{category} -p {package}"],
+                ["-s", serial, "shell", $"am start {intent} {target}"],
                 cancellationToken).ConfigureAwait(false);
             if (result.ExitCode != 0)
                 throw new StepFailedException($"The Android device refused to start {package}: {Reason(result)}");
@@ -188,6 +196,24 @@ public sealed class AndroidRemote(IAdb adb, TimeProvider time)
                 return;
         }
         throw new StepFailedException($"{package} isn't installed on the Android device \"{device.Key}\", or it has no icon to open.");
+    }
+
+    /// <summary>
+    /// The "pkg/.Activity" line of <c>cmd package resolve-activity --brief</c>, or null ("No activity found", an old
+    /// device without the command, or anything that isn't plainly this package's component and so not safe in a shell).
+    /// </summary>
+    internal static string? LauncherComponent(string output, string package)
+    {
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length == 0)
+            return null;
+        var line = lines[^1];
+        if (!line.StartsWith(package + "/", StringComparison.Ordinal) || line.Length == package.Length + 1)
+            return null;
+        foreach (var c in line.AsSpan(package.Length + 1))
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '$'))
+                return null;
+        return line;
     }
 
     /// <summary>

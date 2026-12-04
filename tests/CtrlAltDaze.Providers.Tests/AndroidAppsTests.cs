@@ -64,26 +64,48 @@ public class AndroidAppsTests
     [Fact]
     public async Task StartTriesThePhoneLauncherFirst()
     {
-        var adb = new ScriptedAdb(_ => new AdbResult(0, "Starting: Intent { act=android.intent.action.MAIN }\n", ""));
+        var adb = new ScriptedAdb(args => args[^1].StartsWith("cmd package", StringComparison.Ordinal)
+            ? new AdbResult(0, "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.spotify.music/.MainActivity\n", "")
+            : new AdbResult(0, "Starting: Intent { act=android.intent.action.MAIN }\n", ""));
 
         await new AndroidStartProvider(new AndroidRemote(adb, TimeProvider.System)).ExecuteAsync(Context("com.spotify.music"), TestContext.Current.CancellationToken);
 
         Assert.Equal(["connect 192.168.1.50:5555",
-            "-s 192.168.1.50:5555 shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.spotify.music"], adb.Calls);
+            "-s 192.168.1.50:5555 shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.spotify.music",
+            "-s 192.168.1.50:5555 shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n 'com.spotify.music/.MainActivity'"], adb.Calls);
     }
 
     [Fact]
-    public async Task StartFallsBackToTheTvLauncher()
+    public async Task StartOpensATvAppWhoseLauncherFilterHasNoDefaultCategory()
     {
-        var adb = new ScriptedAdb(args => args[^1].Contains("LEANBACK", StringComparison.Ordinal)
-            ? new AdbResult(0, "Starting: Intent {}\n", "")
-            : new AdbResult(0, "Error: Activity not started, unable to resolve Intent {}\n", ""));
+        // Spotify on Android TV: only LEANBACK resolves, and only by component (an implicit -p intent adds DEFAULT).
+        var adb = new ScriptedAdb(args => args[^1] switch
+        {
+            var a when a.StartsWith("cmd package", StringComparison.Ordinal) && a.Contains("LEANBACK", StringComparison.Ordinal)
+                => new AdbResult(0, "priority=0 isDefault=false\ncom.spotify.tv.android/com.spotify.app.androidtv.MainActivity\n", ""),
+            var a when a.StartsWith("cmd package", StringComparison.Ordinal) => new AdbResult(0, "No activity found\n", ""),
+            var a when a.Contains("-n ", StringComparison.Ordinal) => new AdbResult(0, "Starting: Intent {}\n", ""),
+            _ => new AdbResult(0, "Error: Activity not started, unable to resolve Intent {}\n", ""),
+        });
 
-        await new AndroidStartProvider(new AndroidRemote(adb, TimeProvider.System)).ExecuteAsync(Context("org.xbmc.kodi"), TestContext.Current.CancellationToken);
+        await new AndroidStartProvider(new AndroidRemote(adb, TimeProvider.System)).ExecuteAsync(Context("com.spotify.tv.android"), TestContext.Current.CancellationToken);
 
-        Assert.Equal(3, adb.Calls.Count);
-        Assert.Contains("LEANBACK_LAUNCHER -p org.xbmc.kodi", adb.Calls[2], StringComparison.Ordinal);
+        Assert.Equal(5, adb.Calls.Count);
+        Assert.EndsWith("LAUNCHER -p com.spotify.tv.android", adb.Calls[2], StringComparison.Ordinal);
+        Assert.EndsWith("LEANBACK_LAUNCHER -n 'com.spotify.tv.android/com.spotify.app.androidtv.MainActivity'", adb.Calls[4], StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("com.a.b/.Main\n", "com.a.b/.Main")]
+    [InlineData("priority=0\r\ncom.a.b/com.x.Outer$Inner\r\n", "com.a.b/com.x.Outer$Inner")]
+    [InlineData("No activity found\n", null)]
+    [InlineData("Unknown command: resolve-activity\n", null)]
+    [InlineData("com.other/.Main\n", null)]
+    [InlineData("com.a.b/.Main; reboot\n", null)]
+    [InlineData("com.a.b/\n", null)]
+    [InlineData("", null)]
+    public void LauncherComponentTakesOnlyThisPackagesPlainComponent(string output, string? expected) =>
+        Assert.Equal(expected, AndroidRemote.LauncherComponent(output, "com.a.b"));
 
     [Fact]
     public async Task StartFailsInPlainWordsWhenNeitherLauncherResolves()
