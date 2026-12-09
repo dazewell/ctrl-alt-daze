@@ -124,6 +124,7 @@ public static class BuiltInProviders
             new AndroidMuteProvider(android),
             new AndroidSetBrightnessProvider(android),
             new AndroidOpenProvider(android),
+            new AndroidSwitchInputProvider(android),
             new AndroidCheckProvider(android, new WindowsProcesses()),
             new NetworkWakeProvider(new WindowsWakeNetwork()),
             new NetworkReachProvider(new WindowsReachProbe()),
