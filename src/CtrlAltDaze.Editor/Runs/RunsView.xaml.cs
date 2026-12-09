@@ -274,13 +274,13 @@ public sealed partial class RunsView : UserControl
     private static Grid BarLook(TimelineBarView bar, bool selected)
     {
         var look = new Grid { Width = bar.Width, Height = RunDetailViewModel.BarHeight };
-        // A failure its fallback took over looks like a may-fail one (D-065).
+        // A failure its fallback took over looks like a may-fail one (D-065): covered, neutral (D-167).
         var outcome = bar.IsMayFailFailed ? NodeOutcome.FailedIgnored : bar.Outcome;
         var fill = Theme.Brush(outcome switch
         {
             NodeOutcome.Succeeded => "SystemFillColorSuccessBrush",
             NodeOutcome.Failed => "SystemFillColorCriticalBrush",
-            NodeOutcome.FailedIgnored => "SystemFillColorCautionBackgroundBrush",
+            NodeOutcome.FailedIgnored => "SystemFillColorNeutralBackgroundBrush", // covered: not a warning (D-167)
             _ => "ControlStrongStrokeColorDisabledBrush",
         });
         var edges = new List<double> { 0 };
@@ -309,7 +309,7 @@ public sealed partial class RunsView : UserControl
             }
             else if (bar.IsMayFailFailed)
             {
-                segment.Stroke = Theme.Brush("SystemFillColorCautionBrush");
+                segment.Stroke = Theme.Brush("SystemFillColorNeutralBrush");
                 segment.StrokeThickness = 1.5;
                 segment.StrokeDashArray = Theme.Dashes(3, 2);
             }

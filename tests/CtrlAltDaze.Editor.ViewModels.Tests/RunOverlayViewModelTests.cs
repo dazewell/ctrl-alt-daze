@@ -70,6 +70,7 @@ public sealed class RunOverlayViewModelTests : IDisposable
     {
         Raise(EventKinds.RunStarted);
         Raise(EventKinds.NodeFinished, result: new NodeResult("out", NodeOutcome.Failed, Order: 2, Error: "No such device"));
+        Assert.Equal(NodeRunState.FailedCovered, State("out")); // its fallback covers it: not red while that runs (D-167)
         Raise(EventKinds.NodeStarted, "note");
         Assert.Equal("Running · 1 of 6", _run.Status);
         Raise(EventKinds.NodeFinished, result: new NodeResult("note", NodeOutcome.Succeeded, Order: 3));
@@ -114,7 +115,7 @@ public sealed class RunOverlayViewModelTests : IDisposable
         Assert.Equal(RunInfoSeverity.Warning, _run.InfoSeverity);
         Assert.Equal("Done, with a problem", _run.InfoTitle);
         Assert.Equal("Set default device didn't work, so it went on without it.", _run.InfoMessage);
-        Assert.Equal(NodeRunState.FailedMayFail, State("out"));
+        Assert.Equal(NodeRunState.FailedCovered, State("out"));
         Assert.Equal(NodeRunState.Skipped, State("note")); // never reported: the run ended without it
 
         _run.CloseInfo();
@@ -216,7 +217,7 @@ public sealed class RunOverlayViewModelTests : IDisposable
         Assert.Contains("Connect Technics", request.Config, StringComparison.Ordinal);
         Assert.Equal("1", _canvas.Find("bt")!.OrderText);
         Assert.Equal("", _canvas.Find("w2")!.OrderText);
-        Assert.Equal(NodeRunState.FailedMayFail, State("out"));
+        Assert.Equal(NodeRunState.FailedCovered, State("out"));
         Assert.Equal("technics isn't in your Library.", _canvas.Find("out")!.ShownSummary);
         Assert.True(_canvas.CanEdit); // a dry run doesn't lock
         Assert.Equal("5 steps would start, in the order shown. Set default device would fail: technics isn't in your Library. 1 step wouldn't run.",

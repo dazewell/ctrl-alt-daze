@@ -206,7 +206,7 @@ internal sealed class PillView : NodeView
         {
             NodeRunState.Succeeded => "SystemFillColorSuccessBrush",
             NodeRunState.Failed => "SystemFillColorCriticalBrush",
-            NodeRunState.FailedMayFail => "SystemFillColorCautionBrush",
+            NodeRunState.FailedCovered => "SystemFillColorNeutralBrush", // the flow is ready for it (D-167)
             _ => null,
         };
         if (fill is not null)
@@ -216,7 +216,7 @@ internal sealed class PillView : NodeView
             _glyph.Glyph = state switch
             {
                 NodeRunState.Failed => "\uE711",
-                NodeRunState.FailedMayFail => "\uE7BA",
+                NodeRunState.FailedCovered => "\uE72A", // went on
                 _ => "\uE73E",
             };
         }

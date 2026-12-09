@@ -2165,3 +2165,12 @@ Status: accepted (user, 2026-12-08: "easy way of changing inputs … with as les
   cache like D-093 for five fixed words); HDMI-CEC child devices (`mHdmiInputIdMap`) — the port is what people pick.
 - Revisit if: a TV lists its HDMI ports outside `mHardwareInputIdMap`, or someone needs component/composite inputs.
 
+## D-167 · 2026-12-08 · A covered failure is neutral on the canvas and in Runs, not yellow or red
+Status: accepted (user, 2026-12-08: steps "okay to fail" shouldn't be yellow, or red while the result isn't known). Extends D-163.
+- Decision: a failed "may fail" step and a failed step with an "if it fails" step show as one state, "covered":
+  neutral fill, E72A, no critical border, live and afterwards (canvas run, dry run, Runs timeline bars). Only a
+  failure the flow wasn't ready for is red. The run's chip and sentence still follow D-163.
+- Why: user: the flow has those failures covered, so the step shouldn't warn; a step with a fallback went red the
+  moment it failed, before its fallback had run.
+- Why not: caution for may-fail (the old UX §5.3 look, read as a warning); red until the fallback succeeds (the
+  fallback's own state already says if that failed).
