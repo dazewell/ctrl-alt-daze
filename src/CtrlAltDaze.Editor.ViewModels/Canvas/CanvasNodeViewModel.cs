@@ -32,8 +32,11 @@ public enum NodeRunState
     /// <summary>E711, critical fill and border.</summary>
     Failed,
 
-    /// <summary>A may-fail step that failed: E7BA, caution (not red).</summary>
-    FailedMayFail,
+    /// <summary>
+    /// A failure the flow is ready for: a "may fail" step, or one with an "if it fails" step (D-167). E72A on a
+    /// neutral fill: not a warning, not red.
+    /// </summary>
+    FailedCovered,
 
     /// <summary>Dashed ring, E893, disabled text. Also a step a stopped run never reached.</summary>
     Skipped,
@@ -182,7 +185,7 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
         NodeRunState.Pending => "Waiting",
         NodeRunState.Running => "Running",
         NodeRunState.Succeeded => text.Length > 0 ? $"Done in {text}" : "Would work",
-        NodeRunState.FailedMayFail => $"Didn't work, the flow goes on. {text}".TrimEnd(),
+        NodeRunState.FailedCovered => $"Didn't work, the flow goes on. {text}".TrimEnd(),
         NodeRunState.Failed => $"Didn't work. {text}".TrimEnd(),
         _ => text.Length > 0 ? text : "Skipped",
     };

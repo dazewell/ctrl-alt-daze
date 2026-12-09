@@ -48,7 +48,8 @@ public static class RunWords
     }
 
     /// <summary>A pill's text once its step finished: its duration, or what happened.</summary>
-    public static NodeRunView View(NodeResult node, bool showDuration = true, int order = 0)
+    /// <param name="covered">The step has an "if it fails" step: its failure is covered, like a may-fail one (D-167).</param>
+    public static NodeRunView View(NodeResult node, bool showDuration = true, int order = 0, bool covered = false)
     {
         ArgumentNullException.ThrowIfNull(node);
         var took = showDuration && node.Attempts > 0 ? " · " + Seconds(node.Duration) : "";
@@ -57,8 +58,9 @@ public static class RunWords
             NodeOutcome.Succeeded when node.TurnedOff == true => new(NodeRunState.Skipped, "Turned off", order), // D-148
             NodeOutcome.Succeeded when node.SkippedBecause is { Length: > 0 } why => new(NodeRunState.Succeeded, "Skipped: " + why, order, true),
             NodeOutcome.Succeeded => new(NodeRunState.Succeeded, showDuration ? Seconds(node.Duration) : "", order),
+            NodeOutcome.Failed when covered => new(NodeRunState.FailedCovered, "Didn't work" + took, order),
             NodeOutcome.Failed => new(NodeRunState.Failed, "Didn't work" + took, order),
-            NodeOutcome.FailedIgnored => new(NodeRunState.FailedMayFail, "Didn't work" + took, order),
+            NodeOutcome.FailedIgnored => new(NodeRunState.FailedCovered, "Didn't work" + took, order),
             NodeOutcome.Skipped => new(NodeRunState.Skipped, "Skipped", order),
             NodeOutcome.NotNeeded => new(NodeRunState.Skipped, "Not needed", order), // #47
             _ => new(NodeRunState.Skipped, "Stopped", order),

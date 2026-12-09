@@ -136,7 +136,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
         foreach (var node in Nodes)
             node.ShowRun(_run?.GetValueOrDefault(node.Id));
         static bool Finished(NodeRunView? view) =>
-            view?.State is NodeRunState.Succeeded or NodeRunState.Failed or NodeRunState.FailedMayFail;
+            view?.State is NodeRunState.Succeeded or NodeRunState.Failed or NodeRunState.FailedCovered;
         // A card has no state of its own: it has finished once every member has.
         bool SourceFinished(string id) => Flow?.FindNode(id) is GroupNode card
             ? card.Members.Count > 0 && card.Members.All(m => Finished(_run?.GetValueOrDefault(m)))

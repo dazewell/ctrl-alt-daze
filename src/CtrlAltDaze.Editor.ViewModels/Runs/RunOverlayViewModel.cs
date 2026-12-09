@@ -32,6 +32,7 @@ public sealed partial class RunOverlayViewModel : ObservableObject, IDisposable
     private readonly HashSet<string> _steps = new(StringComparer.Ordinal);
     private readonly List<NodeResult> _results = [];
     private Flow? _running;
+    private IReadOnlySet<string> _covered = new HashSet<string>();
     private Guid? _runId;
     private RunProgress _progress = new(new Flow("", "", [])); // "n of m", shared with the pop-up (F-012, D-127)
 
@@ -165,8 +166,9 @@ public sealed partial class RunOverlayViewModel : ObservableObject, IDisposable
         if (IsRunning)
             return;
         _states.Clear();
+        var covered = Covered(_canvas.Flow);
         foreach (var node in run.Nodes.Where(IsStep))
-            _states[node.NodeId] = RunWords.View(node);
+            _states[node.NodeId] = RunWords.View(node, covered: covered.Contains(node.NodeId));
         _canvas.ShowRun(new Dictionary<string, NodeRunView>(_states));
         Info(Severity(run.Outcome), RunWords.Chip(run.Outcome),
             $"{RunWords.Sentence(run, Title, _canvas.Flow)} {run.Trigger}, {run.Started.ToLocalTime():g}.");
@@ -185,9 +187,10 @@ public sealed partial class RunOverlayViewModel : ObservableObject, IDisposable
     internal void ShowDryRun(RunRecord run)
     {
         _states.Clear();
+        var covered = Covered(_canvas.Flow);
         foreach (var node in run.Nodes.Where(IsStep))
         {
-            var view = RunWords.View(node, showDuration: false, node.Order);
+            var view = RunWords.View(node, showDuration: false, node.Order, covered.Contains(node.NodeId));
             if (node.Outcome is NodeOutcome.Failed or NodeOutcome.FailedIgnored && node.Error is { } error)
                 view = view with { Text = RunWords.FirstLine(error) };
             _states[node.NodeId] = view;
@@ -204,6 +207,9 @@ public sealed partial class RunOverlayViewModel : ObservableObject, IDisposable
             parts.Add($"{Steps(skipped)} wouldn't run.");
         Info(failed.Count > 0 || skipped > 0 ? RunInfoSeverity.Warning : RunInfoSeverity.Success, "Dry run", string.Join(" ", parts));
     }
+
+    /// <summary>Steps with an "if it fails" step: their failure is covered, not shown red (D-167).</summary>
+    private static IReadOnlySet<string> Covered(Flow? flow) => flow is null ? new HashSet<string>() : FlowShape.WithFallback(flow);
 
     private static string Steps(int n) => n == 1 ? "1 step" : $"{n} steps";
 
@@ -268,7 +274,7 @@ public sealed partial class RunOverlayViewModel : ObservableObject, IDisposable
                 _results.Add(node);
                 if (!_steps.Contains(node.NodeId))
                     return;
-                _states[node.NodeId] = RunWords.View(node);
+                _states[node.NodeId] = RunWords.View(node, covered: _covered.Contains(node.NodeId));
                 _progress.Finish(node.NodeId);
                 break;
             case EventKinds.RunFinished:
@@ -290,6 +296,7 @@ public sealed partial class RunOverlayViewModel : ObservableObject, IDisposable
         // A live run executes the saved flow, not the draft on screen (D-047).
         _running = _canvas.SavedFlow ?? _canvas.Flow;
         _progress = new RunProgress(_running ?? new Flow("", "", []));
+        _covered = Covered(_running);
         foreach (var step in _running?.Nodes.OfType<StepNode>() ?? [])
         {
             _steps.Add(step.Id);
@@ -321,7 +328,9 @@ public sealed partial class RunOverlayViewModel : ObservableObject, IDisposable
         IsRunning = false;
         _canvas.IsRunLocked = false;
         Update();
-        var failed = _states.FirstOrDefault(s => s.Value.State is NodeRunState.Failed or NodeRunState.FailedMayFail).Key;
+        // Name a failure the flow wasn't ready for first (D-163).
+        var failed = _states.FirstOrDefault(s => s.Value.State is NodeRunState.Failed).Key
+            ?? _states.FirstOrDefault(s => s.Value.State is NodeRunState.FailedCovered).Key;
         var name = _canvas.FlowName;
         var fix = outcome == FlowOutcome.Succeeded && _running is not null ? Outcomes.Fix(_running, _results) : null;
         var message = outcome switch

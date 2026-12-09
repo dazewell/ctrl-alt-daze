@@ -175,8 +175,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   (not on it, so a click on the line still selects);
   during a run an edge turns accent once its source finished.
 - Run states (shape + glyph, never colour alone): Pending empty ring · Running indeterminate ProgressRing accent ·
-  Succeeded SystemFillColorSuccess E73E · Failed SystemFillColorCritical E711 + critical border · May-fail failed
-  SystemFillColorCaution E7BA (not red) · Skipped disabled text/glyph, dashed ring E893. High contrast: system
+  Succeeded SystemFillColorSuccess E73E · Failed SystemFillColorCritical E711 + critical border · Covered failure (a
+  may-fail step, or one with an "if it fails" step) SystemFillColorNeutral E72A (not caution, not red; D-167) · Skipped disabled text/glyph, dashed ring E893. High contrast: system
   colours via theme dictionaries, ring 3 px, solid SystemColorWindow background, no dot grid.
 - Grid 4 px; canvas SolidBackgroundFillColorBase + 24-DIP dot grid, 48 padding.
 - Motion: add = fade + scale 0.96→1 150 ms · reflow offset 200 ms decelerate · state 150 ms crossfade · pop-up
@@ -287,7 +287,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   started at <step>"; a step not in the saved version → InfoBar "Save the flow, then try again" (D-149).
 - Runs page: ListView grouped by day (glyph, name, trigger "Alt+Z"/"Tray"/"Command line", time, result chip,
   duration). Detail: result sentence + **timeline** — time axis, one row per lane (greedy interval packing so
-  parallel steps get separate lanes), bars 20 DIP radius 4 by state, may-fail-failed dashed caution, a card is a
+  parallel steps get separate lanes), bars 20 DIP radius 4 by state, covered failures dashed neutral (D-167), a card is a
   bracket over its members' lanes, retries are notches, min bar width 4; select bar → its log lines; "Open in
   editor" shows that run on the canvas. Keep the last 100 runs.
 - Fallbacks (D-065, built): a fallback that wasn't needed is listed "Not needed" (#47), not a skip, and has no bar; a
