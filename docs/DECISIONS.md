@@ -2150,3 +2150,18 @@ Status: accepted (refines D-094)
   (user 2026-12-04: Spotify `com.spotify.tv.android` on an Ugoos X5M, Android 14, "isn't installed"). Launchers start
   by component too.
 - Why not `monkey -p`: D-094's reasons.
+
+## D-166 · 2026-12-08 · Switch input: the TV's own input id from `dumpsys tv_input`, opened as a passthrough address
+Status: accepted (user, 2026-12-08: "easy way of changing inputs … with as less magic as possible"; TCL QM6K, Google TV).
+- Decision: `android.switchInput` "Switch input" takes a choice `input` (hdmi1–hdmi4, tuner). Each run reads
+  `dumpsys tv_input`: a `TvInputHardwareInfo` of type 9 (HDMI, with `hdmi_port`) or 2 (tuner), joined by its id to
+  `mHardwareInputIdMap`, gives the input id; then `am start -a VIEW -d content://android.media.tv/passthrough/<id
+  escaped>` (`TvContract.buildChannelUriForPassthroughInput`), checked like Open address. A port the TV lacks fails
+  naming the ones it has; no TV inputs fails in a sentence. Verified live: HDMI 1–4 on the user's TCL.
+- Why: the TV switches itself, nothing is navigated, and the saved flow says "HDMI 2", not a vendor id (TCL's are
+  `com.tcl.tvinput/.TvPassThroughService/HW15`…), so a flow keeps working on another Android TV.
+- Why not: Play sequence (D-156: key presses through the input menu, breaks when the menu changes); Open address with
+  the passthrough address pasted (works, but unreadable and per-TV); a list of inputs fetched into the editor (IPC +
+  cache like D-093 for five fixed words); HDMI-CEC child devices (`mHdmiInputIdMap`) — the port is what people pick.
+- Revisit if: a TV lists its HDMI ports outside `mHardwareInputIdMap`, or someone needs component/composite inputs.
+

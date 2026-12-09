@@ -132,6 +132,80 @@ public sealed class AndroidRemote(IAdb adb, TimeProvider time)
             throw new StepFailedException($"No app on the Android device \"{device.Key}\" opens {url}.");
     }
 
+    /// <summary>
+    /// Switches a TV to its HDMI port or tuner (D-166): <c>dumpsys tv_input</c> gives the TV's id for that hardware, then the
+    /// passthrough address its Live TV app opens (<c>TvContract.buildChannelUriForPassthroughInput</c>). Already on it = done.
+    /// </summary>
+    public async Task SwitchInputAsync(AndroidDevice device, string input, CancellationToken cancellationToken)
+    {
+        var name = InputName(input) ?? throw new StepFailedException($"\"{input}\" isn't a TV input (hdmi1 to hdmi4, or tuner).");
+        var (exe, serial) = await OpenAsync(device, cancellationToken).ConfigureAwait(false);
+        var dump = await adb.RunAsync(exe, ["-s", serial, "shell", "dumpsys tv_input"], cancellationToken).ConfigureAwait(false);
+        if (dump.ExitCode != 0)
+            throw new StepFailedException($"The Android device refused to list its inputs: {Reason(dump)}");
+        var inputs = TvInputs(dump.Output);
+        if (inputs.Count == 0)
+            throw new StepFailedException($"\"{device.Key}\" lists no HDMI inputs over adb: switching inputs works on TVs with Android TV or Google TV.");
+        if (!inputs.TryGetValue(input, out var id))
+            throw new StepFailedException($"\"{device.Key}\" has no {name}. It has: {string.Join(", ", inputs.Keys.Order(StringComparer.Ordinal).Select(k => InputName(k)))}.");
+        // EscapeDataString leaves only unreserved characters and %XX, so the address is safe inside single quotes.
+        var url = "content://android.media.tv/passthrough/" + Uri.EscapeDataString(id);
+        var result = await adb.RunAsync(exe, ["-s", serial, "shell", $"am start -a android.intent.action.VIEW -d '{url}'"], cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+            throw new StepFailedException($"The Android device refused to switch to {name}: {Reason(result)}");
+        if (HasErrorLine(result))
+            throw new StepFailedException($"No app on \"{device.Key}\" switches its inputs (the TV's own Live TV or inputs app).");
+    }
+
+    /// <summary>"hdmi2" → "HDMI 2", "tuner" → "TV tuner"; anything else → null.</summary>
+    public static string? InputName(string input) => input switch
+    {
+        "tuner" => "TV tuner",
+        ['h', 'd', 'm', 'i', >= '1' and <= '9'] => "HDMI " + input[4],
+        _ => null,
+    };
+
+    /// <summary>
+    /// The TV's inputs by step choice word, from <c>dumpsys tv_input</c>: each <c>TvInputHardwareInfo {id=15, type=9, hdmi_port=1, …}</c>
+    /// (type 9 = HDMI, 2 = tuner) joined to its input id under <c>mHardwareInputIdMap:</c> (<c>15: com.tcl.tvinput/.TvPassThroughService/HW15</c>).
+    /// </summary>
+    internal static Dictionary<string, string> TvInputs(string dump)
+    {
+        var lines = dump.Split('\n', StringSplitOptions.TrimEntries);
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        var at = Array.FindIndex(lines, l => l.StartsWith("mHardwareInputIdMap", StringComparison.Ordinal));
+        for (var i = at + 1; at >= 0 && i < lines.Length; i++)
+        {
+            var colon = lines[i].IndexOf(": ", StringComparison.Ordinal);
+            if (colon <= 0 || !lines[i][..colon].All(char.IsAsciiDigit))
+                break;
+            ids.TryAdd(lines[i][..colon], lines[i][(colon + 2)..].Trim());
+        }
+        var inputs = new Dictionary<string, string>(StringComparer.Ordinal);
+        const string Info = "TvInputHardwareInfo {";
+        for (var start = dump.IndexOf(Info, StringComparison.Ordinal); start >= 0; start = dump.IndexOf(Info, start + 1, StringComparison.Ordinal))
+        {
+            var end = dump.IndexOf('}', start);
+            if (end < 0)
+                break;
+            var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var pair in dump[(start + Info.Length)..end].Split(',', StringSplitOptions.TrimEntries))
+                if (pair.Split('=', 2) is [var key, var value])
+                    fields.TryAdd(key, value);
+            if (!fields.TryGetValue("id", out var hardware) || !ids.TryGetValue(hardware, out var id))
+                continue;
+            var word = fields.GetValueOrDefault("type") switch
+            {
+                "9" when fields.TryGetValue("hdmi_port", out var port) && InputName("hdmi" + port) is not null => "hdmi" + port,
+                "2" => "tuner",
+                _ => null,
+            };
+            if (word is not null)
+                inputs.TryAdd(word, id);
+        }
+        return inputs;
+    }
+
     /// <summary>"scheme://rest" with no spaces, quotes or control characters: it goes inside single quotes in a shell command.</summary>
     internal static bool IsAddress(string url)
     {
@@ -494,4 +568,13 @@ public sealed class AndroidOpenProvider(AndroidRemote remote) : IStepProvider
 
     public Task ExecuteAsync(StepContext context, CancellationToken cancellationToken) =>
         remote.OpenAddressAsync(context.Device(), context.RequiredText("address"), cancellationToken);
+}
+
+/// <summary><c>android.switchInput</c>: a TV's HDMI port or tuner, looked up on the TV each time (D-166).</summary>
+public sealed class AndroidSwitchInputProvider(AndroidRemote remote) : IStepProvider
+{
+    public string Id => "android.switchInput";
+
+    public Task ExecuteAsync(StepContext context, CancellationToken cancellationToken) =>
+        remote.SwitchInputAsync(context.Device(), context.RequiredText("input"), cancellationToken);
 }

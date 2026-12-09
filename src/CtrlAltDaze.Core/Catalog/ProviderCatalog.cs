@@ -315,6 +315,17 @@ public static class ProviderCatalog
             },
         ])
         { Resources = ["adb:{device}"] },
+        new("android.switchInput", "Switch input", Tv, TimeSpan.FromSeconds(20),
+        [
+            Ref("device", "Android device", LibraryKind.Android),
+            new("input", ParamKind.Choice, "Input")
+            {
+                Choices = ["hdmi1", "hdmi2", "hdmi3", "hdmi4", "tuner"],
+                Captions = ["HDMI 1", "HDMI 2", "HDMI 3", "HDMI 4", "TV tuner"], Default = "hdmi1",
+                Help = "For TVs with Android TV or Google TV. Already on it counts as done.",
+            },
+        ])
+        { Resources = ["adb:{device}"], Keywords = "tv hdmi source input port tuner" },
         new("android.input", "Play sequence", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
