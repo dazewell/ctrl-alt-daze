@@ -38,10 +38,16 @@ public sealed partial class LibrarySectionViewModel : ObservableObject
 
     /// <summary>This PC's devices that aren't in the Library yet ("From Windows"), for Add.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAvailable))]
+    [NotifyPropertyChangedFor(nameof(NoneAvailable))]
     public partial IReadOnlyList<DeviceOption> Available { get; internal set; } = [];
 
-    public bool HasAvailable => Available.Count > 0;
+    /// <summary>Opening Add from Windows asks Windows again; true until that answer is in.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoneAvailable))]
+    public partial bool IsLoadingAvailable { get; internal set; }
+
+    /// <summary>The asked-again list came back empty: Add from Windows says so instead of an empty list.</summary>
+    public bool NoneAvailable => !IsLoadingAvailable && Available.Count == 0;
 
     /// <summary>Devices can be added from Windows; Displays capture the current layout; Programs come from flows.</summary>
     public bool CanAdd => Kind is LibraryKind.Audio or LibraryKind.Bluetooth or LibraryKind.Android;
@@ -222,6 +228,23 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
     /// <summary>Asks the engine what this PC has now, for every device kind (pipe <c>devices</c>).</summary>
     public Task RefreshAsync() =>
         Task.WhenAll(Sections.Where(s => s.Kind is { } k && k != LibraryKind.Bound).Select(s => RefreshAsync(s.Kind!.Value)));
+
+    /// <summary>Add from Windows was opened: asks Windows what it sees now, so a device just turned on or paired
+    /// is listed without pressing Refresh first. Call on the UI thread.</summary>
+    public async Task RefreshAvailableAsync(LibraryKind kind)
+    {
+        var section = Section(kind);
+        section.IsLoadingAvailable = true;
+        try
+        {
+            await RefreshAsync(kind).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Posted after RefreshAsync's own Sync post, so the list is in before the spinner goes.
+            _post(() => section.IsLoadingAvailable = false);
+        }
+    }
 
     public async Task RefreshAsync(LibraryKind kind)
     {

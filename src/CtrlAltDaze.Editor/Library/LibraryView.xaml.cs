@@ -72,6 +72,12 @@ public sealed partial class LibraryView : UserControl
 
     private void OnRefresh(object sender, RoutedEventArgs e) => _ = _viewModel?.RefreshAsync();
 
+    private void OnAddFromWindowsOpening(object? sender, object e)
+    {
+        if (sender is FlyoutBase { Target.Tag: LibrarySectionViewModel { Kind: { } kind } } && _viewModel is not null)
+            _ = _viewModel.RefreshAvailableAsync(kind);
+    }
+
     private void OnBindSave(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement element || _viewModel is null)

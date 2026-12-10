@@ -148,6 +148,20 @@ public sealed class LibraryPageViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task OpeningAddFromWindowsAsksWindowsAgain()
+    {
+        var section = _page.Section(LibraryKind.Bluetooth);
+        Assert.Empty(section.Available); // nothing asked yet: no Refresh pressed
+
+        var refresh = _page.RefreshAvailableAsync(LibraryKind.Bluetooth);
+        await refresh;
+
+        Assert.False(section.IsLoadingAvailable);
+        Assert.Equal("WH-1000XM4", Assert.Single(section.Available).Title);
+        Assert.False(section.NoneAvailable);
+    }
+
+    [Fact]
     public async Task AddFromWindowsShowsABluetoothDeviceWithoutAudioDisabled()
     {
         var answer = _engine.Answer;

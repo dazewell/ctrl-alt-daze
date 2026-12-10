@@ -18,14 +18,23 @@
                 <StackPanel Spacing="4" Margin="0,8,0,0">
                     <!-- Section commands -->
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-                        <Button Visibility="{x:Bind CanAdd}" IsEnabled="{x:Bind HasAvailable, Mode=OneWay}" AutomationProperties.Name="Add from Windows"
+                        <!-- Opening it asks Windows again, so there's no need to press Refresh first. -->
+                        <Button Visibility="{x:Bind CanAdd}" Tag="{x:Bind}" AutomationProperties.Name="Add from Windows"
                                 ToolTipService.ToolTip="Devices Windows sees that aren't in your Library yet">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xE710;" FontSize="14" />
                                 <TextBlock Text="Add from Windows" />
                             </StackPanel>
                             <Button.Flyout>
-                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                <Flyout Placement="BottomEdgeAlignedLeft" Opening="OnAddFromWindowsOpening">
+                                    <StackPanel MinWidth="280">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Padding="0,6" Visibility="{x:Bind IsLoadingAvailable, Mode=OneWay}">
+                                        <ProgressRing IsActive="{x:Bind IsLoadingAvailable, Mode=OneWay}" Width="16" Height="16" />
+                                        <TextBlock Text="Checking what Windows sees…" Style="{StaticResource SettingsCardDescription}" />
+                                    </StackPanel>
+                                    <TextBlock Visibility="{x:Bind NoneAvailable, Mode=OneWay}" MaxWidth="280" TextWrapping="Wrap" Padding="0,6"
+                                               Style="{StaticResource SettingsCardDescription}"
+                                               Text="Windows doesn't see anything new. Turn the device on or pair it, or use Add by hand." />
                                     <ListView ItemsSource="{x:Bind Available, Mode=OneWay}" SelectionMode="None" IsItemClickEnabled="True"
                                               ItemClick="OnAddClick" MinWidth="280" AutomationProperties.Name="Devices from Windows">
                                         <ListView.ItemTemplate>
@@ -45,6 +54,7 @@
                                             </DataTemplate>
                                         </ListView.ItemTemplate>
                                     </ListView>
+                                    </StackPanel>
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
