@@ -46,6 +46,7 @@ public static partial class ConfigValidator
         CheckMenus(config.Flows, config.Settings.StepDefaults, problems);
         CheckPrompts(config.Flows, config.Settings.StepDefaults, problems);
         CheckRepeats(config.Flows, problems);
+        CheckPowerActions(config.Flows, problems);
         CheckPicks(config.Flows, config.Library, config.Settings.StepDefaults, problems);
         CheckTimeWindows(config.Flows, problems);
         CheckWaits(config.Flows, config.Settings.StepDefaults, problems);
@@ -489,6 +490,22 @@ public static partial class ConfigValidator
                     problems.Add(new(Severity.Error, $"{path}.{(Text("from") is null ? "from" : "to")}", "Give both From and To, or neither for all day.", flow.Id));
                 else if (from is not null && from == to)
                     problems.Add(new(Severity.Error, $"{path}.to", "To must differ from From.", flow.Id));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Power's "After" (D-168): a written time is read the way the step reads it; one holding a value is read when the step runs.
+    /// </summary>
+    private static void CheckPowerActions(IReadOnlyList<Flow> flows, List<Problem> problems)
+    {
+        foreach (var flow in flows)
+        {
+            foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == ProviderCatalog.PowerControlId))
+            {
+                if (step.With.TryGetValue(PowerAfter.Param, out var value) && value is ScalarParam { Text: var text }
+                    && StepValues.Parse(text).Count == 0 && !PowerAfter.TryRead(text, out _, out var problem))
+                    problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.with.{PowerAfter.Param}", problem!, flow.Id));
             }
         }
     }

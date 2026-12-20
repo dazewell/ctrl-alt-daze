@@ -80,6 +80,8 @@ public static class BuiltInProviders
         var android = new AndroidRemote(new AdbProcess(), time);
         var services = new WindowsServices();
         var lockKeys = new WindowsLockKeys();
+        var monitors = new WindowsMonitorPower();
+        var power = new WindowsPowerActions(monitors);
         var probes = Probes(audio, new WindowsProcesses(), services, new WindowsNetworkState(), new WindowsPcState(), time).ToDictionary(p => p.Fact);
         return
         [
@@ -110,7 +112,8 @@ public static class BuiltInProviders
             new DisplayOutputsProvider(displays),
             new DisplayLayoutProvider(displays),
             new DisplayCheckProvider(displays),
-            new DisplayScreensOffProvider(new WindowsMonitorPower(), time),
+            new DisplayScreensOffProvider(monitors, time),
+            new PowerActionProvider(new PowerTimer(power, time, notifier), power),
             new AndroidInputProvider(android),
             new AndroidKeysProvider(android),
             new AndroidSleepProvider(android),
