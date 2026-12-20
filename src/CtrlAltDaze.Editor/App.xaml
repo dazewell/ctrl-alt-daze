@@ -46,8 +46,11 @@
             </Style>
             <!-- No DropDownButton style on purpose: any Style based on DefaultDropDownButtonStyle crashes the editor at start
                  (X-013); the stock one is already as tall as the rest. -->
+            <!-- No (transparent) 1-DIP border, so link text starts at the panel's left edge like LinkButton and labels (UX §5.10);
+                 padding 5 keeps the height the border gave. -->
             <Style TargetType="HyperlinkButton" BasedOn="{StaticResource DefaultHyperlinkButtonStyle}">
-                <Setter Property="Padding" Value="0,4" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="0,5" />
             </Style>
             <!-- Primary action: accent-filled. -->
             <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
