@@ -740,7 +740,8 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="GlyphButton" AutomationProperties.Name="Icon" ToolTipService.ToolTip="Icon" Style="{StaticResource IconButton}">
+                    <!-- Bottom: in line with the Name box, not centred across its header and box. -->
+                    <Button x:Name="GlyphButton" AutomationProperties.Name="Icon" ToolTipService.ToolTip="Icon" Style="{StaticResource IconButton}" VerticalAlignment="Bottom">
                         <FontIcon Glyph="{x:Bind ViewModel.FlowGlyph, Mode=OneWay}" FontSize="14" />
                         <Button.Flyout>
                             <Flyout x:Name="GlyphFlyout">
