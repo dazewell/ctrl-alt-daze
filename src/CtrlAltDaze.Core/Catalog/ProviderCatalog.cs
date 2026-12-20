@@ -521,6 +521,28 @@ public static class ProviderCatalog
             LockKeyParam(),
             new("state", ParamKind.Choice, "Turn") { Choices = ["on", "off", "toggle"], Captions = ["On", "Off", "The other way"], Default = "on" },
         ]) { Resources = ["keyboard"], Keywords = "num lock numlock caps lock capslock scroll lock scrolllock number pad numpad toggle keyboard led" },
+        // D-168: a timer, not a wait: the run ends at once and one engine-wide timer does the action later.
+        new(PowerControlId, "Control power", Power, Short,
+        [
+            new(PowerAfter.ActionParam, ParamKind.Choice, "Do")
+            {
+                Choices = [.. PowerAfter.Actions], Captions = ["Sleep", "Hibernate", "Shut down", "Restart", "Sign out", "Lock"], Default = PowerAfter.Sleep,
+                Help = "Shut down, Restart and Sign out ask open apps to close; an app with unsaved work can hold them up.",
+            },
+            new(PowerAfter.Param, ParamKind.Text, "After")
+            {
+                Default = "0", TakesValues = true,
+                Help = "0 = now; else like 30m, 1h, 1h30m or 2 hours, up to 24 hours. Cancel or Off stops a timer that is set. "
+                    + "A value works too, like the answer of an Ask step with your own choices.",
+                Examples = [new("In an hour", "1h"), new("The answer of an Ask step", "{ask.answer}"), new("Stop the timer", "cancel")],
+            },
+            new("warn", ParamKind.Boolean, "Warn a minute before") { Default = "true", Help = "A message a minute before, when the timer is longer than that." },
+        ])
+        {
+            Resources = ["power"],
+            Keywords = "sleep timer suspend standby hibernate shut down shutdown restart reboot sign out log off logoff lock later delay night power off",
+            Values = [new ValueSpec("at", ValueKind.Text, "At") { Help = "The time it happens, like 01:30; empty when it happens now or is cancelled" }],
+        },
         new("pc.lockKey", "Check lock key", Pc, Short,
         [
             LockKeyParam(),
@@ -790,6 +812,9 @@ public static class ProviderCatalog
 
     /// <summary>The <c>flow.stop</c> step type (T24.1, D-133).</summary>
     public const string StopFlowId = "flow.stop";
+
+    /// <summary>The <c>power.control</c> step type (D-168).</summary>
+    public const string PowerControlId = "power.control";
 
     /// <summary>The <c>prompt.pick</c> step type (D-117).</summary>
     public const string PromptPickId = "prompt.pick";

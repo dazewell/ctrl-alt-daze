@@ -2174,3 +2174,27 @@ Status: accepted (user, 2026-12-08: steps "okay to fail" shouldn't be yellow, or
   moment it failed, before its fallback had run.
 - Why not: caution for may-fail (the old UX §5.3 look, read as a warning); red until the fallback succeeds (the
   fallback's own state already says if that failed).
+
+## D-168 · 2026-12-20 · `power.control` "Control power": one step for every power action, a delay arms one engine timer
+Status: accepted, built (user 2026-12-20: "a menu of sleep times" → generalised to a Power step). The user's yes to T28.1; supersedes
+REVIEW §3 "System: No (examples instead)" for power only. Id `power.control`, not the planned `pc.power` (area.verb, title "Control power").
+- Decision: `power.control` (This PC group, lock `power`): `action` Sleep / Hibernate / Shut down / Restart / Sign out / Lock, `after`
+  (Text that takes values, default `0`) and `warn` (default on). `PowerAfter.TryRead` (Core) is the one reader for the validator and the
+  step: Duration form, spaces and unit words (`2 hours`, `45 min`), one decimal (`1.5h`), a bare number = minutes, `now`/`0`, and
+  `cancel`/`off`/`stop`/`none`/`never`; at most 24 h; its sentences never echo the text. The menu is no new step: Ask in Choose mode,
+  `after: "{ask.answer}"`. A delay arms `PowerTimer` (one per engine, a one-shot `ITimer` plus a warning a minute before) and the step
+  ends at once with "The PC goes to sleep at 01:30" and value `at`; a later delay replaces it, `now` or cancel clears it. While it is
+  set the tray menu shows "Cancel sleep at 01:30" (`TrayCommand.CancelPowerTimer`). Shut down, Restart and Sign out "now" are a 10 s
+  timer with a message, so the tray can still stop them (GAPS G-33's notice); Sleep, Hibernate and Lock "now" wait D-164's 1 s input
+  guard first, so the release of the hotkey that started the flow can't wake a Modern Standby PC straight back (Codex review). Live calls,
+  no admin: SeShutdownPrivilege enabled on our token, `SetSuspendState` (hibernate refused with a sentence when `IsPwrHibernateAllowed`
+  is false; on Modern Standby Sleep is `SC_MONITORPOWER`, X-022), `ExitWindowsEx` without force flags, `LockWorkStation`. Behind
+  `IPowerActions`; tests use a fake and a hand clock.
+- Why a timer, not a waiting step: a step that waits holds the run, its pop-up and its time limit for hours; one timer also gives
+  "pick again replaces it" and "Cancel" for free. Why skip a late timer: .NET timers don't count sleep, so after the PC slept on its own
+  it would fire after wake (> 2 min late = skipped). Why one step with a choice, not Sleep/Shut down/Restart steps: the user asked for
+  the general form, and one After setting with one reader serves them all. Why After is text, not Duration: D-146 left durations
+  without values, and an Ask answer is text a person wrote.
+- Later: a Choice setting that takes a value (an Ask answer picking the action too), the timer in `cad status`.
+- Not verified live: any real sleep, shutdown or restart (tests only, the user's PC must not sleep under an agent).
+

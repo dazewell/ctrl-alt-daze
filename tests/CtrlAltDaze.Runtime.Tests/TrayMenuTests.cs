@@ -53,6 +53,15 @@ public sealed class TrayMenuTests
     }
 
     [Fact]
+    public void ASetPowerTimerAddsItsCancelItemAboveTheFixedItems()
+    {
+        var menu = TrayMenu.Build(Snapshot(Flow("b")), State() with { CancelPowerTimer = "Cancel sleep at 01:30" });
+
+        Assert.Equal(["B", "---", "Cancel sleep at 01:30", "---", .. Tail], Render(menu));
+        Assert.Contains(menu, e => e is TrayCommandItem { Command: TrayCommand.CancelPowerTimer });
+    }
+
+    [Fact]
     public void NoFlowsMeansOnlyTheFixedItems()
     {
         Assert.Equal(Tail, Render(TrayMenu.Build(ConfigSnapshot.Empty, State())));

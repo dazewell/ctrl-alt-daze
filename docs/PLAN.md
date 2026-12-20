@@ -937,7 +937,7 @@ Self-contained: nothing resident is added, no scheduler semantics change, every 
 
 ## M28 Needs your yes (each row reverses a recorded "No" or "later", or costs money: answer per row, any order)
 A yes becomes a superseding D-entry in that row's PR. Reasons for and against: GAPS §4 and §5. Ranked by expected use.
-- [ ] T28.1 Power: `pc.power` Lock / Sleep / Hibernate / Shut down / Restart / Sign out (Sonnet, S). Reverses REVIEW §3 "System: No".
+- [x] T28.1 Power: built as `power.control` "Control power" with After (a delay that takes an Ask answer), one engine timer and the tray's Cancel (D-168; branch claude/project-thread-3jq8wk). User asked 2026-12-20.
 - [ ] T28.2 Sound: Toggle on `audio.mute` (+ value `muted`), `audio.changeVolume`, check `audio.muted` (Sonnet, S). Reverses REVIEW §3 Audio "No".
 - [ ] T28.3 Clipboard: `clipboard.set`, `clipboard.get` (Sonnet, S). Reverses REVIEW §3 "clipboard: No".
 - [x] T28.4 Press keys: built as `pc.keys` (D-157; branch claude/system-hotkey-action-c15ded), "Type text" later (Opus, M). Reverses REVIEW §3 "keyboard macros: No". No recorder, mouse or hotstrings.
