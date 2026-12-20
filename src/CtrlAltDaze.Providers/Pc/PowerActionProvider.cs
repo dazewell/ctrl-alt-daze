@@ -26,7 +26,7 @@ public sealed class PowerActionProvider(PowerTimer timer, IPowerActions power) :
     /// <summary>The engine reads it for the tray's Cancel item.</summary>
     public PowerTimer Timer => timer;
 
-    public Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
+    public async Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var action = context.Text(PowerAfter.ActionParam)?.Trim() ?? PowerAfter.Sleep;
@@ -38,13 +38,16 @@ public sealed class PowerActionProvider(PowerTimer timer, IPowerActions power) :
         if (delay is not { } after)
         {
             context.SetSummary(timer.Cancel() is { } was ? $"Cancelled the {PowerAfter.Noun(was.Action)} at {timer.Clock(was.At)}." : "No timer was set.");
-            return Task.CompletedTask;
+            return;
         }
         if (after == TimeSpan.Zero && !PowerAfter.ClosesApps(action))
         {
             timer.Cancel(); // "now" wins over a timer set earlier
+            // The key or click that started the flow still has its release to come: on a Modern Standby PC that input wakes
+            // it straight back (Sleep there is SC_MONITORPOWER, X-022), so wait the same guard as Turn screens off. Stop ends it.
+            await Task.Delay(PowerTimer.InputGuard, timer.Time, cancellationToken).ConfigureAwait(false);
             power.Perform(action);
-            return Task.CompletedTask;
+            return;
         }
         // Shut down, restart and sign out "now" still leave a few seconds to cancel from the tray (safe default).
         var at = after == TimeSpan.Zero
@@ -52,7 +55,6 @@ public sealed class PowerActionProvider(PowerTimer timer, IPowerActions power) :
             : timer.Set(action, after, context.Boolean("warn", fallback: true), context.Flow.Name);
         context.SetValue("at", timer.Clock(at));
         context.SetSummary($"The PC {PowerAfter.Phrase(action)} at {timer.Clock(at)}.");
-        return Task.CompletedTask;
     }
 }
 
@@ -70,6 +72,11 @@ public sealed class PowerTimer(IPowerActions power, TimeProvider time, INotifier
 
     /// <summary>How long Shut down, Restart and Sign out "now" wait, with a message, so the tray's Cancel can stop them.</summary>
     internal static readonly TimeSpan Grace = TimeSpan.FromSeconds(10);
+
+    /// <summary>"Now" waits this long first, so the release of the key that started the flow can't undo it (as D-164's guard).</summary>
+    internal static readonly TimeSpan InputGuard = TimeSpan.FromSeconds(1);
+
+    internal TimeProvider Time => time;
 
     private const string CancelHint = " Cancel is in the tray menu.";
 

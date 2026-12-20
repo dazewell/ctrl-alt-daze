@@ -2185,7 +2185,8 @@ REVIEW §3 "System: No (examples instead)" for power only. Id `power.control`, n
   `after: "{ask.answer}"`. A delay arms `PowerTimer` (one per engine, a one-shot `ITimer` plus a warning a minute before) and the step
   ends at once with "The PC goes to sleep at 01:30" and value `at`; a later delay replaces it, `now` or cancel clears it. While it is
   set the tray menu shows "Cancel sleep at 01:30" (`TrayCommand.CancelPowerTimer`). Shut down, Restart and Sign out "now" are a 10 s
-  timer with a message, so the tray can still stop them (GAPS G-33's notice; Sleep, Hibernate and Lock lose nothing, so they act at once). Live calls,
+  timer with a message, so the tray can still stop them (GAPS G-33's notice); Sleep, Hibernate and Lock "now" wait D-164's 1 s input
+  guard first, so the release of the hotkey that started the flow can't wake a Modern Standby PC straight back (Codex review). Live calls,
   no admin: SeShutdownPrivilege enabled on our token, `SetSuspendState` (hibernate refused with a sentence when `IsPwrHibernateAllowed`
   is false; on Modern Standby Sleep is `SC_MONITORPOWER`, X-022), `ExitWindowsEx` without force flags, `LockWorkStation`. Behind
   `IPowerActions`; tests use a fake and a hand clock.

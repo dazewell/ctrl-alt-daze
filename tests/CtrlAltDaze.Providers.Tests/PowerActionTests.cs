@@ -73,14 +73,37 @@ public sealed class PowerActionTests : IDisposable
         return context;
     }
 
-    [Fact]
-    public async Task ZeroDoesItNow()
+    private async Task RunNow(params (string Name, string Value)[] with)
     {
-        await Run();
+        var step = _step.ExecuteAsync(Steps.Context(Core.Catalog.ProviderCatalog.PowerControlId, with), Token);
+        await _manual.WaitForTimerAsync();
+        Assert.Empty(_power.Done.Skip(_done)); // the guard first: the key release that started the flow can't undo it
+        _manual.Advance(PowerTimer.InputGuard);
+        await step.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        _done = _power.Done.Count;
+    }
+
+    private int _done;
+
+    [Fact]
+    public async Task ZeroDoesItNowAfterTheInputGuard()
+    {
+        await RunNow();
         Assert.Equal([PowerAfter.Sleep], _power.Done);
-        await Run(("action", PowerAfter.Lock), ("after", "now"));
+        await RunNow(("action", PowerAfter.Lock), ("after", "now"));
         Assert.Equal([PowerAfter.Sleep, PowerAfter.Lock], _power.Done);
         Assert.Null(_timer.Current);
+    }
+
+    [Fact]
+    public async Task StoppedDuringTheInputGuardDoesNothing()
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var step = _step.ExecuteAsync(Steps.Context(Core.Catalog.ProviderCatalog.PowerControlId), cancel.Token);
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => step);
+        Assert.Empty(_power.Done);
     }
 
     [Fact]
