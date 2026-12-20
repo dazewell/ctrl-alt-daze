@@ -133,7 +133,7 @@ Priority H/M/L = how likely the user's flows need it. Effort S ≤ 1 PR small, M
 | Flags | Toggle flag, clear all flags | L | S | flags are in memory only (D-029); toggles are not repeatable | No |
 | Flows | **Stop flow** (cancel a named running flow, or end this one quietly) — needed for "check failed, stop here" and for restarting a looped flow | L | S–M | engine `cancel` exists; `StepEndsFlowException` exists | **Later** (ask) |
 | Flows | Run after a delay, schedule, if/else | – | – | D-082, schedule triggers are "Later" in FEATURES F2 | No |
-| (new) System | Windows toggles (dark mode, night light, focus assist, power plan, lock/sleep/shutdown) as steps | – | – | each is a PowerShell line (Dup); a "System" group would grow forever | No (examples instead) |
+| (new) System | Windows toggles (dark mode, night light, focus assist, power plan, lock/sleep/shutdown) as steps | – | – | each is a PowerShell line (Dup); a "System" group would grow forever | No (examples instead); power: yes, `power.control` (D-168) |
 | Scope creep | Mouse/keyboard macros, window moving/focus, registry, scheduled tasks, env vars, speech | – | – | focus stealing is a hard rule; the user already runs AutoHotkey; not a successor goal | No |
 
 Admin or new dependency: nothing recommended needs either. Possible admin: Bluetooth HID, radios, brightness, service restart.

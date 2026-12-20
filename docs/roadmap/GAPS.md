@@ -105,7 +105,7 @@ subflows and the editor basics. It is **behind** on five things, in this order:
 | G-30 | Remote start and publishing state (MQTT) | Home Assistant MQTT trigger, Keyboard Maestro Remote / Web Server / Public Web, IFTTT-class webhooks | Medium (High for smart-home users) | L · Opus | Needs your yes T28.11 |
 | G-31 | A web server in the engine for webhooks from the network | Keyboard Maestro Web Server, Hammerspoon `httpserver` | Medium | M | Rejected (§5) |
 | G-32 | Ready-made Telegram / Discord / ntfy steps | IFTTT-class tools | Medium | S each | Rejected as steps: gallery recipes over `http.request` (T27.1); Telegram built as a step (D-158) |
-| G-33 | Lock, sleep, hibernate, shut down, restart, sign out | PAD Workstation, Task Scheduler, Stream Deck System, AHK `Shutdown` | High | S · Sonnet | Needs your yes T28.1 |
+| G-33 | Lock, sleep, hibernate, shut down, restart, sign out | PAD Workstation, Task Scheduler, Stream Deck System, AHK `Shutdown` | High | S · Sonnet | Built: `power.control` (D-168) |
 | G-34 | Keep the PC awake (on / off / for a while) | PowerToys Awake, Hammerspoon `caffeinate` | Medium | S–M · Sonnet | Needs your yes T28.8 |
 | G-35 | Dark / light theme | PowerToys Light Switch, Shortcuts Appearance | Medium | S · Sonnet | Needs your yes T28.7 |
 | G-36 | Volume up / down by steps, toggle mute, check muted (one key for the microphone) | Stream Deck, AHK `SoundSetVolume +5`, `SoundSetMute -1` | High | S · Sonnet | Needs your yes T28.2 |
@@ -258,7 +258,7 @@ firewall rule and no admin. Idle = zero needs MQTT keep-alive off and TCP keep-a
 by a spike. A small hand-written MQTT 3.1.1 client avoids an AOT question about a library. Risk: a resident socket is new
 ground for the footprint gate; reconnects must be event-driven (network connected, resume), not timed.
 
-**G-33 Power (T28.1, needs your yes).** `pc.power`: Lock, Sleep, Hibernate, Shut down, Restart, Sign out; the last three
+**G-33 Power (T28.1, built as `power.control`, D-168).** Planned as `pc.power`: Lock, Sleep, Hibernate, Shut down, Restart, Sign out; the last three
 show a 10 s notice with Cancel first. Reverses REVIEW's "No (examples instead)": schedules and events made "at 23:30
 sleep", "battery under 10 % → hibernate" first-class flows, and a PowerShell line costs a process start and reads as code.
 One step, six choices: the "System group grows forever" worry is met by not adding a second one. Agents never run it live.

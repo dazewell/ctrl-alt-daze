@@ -54,6 +54,7 @@ internal sealed class EngineHost : IDisposable
     private readonly RunPopup _popup = new();
     private readonly FlowMenu _menu;
     private readonly ScreenCover _cover;
+    private readonly CtrlAltDaze.Providers.Pc.PowerTimer? _powerTimer;
     private readonly RunPopupModel _popupModel = new();
     private readonly HotkeyTable _hotkeyTable;
     private readonly GamepadService _gamepads = new(new GamepadSource());
@@ -112,6 +113,7 @@ internal sealed class EngineHost : IDisposable
         _cover = new ScreenCover(_window);
         foreach (var screensOff in stepProviders.OfType<CtrlAltDaze.Providers.Display.DisplayScreensOffProvider>())
             screensOff.Cover = _cover;
+        _powerTimer = stepProviders.OfType<CtrlAltDaze.Providers.Pc.PowerActionProvider>().FirstOrDefault()?.Timer;
         var flagStore = stepProviders.OfType<CtrlAltDaze.Providers.Basic.FlagSetProvider>().FirstOrDefault()?.Flags;
         stepProviders.Add(new PromptProvider(menus, flagStore is null ? null : flagStore.Set));
         stepProviders.Add(new PickProvider(menus));
@@ -249,7 +251,7 @@ internal sealed class EngineHost : IDisposable
         _hotkeyTable.RetryFailures();
         return TrayMenu.Build(_config.Current, new TrayState(
             _running.Select(r => r.FlowId).ToHashSet(), id => _hotkeyTable.ShortcutOf(id)?.ToString(),
-            _hotkeyTable.Paused, File.Exists(_editorPath)));
+            _hotkeyTable.Paused, File.Exists(_editorPath), _powerTimer?.CancelText()));
     }
 
     /// <summary>On the message thread. Messages are posted in order, so the last one wins.</summary>
@@ -286,6 +288,10 @@ internal sealed class EngineHost : IDisposable
                 break;
             case TrayCommand.OpenEditor:
                 OpenEditor();
+                break;
+            case TrayCommand.CancelPowerTimer:
+                if (_powerTimer?.Cancel() is { } was)
+                    Log.Info($"power: timer for {was.Action} cancelled from the tray");
                 break;
         }
     }
