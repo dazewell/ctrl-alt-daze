@@ -2198,3 +2198,12 @@ REVIEW §3 "System: No (examples instead)" for power only. Id `power.control`, n
 - Later: a Choice setting that takes a value (an Ask answer picking the action too), the timer in `cad status`.
 - Not verified live: any real sleep, shutdown or restart (tests only, the user's PC must not sleep under an agent).
 
+## D-169 · 2026-12-20 · Side panels follow one layout rule: one left edge, a 4/8/12/24 scale, spacing from the parent
+Status: accepted (user, 2026-12-20: the Flow panel's icon beside "Name" looked off; asked for panel layout guidance).
+- Decision: UX §5.10. Sections are their own StackPanels 24 apart; heading + description first, add links last;
+  a label spans an icon-button row; empty lists collapse. Applied to the Flow settings panel first.
+- Why: a `Header` on the name box alone left the icon button floating below the label; heading margins plus empty
+  ItemsControls in one Spacing=12 stack gave uneven gaps (48–60 DIP around "Add shortcut").
+- Why not: no label (step header style; the label helps), a custom "label beside" control (not Fluent), one "Add…"
+  menu for shortcut/schedule/event (hides the choices; kept the stacked links, §5.4).
+- Revisit if: the step inspector moves to §5.10 too (it still uses `InspectorSection` margins).

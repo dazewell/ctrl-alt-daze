@@ -12,6 +12,8 @@
         <Style x:Key="InspectorSection" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
             <Setter Property="Margin" Value="0,16,0,0" />
         </Style>
+        <!-- Flow settings section heading (docs/UX.md §5.10): the gap above comes from the panel's 24 spacing, not a margin. -->
+        <Style x:Key="PanelSection" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}" />
         <Style x:Key="FieldTitle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
             <Setter Property="Margin" Value="0,0,0,4" />
         </Style>
@@ -733,14 +735,22 @@
 
             <!-- ===== Nothing selected: the flow's settings (UX §5.4) ===== -->
             <ContentControl IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch">
-            <StackPanel Visibility="{x:Bind ViewModel.IsFlow, Mode=OneWay, FallbackValue=Collapsed}" Spacing="12">
+            <!-- Layout (docs/UX.md §5.10): sections 24 apart; inside a section heading+description 4, rows 8, fields 12. -->
+            <StackPanel Visibility="{x:Bind ViewModel.IsFlow, Mode=OneWay, FallbackValue=Collapsed}" Spacing="24">
+              <StackPanel Spacing="12">
                 <TextBlock Text="Flow" Style="{StaticResource SettingsCardDescription}" />
-                <Grid ColumnSpacing="8">
+                <!-- One label over the whole row, so the label, the icon and the box share the left edge and the icon sits level with the box. -->
+                <Grid ColumnSpacing="8" RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="GlyphButton" AutomationProperties.Name="Icon" ToolTipService.ToolTip="Icon" Style="{StaticResource IconButton}">
+                    <TextBlock x:Name="FlowNameLabel" Grid.ColumnSpan="2" Text="Name" Style="{StaticResource BodyTextBlockStyle}" />
+                    <Button x:Name="GlyphButton" Grid.Row="1" VerticalAlignment="Center" AutomationProperties.Name="Icon" ToolTipService.ToolTip="Icon" Style="{StaticResource IconButton}">
                         <FontIcon Glyph="{x:Bind ViewModel.FlowGlyph, Mode=OneWay}" FontSize="14" />
                         <Button.Flyout>
                             <Flyout x:Name="GlyphFlyout">
@@ -757,7 +767,8 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
-                    <TextBox Grid.Column="1" Header="Name" Text="{x:Bind ViewModel.FlowName, Mode=TwoWay}" KeyDown="OnCommitOnEnter"
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.FlowName, Mode=TwoWay}" KeyDown="OnCommitOnEnter"
+                             VerticalAlignment="Center" AutomationProperties.LabeledBy="{x:Bind FlowNameLabel}"
                              IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" />
                 </Grid>
 
@@ -765,9 +776,16 @@
                           AutomationProperties.HelpText="Also the folder in the tray menu"
                           ItemsSource="{x:Bind ViewModel.Folders, Mode=OneWay}" PlaceholderText="None" HorizontalAlignment="Stretch" />
                 <CheckBox Content="Line above it" IsChecked="{x:Bind ViewModel.LineAbove, Mode=TwoWay}" />
+              </StackPanel>
 
-                <TextBlock Text="When this runs" Style="{StaticResource InspectorSection}" />
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Shortcuts, Mode=OneWay}" IsTabStop="False">
+              <StackPanel Spacing="8">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="When this runs" Style="{StaticResource PanelSection}" />
+                    <TextBlock Text="{x:Bind vmi:InspectorViewModel.AddScheduleHelp}" Style="{StaticResource SettingsCardDescription}" />
+                </StackPanel>
+                <!-- Empty lists collapse, so they don't add a gap of their own. -->
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Shortcuts, Mode=OneWay}" IsTabStop="False"
+                              Visibility="{x:Bind local:InspectorPane.Any(ViewModel.Shortcuts.Count), Mode=OneWay}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="8" motion:Motion.Animate="True" />
@@ -789,10 +807,10 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <HyperlinkButton Content="Add shortcut" Command="{x:Bind ViewModel.AddShortcutCommand, Mode=OneWay}" />
 
                 <!-- M20 T20.6 (DESIGN §5): a row per schedule or event, a plain sentence on top, the pickers when opened. -->
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Triggers, Mode=OneWay}" IsTabStop="False" Margin="0,8,0,0" AutomationProperties.Name="Schedules and events">
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Triggers, Mode=OneWay}" IsTabStop="False" AutomationProperties.Name="Schedules and events"
+                              Visibility="{x:Bind local:InspectorPane.Any(ViewModel.Triggers.Count), Mode=OneWay}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="8" />
@@ -910,7 +928,11 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <TextBlock Text="{x:Bind ViewModel.TriggerNotes, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasTriggerNotes, Mode=OneWay}"
+                           TextWrapping="Wrap" Style="{StaticResource FieldError}" />
+                <!-- The add links stay together, stacked (none clips at 225% text). -->
                 <StackPanel Orientation="Vertical">
+                    <HyperlinkButton Content="Add shortcut" Command="{x:Bind ViewModel.AddShortcutCommand, Mode=OneWay}" />
                     <HyperlinkButton Content="Add schedule" Command="{x:Bind ViewModel.AddScheduleCommand, Mode=OneWay}" />
                     <HyperlinkButton Content="Add event" Command="{x:Bind ViewModel.AddEventCommand, Mode=OneWay}" />
                     <Button Content="Add events…" Style="{StaticResource LinkButton}" AutomationProperties.Name="Add several events at once">
@@ -939,14 +961,15 @@
                         </Button.Flyout>
                     </Button>
                 </StackPanel>
-                <TextBlock Text="{x:Bind ViewModel.TriggerNotes, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasTriggerNotes, Mode=OneWay}"
-                           TextWrapping="Wrap" Style="{StaticResource FieldError}" />
-                <TextBlock Text="{x:Bind vmi:InspectorViewModel.AddScheduleHelp}" TextWrapping="Wrap" Style="{StaticResource SettingsCardDescription}" />
+              </StackPanel>
 
-                <!-- D-049, UX §5.4: "Shortcut" alone is a hotkey; the .lnk is always the desktop shortcut. -->
-                <TextBlock Text="Desktop shortcut" Style="{StaticResource InspectorSection}" />
-                <TextBlock Text="{x:Bind ViewModel.DesktopStatus, Mode=OneWay}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+              <!-- D-049, UX §5.4: "Shortcut" alone is a hotkey; the .lnk is always the desktop shortcut. -->
+              <StackPanel Spacing="8">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Desktop shortcut" Style="{StaticResource PanelSection}" />
+                    <TextBlock Text="{x:Bind ViewModel.DesktopStatus, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Content="Add to desktop" Command="{x:Bind ViewModel.AddToDesktopCommand, Mode=OneWay}"
                             IsEnabled="{x:Bind ViewModel.CanAddToDesktop, Mode=OneWay}" Visibility="{x:Bind ViewModel.ShowAddToDesktop, Mode=OneWay}" />
                     <Button Content="Update" Command="{x:Bind ViewModel.AddToDesktopCommand, Mode=OneWay}"
@@ -958,19 +981,30 @@
                 </StackPanel>
                 <TextBlock Text="{x:Bind ViewModel.DesktopError, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasDesktopError, Mode=OneWay}"
                            TextWrapping="Wrap" Style="{StaticResource FieldError}" />
+              </StackPanel>
 
-                <TextBlock Text="If it's already running" Style="{StaticResource InspectorSection}" />
+              <StackPanel Spacing="8">
+                <TextBlock Text="If it's already running" Style="{StaticResource PanelSection}" />
                 <RadioButtons SelectedIndex="{x:Bind ViewModel.WhenRunningIndex, Mode=TwoWay}" AutomationProperties.Name="If it's already running">
                     <RadioButton Content="Ignore it" />
                     <RadioButton Content="Run it after" />
                     <RadioButton Content="Start over" />
                 </RadioButtons>
+              </StackPanel>
 
-                <ToggleSwitch Header="Show the pop-up while it runs" IsOn="{x:Bind ViewModel.ShowPopup, Mode=TwoWay}" Margin="0,8,0,0" />
+              <StackPanel Spacing="8">
+                <TextBlock x:Name="PopupLabel" Text="Show the pop-up while it runs" Style="{StaticResource PanelSection}" />
+                <ToggleSwitch IsOn="{x:Bind ViewModel.ShowPopup, Mode=TwoWay}" AutomationProperties.LabeledBy="{x:Bind PopupLabel}" />
+              </StackPanel>
 
-                <!-- Inputs (D-064, UX §5.4): devices another flow may pick when it runs this one. -->
-                <TextBlock Text="Inputs" Style="{StaticResource InspectorSection}" />
-                <ItemsControl x:Name="InputsList" ItemsSource="{x:Bind ViewModel.Inputs, Mode=OneWay}" IsTabStop="False" AutomationProperties.Name="Inputs">
+              <!-- Inputs (D-064, UX §5.4): devices another flow may pick when it runs this one. -->
+              <StackPanel Spacing="8">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Inputs" Style="{StaticResource PanelSection}" />
+                    <TextBlock Text="{x:Bind vmi:InspectorViewModel.AddInputHelp}" Style="{StaticResource SettingsCardDescription}" />
+                </StackPanel>
+                <ItemsControl x:Name="InputsList" ItemsSource="{x:Bind ViewModel.Inputs, Mode=OneWay}" IsTabStop="False" AutomationProperties.Name="Inputs"
+                              Visibility="{x:Bind local:InspectorPane.Any(ViewModel.Inputs.Count), Mode=OneWay}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="16" />
@@ -979,7 +1013,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vmi:FlowInputViewModel">
                             <StackPanel Spacing="8">
-                                <Grid ColumnSpacing="4">
+                                <Grid ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
@@ -1021,11 +1055,16 @@
                 <TextBlock Text="{x:Bind ViewModel.InputTip, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasInputTip, Mode=OneWay}"
                            TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <HyperlinkButton Content="Add an input" Command="{x:Bind ViewModel.AddInputCommand, Mode=OneWay}" />
-                <TextBlock Text="{x:Bind vmi:InspectorViewModel.AddInputHelp}" TextWrapping="Wrap" Style="{StaticResource SettingsCardDescription}" />
+              </StackPanel>
 
-                <!-- Values it gives back (T23.7, DESIGN §9): what a "Run a flow" that waits for this flow can use in its later steps. -->
-                <TextBlock Text="Values it gives back" Style="{StaticResource InspectorSection}" />
-                <ItemsControl x:Name="OutputsList" ItemsSource="{x:Bind ViewModel.Outputs, Mode=OneWay}" IsTabStop="False" AutomationProperties.Name="Values it gives back">
+              <!-- Values it gives back (T23.7, DESIGN §9): what a "Run a flow" that waits for this flow can use in its later steps. -->
+              <StackPanel Spacing="8">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Values it gives back" Style="{StaticResource PanelSection}" />
+                    <TextBlock Text="{x:Bind vmi:InspectorViewModel.AddOutputHelp}" Style="{StaticResource SettingsCardDescription}" />
+                </StackPanel>
+                <ItemsControl x:Name="OutputsList" ItemsSource="{x:Bind ViewModel.Outputs, Mode=OneWay}" IsTabStop="False" AutomationProperties.Name="Values it gives back"
+                              Visibility="{x:Bind local:InspectorPane.Any(ViewModel.Outputs.Count), Mode=OneWay}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="16" />
@@ -1034,7 +1073,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vmi:FlowOutputViewModel">
                             <StackPanel Spacing="8">
-                                <Grid ColumnSpacing="4">
+                                <Grid ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
@@ -1069,7 +1108,7 @@
                 <TextBlock Text="{x:Bind ViewModel.OutputTip, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasOutputTip, Mode=OneWay}"
                            TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <HyperlinkButton Content="Add a value" Command="{x:Bind ViewModel.AddOutputCommand, Mode=OneWay}" />
-                <TextBlock Text="{x:Bind vmi:InspectorViewModel.AddOutputHelp}" TextWrapping="Wrap" Style="{StaticResource SettingsCardDescription}" />
+              </StackPanel>
             </StackPanel>
             </ContentControl>
         </StackPanel>

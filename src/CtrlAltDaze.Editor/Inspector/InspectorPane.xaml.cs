@@ -156,6 +156,9 @@ public sealed partial class InspectorPane : UserControl
 
     public static Visibility Not(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>Shows a list only when it has rows, so an empty list adds no gap of its own (docs/UX.md §5.10).</summary>
+    public static Visibility Any(int count) => count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
     public static FontFamily Font(bool code) => code ? Mono : Body;
 
     public static string BrowseName(string title) => $"Browse for {title.ToLowerInvariant()}";
