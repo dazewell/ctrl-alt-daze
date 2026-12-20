@@ -11,7 +11,7 @@ namespace CtrlAltDaze.Providers.Pc;
 public interface IPowerActions
 {
     /// <summary>Does one of <see cref="PowerAfter.Actions"/> now; throws <see cref="StepFailedException"/> when Windows refuses.</summary>
-    void Do(string action);
+    void Perform(string action);
 }
 
 /// <summary>
@@ -43,7 +43,7 @@ public sealed class PowerActionProvider(PowerTimer timer, IPowerActions power) :
         if (after == TimeSpan.Zero && !PowerAfter.ClosesApps(action))
         {
             timer.Cancel(); // "now" wins over a timer set earlier
-            power.Do(action);
+            power.Perform(action);
             return Task.CompletedTask;
         }
         // Shut down, restart and sign out "now" still leave a few seconds to cancel from the tray (safe default).
@@ -170,7 +170,7 @@ public sealed class PowerTimer(IPowerActions power, TimeProvider time, INotifier
         }
         try
         {
-            power.Do(armed.Action);
+            power.Perform(armed.Action);
         }
         catch (Exception e) // a timer callback: nothing above it may see this (fail-soft)
         {
@@ -202,7 +202,7 @@ public sealed partial class WindowsPowerActions(IMonitorPower monitors) : IPower
     private const uint ReasonPlanned = 0x80000000; // SHTDN_REASON_FLAG_PLANNED | MAJOR_OTHER | MINOR_OTHER
     private const uint TokenAdjustPrivileges = 0x20, TokenQuery = 0x8, SePrivilegeEnabled = 0x2;
 
-    public void Do(string action)
+    public void Perform(string action)
     {
         switch (action)
         {

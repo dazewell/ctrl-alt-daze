@@ -51,7 +51,7 @@ public sealed class PowerActionTests : IDisposable
 
         public bool Refuses { get; set; }
 
-        public void Do(string action)
+        public void Perform(string action)
         {
             if (Refuses)
                 throw new StepFailedException("Windows refused to sleep (error 5).");
