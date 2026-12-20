@@ -466,3 +466,23 @@ The live items below are bundled into one runnable kit with a report table: [ACC
 - T26.5 (code and tests with a fake folder watcher plus one temp-folder test; nothing run live by an agent, **open, for the user**): [ ] Add events › Files lists the three file events; a new row shows Folder and File names boxes and says "path needs the folder to watch" until a folder is typed. [ ] Drop a .pdf into the folder: the flow starts once, after the file stops being written, and `{@event}` is the file's full path. [ ] Delete the folder and create it again: the trigger works again. [ ] A flow that writes into its own folder stops after 6 starts in a minute with a note in Runs. No text says node, DAG or OSD.
 - M25 T25.1 (engine only, D-150; the editor's "Only run when…" list is T25.1b): [ ] a flow with `onlyIf: [network.wifi Home]` and a schedule doesn't start away from home, shows no pop-up and adds no Runs row; `cad list` says "Held back: …"; at home it starts. [ ] `onlyIfByHand: true`: `cad run` prints "Held back: …" and exits 1.
 - M24 (code and tests with fakes; nothing run live by an agent; all rows **open, for the user**): [ ] Stop flow (Flow), Open file or address (Program), Check value (Flow), Control media (Audio), Wake over network and Check address (Network) are found by search ("stop", "open", "compare", "play", "wol", "ping") and by name; each shows its examples and help in the inspector and reads well in light, dark and high contrast. [ ] Stop flow after a check's failure link: no pop-up, no failure glyph in the tray, history reads "Stopped here"; in a called flow only that flow ends. [ ] "When this runs" lists "When the screens turn off / on" and "When you step away / come back"; the device events show a "Which device" box that tells what it matches. [ ] Check value, Check address and Wake over network: bad input gives a plain sentence (text where a number is needed, a wrong hardware address, no network); no text says node, DAG or OSD. [ ] `cad run <flow> name=value` with a wrong name prints the flow's input names and exits 2. Narrator names the new settings.
+
+## 5.10 Panel layout (inspector and other side panels; D-169)
+Fluent settings-page rhythm on the 4-DIP grid (§5.3). Screenshot of the rule applied: docs/panel-layout/flow-after.png.
+- **One left edge.** Labels, controls, headings, links and captions all start at the panel's content edge (16 DIP
+  padding). Nothing is indented except content inside a row or expander. HyperlinkButton and LinkButton keep 0 side padding.
+- **Spacing scale:** 4 heading → its description, caption or error under a field · 8 label → control, between rows of a
+  list, heading block → content, between side-by-side controls · 12 between fields of one section · 16 between repeated
+  multi-field items (an input, a value) · 24 between sections. Spacing comes from the parent panel's `Spacing`, never
+  from margins on headings, so an empty or collapsed child adds no gap: lists that can be empty collapse (`Any(Count)`).
+- **Headings:** panel kind = Caption secondary ("Flow", "Bluetooth › Connect") · section = BodyStrong (`PanelSection`)
+  · field label = Body (the control's `Header`, or a TextBlock 8 above) · help = Caption secondary (`SettingsCardDescription`).
+- **Section shape:** heading, then its one-line description right under it (4), then rows, then errors, then add links
+  last. Description before content, as in Windows Settings; never a help line after the links.
+- **A control with a leading or trailing icon button** (icon picker, insert value, remove): one label above the whole
+  row, spanning it; the icon button and the box share the row and are vertically centred; 8 between them. Never a
+  `Header` on the box alone (it pushes the box down and leaves the button floating).
+- **Sizes:** every button 32 tall (D-121); icon-only 32×32 (`IconButton`, `SubtleIconButton` inside rows). Text boxes
+  and combo boxes stretch to the panel width; buttons and ToggleSwitches keep their natural width, left-aligned.
+- **Add links** sit together at the end of their section, stacked, sentence case ("Add shortcut", "Add an input").
+- **A toggle that is a whole setting** gets a section heading as its label; one that belongs to a section uses `Header`.
