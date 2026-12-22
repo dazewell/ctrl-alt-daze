@@ -45,8 +45,8 @@ public partial class App : Application
     /// <summary>One line in logs\editor.log from elsewhere in the editor (the canvas probe); never throws.</summary>
     internal static void LogLine(string message) => Log(message);
 
-    /// <summary>A second start of the editor (any thread). False while there is no window yet.</summary>
-    public bool BringToFront(bool about) => _window is not null && _window.DispatcherQueue.TryEnqueue(() =>
+    /// <summary>A second start of the editor (any thread); does nothing while there is no window yet.</summary>
+    public void BringToFront(bool about) => _window?.DispatcherQueue.TryEnqueue(() =>
     {
         _window?.BringToFront();
         if (about)
