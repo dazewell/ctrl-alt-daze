@@ -55,7 +55,7 @@ public sealed class UpdateChannelTests
         var store = new UpdateChannelStore("/c/update-channel.txt", files);
         Assert.Equal(UpdateChannel.Stable, store.Load());
         store.Save(UpdateChannel.ReleaseCandidates);
-        Assert.Equal("channel=rc\n", System.Text.Encoding.UTF8.GetString(files.Data["/c/update-channel.txt"]));
+        Assert.Equal("channel=rc\nmajor=ask\n", System.Text.Encoding.UTF8.GetString(files.Data["/c/update-channel.txt"]));
         Assert.Equal(UpdateChannel.ReleaseCandidates, new UpdateChannelStore("/c/update-channel.txt", files).Load());
         store.Save(UpdateChannel.Stable);
         Assert.Equal(UpdateChannel.Stable, store.Load());
@@ -144,7 +144,7 @@ public sealed class UpdateChannelTests
         var dir = Directory.CreateTempSubdirectory("dc-upd").FullName;
         try
         {
-            var client = new VelopackUpdateClient(UpdateChannel.Stable, channel =>
+            var client = new VelopackUpdateClient(UpdateChannel.Stable, (channel, _) =>
             {
                 asked.Add(channel);
                 return new UpdateManager(new Feed(), new UpdateOptions(), new TestVelopackLocator("CtrlAltDaze", "0.51.0", dir, logger: null));
@@ -176,7 +176,7 @@ public sealed class UpdateChannelTests
         try
         {
             var gate = new TaskCompletionSource();
-            var client = new VelopackUpdateClient(UpdateChannel.ReleaseCandidates, channel => new UpdateManager(
+            var client = new VelopackUpdateClient(UpdateChannel.ReleaseCandidates, (channel, _) => new UpdateManager(
                 channel == UpdateChannel.ReleaseCandidates ? new GatedFeed(gate.Task, "0.52.0-rc.1") : new Feed("0.51.0"),
                 new UpdateOptions(), new TestVelopackLocator("CtrlAltDaze", "0.51.0", dir, logger: null)));
             var check = client.FindAsync(CancellationToken.None);
@@ -212,7 +212,7 @@ public sealed class UpdateChannelTests
         try
         {
             var feed = new SwitchingFeed { Versions = ["0.52.0"] };
-            var client = new VelopackUpdateClient(UpdateChannel.Stable, _ => new UpdateManager(feed, new UpdateOptions(),
+            var client = new VelopackUpdateClient(UpdateChannel.Stable, (_, _) => new UpdateManager(feed, new UpdateOptions(),
                 new TestVelopackLocator("CtrlAltDaze", "0.51.0", dir, logger: null)));
             Assert.Equal("0.52.0", await client.FindAsync(CancellationToken.None));
             await client.DownloadAsync(null, CancellationToken.None);
@@ -232,7 +232,7 @@ public sealed class UpdateChannelTests
         try
         {
             var feed = new SwitchingFeed { Offline = true };
-            var client = new VelopackUpdateClient(UpdateChannel.Stable, _ => new UpdateManager(feed, new UpdateOptions(),
+            var client = new VelopackUpdateClient(UpdateChannel.Stable, (_, _) => new UpdateManager(feed, new UpdateOptions(),
                 new TestVelopackLocator("CtrlAltDaze", "0.51.0", dir, logger: null)));
             await client.RefreshBeforeApplyAsync(CancellationToken.None);
             Assert.Empty(feed.Downloaded);

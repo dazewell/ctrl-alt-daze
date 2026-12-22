@@ -78,6 +78,16 @@ public class ScriptJsonTests
     }
 
     [Fact]
+    public void UpdateGoldenAndTheEngineReadsItsOffer()
+    {
+        var offered = ScriptJson.Update("1.11.0", null, "2.0.0");
+        Assert.Equal("""{"version":"1.11.0","pending":null,"majorOffer":"2.0.0"}""", offered);
+        Assert.Equal("2.0.0", ScriptJson.MajorOfferOf(offered + "\r\n"));
+        foreach (var none in new[] { ScriptJson.Update("1.11.0", "1.12.0", null), "", "Up to date", "[]", "{\"majorOffer\":2}", null })
+            Assert.Null(ScriptJson.MajorOfferOf(none));
+    }
+
+    [Fact]
     public void EveryDocumentIsOneLineOfValidJson()
     {
         string[] documents =

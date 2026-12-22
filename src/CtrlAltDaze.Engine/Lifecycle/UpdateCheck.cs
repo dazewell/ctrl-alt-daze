@@ -1,10 +1,11 @@
 using System.Diagnostics;
 using CtrlAltDaze.Engine.Diagnostics;
+using CtrlAltDaze.Ipc;
 
 namespace CtrlAltDaze.Engine.Lifecycle;
 
 /// <summary>
-/// A minute after start and then daily, runs <c>cad update</c> hidden: it checks GitHub Releases and downloads a
+/// A minute after start and then daily, runs <c>cad update --json</c> hidden: it checks GitHub Releases and downloads a
 /// newer release, which applies at the next engine start (D-043). In a child process, so the resident engine never
 /// loads the HTTP/TLS stack (footprint budget). Only in an install; a failed check waits for the next day. Disposing
 /// stops a check that is running (the child is killed: a half download is redone next time).
@@ -17,15 +18,18 @@ internal sealed class UpdateCheck : IDisposable
     private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(2);
 
     private readonly string _cad;
+    private readonly Action<string?> _majorOffer;
     private readonly ITimer _timer;
     private readonly CancellationTokenSource _stop = new();
     private readonly Lock _gate = new();
     private Task _current = Task.CompletedTask;
     private bool _disposed;
 
-    public UpdateCheck(string cad, TimeProvider time)
+    /// <param name="majorOffer">Told after each check that worked, on any thread: the major update waiting for the user's yes, or null (D-170).</param>
+    public UpdateCheck(string cad, TimeProvider time, Action<string?> majorOffer)
     {
         _cad = cad;
+        _majorOffer = majorOffer;
         _timer = time.CreateTimer(_ => Start(), null, FirstCheckDelay, CheckInterval);
     }
 
@@ -44,7 +48,7 @@ internal sealed class UpdateCheck : IDisposable
     {
         try
         {
-            var start = new ProcessStartInfo(_cad, "update")
+            var start = new ProcessStartInfo(_cad, "update --json")
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
             };
@@ -65,8 +69,10 @@ internal sealed class UpdateCheck : IDisposable
                 Log.Info(stop.IsCancellationRequested ? "updates: engine exiting, cad update stopped" : "updates: cad update took over 10 minutes, stopped");
                 return;
             }
-            var text = $"{await output.ConfigureAwait(false)}{await error.ConfigureAwait(false)}".Trim();
-            Log.Info($"updates: cad update exit {process.ExitCode}: {text}");
+            var json = await output.ConfigureAwait(false);
+            Log.Info($"updates: cad update exit {process.ExitCode}: {$"{json}{await error.ConfigureAwait(false)}".Trim()}");
+            if (process.ExitCode == 0)
+                _majorOffer(ScriptJson.MajorOfferOf(json));
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

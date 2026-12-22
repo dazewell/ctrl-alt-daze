@@ -15,8 +15,13 @@ Rules:
 Steps:
 1. Find what merged since the last tag: `git fetch origin main --tags; git log --first-parent --format="%s%n%b" <last tag>..origin/main | Select-String '^(feat|fix)[(:]'`.
 2. Write the notes file in the scratchpad (not the repo): a short bullet list, one line each, in user terms (what the user sees; no internals, no PR numbers). From v0.39 on only.
-3. `pwsh scripts/cut-release.ps1 -DryRun` to confirm version and sha. The script defaults to next minor, regardless of PR titles: for fixes only pass `-Version` with patch + 1; for an explicitly requested major bump pass the next major with minor/patch zero. Pass `-Prs 130,131` to wait for PRs first. Dry-run with the same version arguments as the real release.
+3. `pwsh scripts/cut-release.ps1 -DryRun` to confirm version and sha. The script defaults to next minor, regardless of PR titles: for fixes only pass `-Version` with patch + 1; for a breaking release pass `-Breaking` (below). Pass `-Prs 130,131` to wait for PRs first. Dry-run with the same version arguments as the real release.
 4. `pwsh scripts/cut-release.ps1 -Notes <file> [-Prs …] [-Version …]` in the background.
+
+Breaking release (existing flows, settings or commands stop working as they are, D-170): pass `-Breaking`, which picks the next major version.
+The first number is the mark: installed apps from the first release with D-170 on ask their user before a higher one and never install it by themselves. The
+notes need a `## Breaking changes` section saying what stops working and what to do. The script refuses a major bump without
+`-Breaking`. Older installed apps don't ask, so a release that carries D-170 must be out before the first breaking one.
 
 Release candidate (user asks for "RC" / "pre-release"): add `-Rc` (next minor + `-rc.<n>`, e.g. `v0.52.0-rc.1`). The release is marked
 pre-release, so installed apps (stable only) do not update to it; the user installs its Setup.exe by hand. Say so in the final reply, and

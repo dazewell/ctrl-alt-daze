@@ -24,7 +24,8 @@ it. It installs to `%LOCALAPPDATA%\CtrlAltDazeApp`, adds Ctrl Alt Daze to the St
 aren't signed yet, so SmartScreen may ask first ("More info" › "Run anyway").
 
 Turn on **Start with Windows** in the editor's Settings (or `cad autostart on`). Updates download in the background
-once a day and install the next time Ctrl Alt Daze starts; About › Updates checks now and offers **Restart now**.
+once a day and install the next time Ctrl Alt Daze starts; About › Updates checks now and offers **Install**.
+A major update (2.0 after 1.x) can change how flows work, so it waits for your yes; About › Updates › **Major updates** changes that.
 Uninstall from Settings › Apps; your flows and history stay.
 
 ## Use it
@@ -76,7 +77,7 @@ cad list | status | history [flow]
 cad validate [file]                   problems in config.yaml
 cad devices audio|bluetooth|displays|adb
 cad capture-display-layout <name>     the screens as they are now, as YAML for the library
-cad autostart [on|off] · cad update
+cad autostart [on|off] · cad update [--major ask|auto|off]
 ```
 
 Exit codes: 0 ok, 1 failed, 2 usage, 3 Ctrl Alt Daze isn't running.

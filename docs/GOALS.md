@@ -44,6 +44,8 @@ lives in [DECISIONS.md](DECISIONS.md).
 - Name **Ctrl Alt Daze** (namespace `CtrlAltDaze`, exe `CtrlAltDaze.exe`, CLI `cad.exe`); renamed from Daze Control / `dctl` in M29 (D-152).
 - **Rename to Ctrl Alt Daze** (user, 2026-11-13; D-152): everything, down to folders, installer id and the GitHub repo; CLI `cad`.
   Planned in PLAN M29, not started: the user starts the work separately.
+- **Breaking releases are the user's choice** (user, 2026-12-22; D-170): a release can be marked as breaking, installed apps ask first by default
+  and people can opt out. This ships in a last v1 release, before the first v2 PR merges.
 
 ## Must keep from scd
 

@@ -19,6 +19,9 @@ jobs:
       - name: PR script tests
         shell: pwsh
         run: ./scripts/tests/pr-lib.tests.ps1
+      - name: Release script self-test
+        shell: pwsh
+        run: ./scripts/cut-release.ps1 -SelfTest
       - name: Build
         run: dotnet build CtrlAltDaze.slnx -c Release -nologo
       - name: Test
@@ -28,3 +31,7 @@ jobs:
       - name: Pack (Velopack)
         shell: pwsh
         run: ./scripts/pack.ps1
+      # A major update must never install without a yes (D-170); a mistake there can't be undone on users' PCs.
+      - name: Update rehearsal
+        shell: pwsh
+        run: ./scripts/tests/update-rehearsal.ps1
