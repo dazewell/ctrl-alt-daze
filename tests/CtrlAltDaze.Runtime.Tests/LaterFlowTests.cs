@@ -12,20 +12,25 @@ namespace CtrlAltDaze.Runtime.Tests;
 public sealed class LaterFlowTests : IDisposable
 {
     private const string Yaml = """
+        library:
+          audio:
+            speakers: { match: Speakers }
+            dock: { match: Dock }
         flows:
           mute:
             name: Mute for a while
             nodes:
               - { id: ask, step: prompt.ask, with: { mode: choose, question: How long?, choices: ["1 hour = 1h", "Not now = cancel"] } }
               - { id: mute, step: audio.mute, after: [ask] }
-              - { id: later, step: flow.run, with: { flow: restore, wait: false, after: "{ask.answer}", inputs: { was: "{mute.previous}" } }, after: [mute] }
+              - { id: later, step: flow.run, with: { flow: restore, wait: false, after: "{ask.answer}", inputs: { was: "{mute.previous}", out: "$result:mute.device" } }, after: [mute] }
               - { id: note, step: notify, with: { text: "Muted: {mute.muted}, back at {later.at|never}" }, after: [later] }
           restore:
             name: Restore sound
             inputs:
               was: { kind: text, default: "no" }
+              out: { kind: audio, name: Output, default: dock }
             nodes:
-              - { id: back, step: audio.mute, with: { muted: "{$was}" } }
+              - { id: back, step: audio.mute, with: { device: "$out", muted: "{$was}" } }
           inline:
             name: Mute, wait, restore
             nodes:
@@ -44,12 +49,15 @@ public sealed class LaterFlowTests : IDisposable
     private readonly FlowRunner _runner;
     private string _answer = "1h";
     private bool _muted;
+    private Library _library = Library.Empty;
+    private string _device = "";
 
     public LaterFlowTests()
     {
         var load = ConfigYaml.Load(Yaml);
         Assert.Empty(load.Problems);
         Assert.DoesNotContain(ConfigValidator.Validate(load.Config!), p => p.Severity == Severity.Error);
+        _library = load.Config!.Library;
         _flows = load.Config!.Flows.ToDictionary(f => f.Id);
         _time = new Clock(_manual);
         _later = new LaterTimers(_time, (title, text) => _messages.Add($"{title}: {text}"));
@@ -59,6 +67,8 @@ public sealed class LaterFlowTests : IDisposable
             new PromptRunTests.Recorder("prompt.ask", c => c.SetAnswer(new StepAnswer(_answer, _answer))),
             new PromptRunTests.Recorder("audio.mute", c =>
             {
+                _device = c.Node.With.TryGetValue("device", out var to) ? ((ScalarParam)to).Text : "speakers"; // the default output now
+                c.SetDevice("device", _device, LibraryKind.Audio);
                 c.SetValue(StepReports.Previous, StepReports.YesNo(_muted));
                 _muted = !c.Node.With.TryGetValue("muted", out var on) || ((ScalarParam)on).Text == "true";
             }),
@@ -70,7 +80,7 @@ public sealed class LaterFlowTests : IDisposable
 
     public void Dispose() => _manual.Dispose();
 
-    private Task<RunResult> Run(string flow) => Bound(_runner.RunAsync(_flows[flow], Library.Empty, TestContext.Current.CancellationToken));
+    private Task<RunResult> Run(string flow) => Bound(_runner.RunAsync(_flows[flow], _library, TestContext.Current.CancellationToken));
 
     [Theory]
     [InlineData(false)]
@@ -93,9 +103,11 @@ public sealed class LaterFlowTests : IDisposable
         // The value is the one of the run that set the timer, already filled in.
         var (flow, inputs) = Assert.Single(_started);
         Assert.Equal(("restore", wasMuted ? "yes" : "no"), (flow, inputs["was"]));
+        // ... and so is the output it muted: another default by then must not get the restore.
+        Assert.Equal("speakers", inputs["out"]);
         Assert.Empty(_later.Items);
-        await Bound(_runner.RunAsync(_flows["restore"], Library.Empty, [], TestContext.Current.CancellationToken, inputs: inputs));
-        Assert.Equal(wasMuted, _muted);
+        await Bound(_runner.RunAsync(_flows["restore"], _library, [], TestContext.Current.CancellationToken, inputs: inputs));
+        Assert.Equal((wasMuted, "speakers"), (_muted, _device));
     }
 
     [Theory]
@@ -243,7 +255,7 @@ public sealed class LaterFlowTests : IDisposable
 
     private sealed class Starter(LaterFlowTests test) : IFlowStarter
     {
-        public CalledFlow Resolve(string flowId) => test._flows.TryGetValue(flowId, out var flow) ? new(flow, Library.Empty, flow.Name, null)
+        public CalledFlow Resolve(string flowId) => test._flows.TryGetValue(flowId, out var flow) ? new(flow, test._library, flow.Name, null)
             : new(null, Library.Empty, flowId, $"{flowId} isn't there anymore.");
 
         public bool IsRunning(string flowId) => false;
