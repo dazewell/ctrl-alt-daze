@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Runtime.Providers;
 
 namespace CtrlAltDaze.Providers.Process;
@@ -131,6 +132,7 @@ public sealed class ProcessCloseProvider(ICloseTargets targets, TimeProvider tim
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            context.SetValue(StepReports.Previous, StepReports.YesNo(found.Any(t => !t.HasExited)));
             if (found.Count == 0)
                 return;
             if (found.Any(t => !t.HasExited && !t.CanControl))

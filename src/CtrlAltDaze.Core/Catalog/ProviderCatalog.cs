@@ -67,8 +67,18 @@ public static class ProviderCatalog
         Sensitive = true, Help = "What it printed (the last 1,000 characters). Only read when a later step uses it",
     };
 
-    public static ValueList<ProviderDescriptor> All { get; } = [.. Declared().Select(d => ResultSteps.Contains(d.Id) ? d with { Values = [.. d.Values, Result] }
-        : d.Answers ? d with { Values = [.. d.Values, .. AnswerValues] } : d)];
+    public static ValueList<ProviderDescriptor> All { get; } = [.. Declared().Select(d => d with
+    {
+        Values =
+        [
+            .. d.Reports.Select(name => StepReports.Spec(d.FindParam(name)!)), // what it set (D-177)
+            .. d.Values,
+            .. ResultSteps.Contains(d.Id) ? [Result] : d.Answers ? AnswerValues : (ValueSpec[])[],
+        ],
+    })];
+
+    /// <summary>What was there before the step changed it (D-177), written so the same setting of a later step puts it back.</summary>
+    private static ValueSpec Previous(ValueKind kind, string title, string help) => new(StepReports.Previous, kind, title) { Help = help };
 
     /// <summary>What every step that asks gives (D-174), so changing where the answers come from keeps the steps after it working.</summary>
     private static ValueSpec[] AnswerValues =>
@@ -104,13 +114,13 @@ public static class ProviderCatalog
             Ref("device", "Audio device", LibraryKind.Audio, required: false, help: "Empty = the current default device."),
             new("percent", ParamKind.WholeNumber, "Volume (%)") { Required = true, Min = 0, Max = 100 },
         ])
-        { Resources = ["audio"] },
+        { Reports = ["device", "percent"], Values = [Previous(ValueKind.Number, "Volume before (%)", "How loud it was before; use it in a later Set volume to put it back")], Resources = ["audio"] },
         new("audio.mute", "Mute or unmute", Audio, Short,
         [
             Ref("device", "Audio device", LibraryKind.Audio, required: false, help: "Empty = the current default device."),
             new("muted", ParamKind.Boolean, "Muted") { Default = "true" },
         ])
-        { Resources = ["audio"] },
+        { Reports = ["device", "muted"], Values = [Previous(ValueKind.Text, "Muted before", "Yes or No; use it in a later Mute or unmute to put it back")], Resources = ["audio"] },
         new("audio.media", "Control media", Audio, Short,
         [
             new("action", ParamKind.Choice, "Action")
@@ -120,7 +130,7 @@ public static class ProviderCatalog
                 Default = "playPause", Help = "Goes to the app that is playing on this PC. It can't tell whether anything played.",
             },
         ])
-        { Keywords = "play pause next previous track music video media key" },
+        { Reports = ["action"], Keywords = "play pause next previous track music video media key" },
         new("bluetooth.connect", "Connect", Bluetooth, TimeSpan.FromSeconds(20),
             [Ref("device", "Bluetooth device", LibraryKind.Bluetooth)])
         {
@@ -146,7 +156,7 @@ public static class ProviderCatalog
         [
             new("mode", ParamKind.Choice, "Mode") { Required = true, Choices = ["internal", "clone", "extend", "external"], Captions = ["This PC only", "Duplicate", "Extend", "Second screen only"] },
         ])
-        { Resources = ["display"] },
+        { Reports = ["mode"], Values = [Previous(ValueKind.Text, "Mode before", "How the screens were before; use it in a later Project screens to put it back")], Resources = ["display"] },
         new("display.outputs", "Use only these screens", Display, Short,
         [
             new("outputs", ParamKind.TextList, "Screens")
@@ -155,10 +165,10 @@ public static class ProviderCatalog
             },
             Remember,
         ])
-        { Resources = ["display"] },
+        { Reports = ["outputs"], Values = [Previous(ValueKind.Text, "Screens before", "The screens that were on, one per line; use it as the only screen in a later Use only these screens")], Resources = ["display"] },
         new("display.layout", "Restore screen layout", Display, Short,
             [Ref("layout", "Layout", LibraryKind.Display, help: "A layout captured with cad capture-display-layout."), Remember])
-        { Resources = ["display"] },
+        { Reports = ["layout"], Values = [new ValueSpec(StepReports.Previous, ValueKind.Device, "Layout before") { Library = LibraryKind.Display, Help = "The layout in your Library that the screens matched before, if one did" }], Resources = ["display"] },
         new("display.screensOff", "Turn screens off", Display, Short,
         [
             new("mouseWakes", ParamKind.Boolean, "Moving the mouse wakes them")
@@ -223,7 +233,7 @@ public static class ProviderCatalog
                 ],
             },
         ])
-        { Keywords = "launch website url link document folder default app steam" },
+        { Reports = ["target"], Keywords = "launch website url link document folder default app steam" },
         new("process.close", "Close program", Process, TimeSpan.FromSeconds(30),
         [
             new("program", ParamKind.Text, "Program") { Required = true, Fill = FillRule.Argument, Help = "Its name or path, like Spotify or Spotify.exe. Not running counts as done." },
@@ -231,7 +241,8 @@ public static class ProviderCatalog
             {
                 Default = "10s", Help = "It is asked to close first; if it is still there after this long, it is ended (with the programs it started). The step itself gives up after 30 s.",
             },
-        ]),
+        ])
+        { Reports = ["program"], Values = [Previous(ValueKind.Text, "Was running before", "Yes or No")] },
         new("process.check", "Check program", Process, Short,
         [
             new("program", ParamKind.Text, "Program") { Required = true, Fill = FillRule.Argument, Help = "Its name or path, like Spotify or Spotify.exe." },
@@ -294,7 +305,7 @@ public static class ProviderCatalog
         // Android order (REVIEW F6): connect, apps, sequence and keys, media and sound, screen, wake/sleep.
         new("android.connect", "Connect", Tv, TimeSpan.FromSeconds(20),
             [Ref("device", "Android device", LibraryKind.Android)])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device"], Resources = ["adb:{device}"] },
         new("android.start", "Start app", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
@@ -304,7 +315,7 @@ public static class ProviderCatalog
                 Suggest = ParamSuggest.Devices(ParamSuggest.AndroidApps),
             },
         ])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device", "app"], Resources = ["adb:{device}"] },
         new("android.stop", "Stop app", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
@@ -314,7 +325,7 @@ public static class ProviderCatalog
                 Suggest = ParamSuggest.Devices(ParamSuggest.AndroidApps),
             },
         ])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device", "app"], Resources = ["adb:{device}"] },
         new("android.open", "Open address", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
@@ -324,7 +335,7 @@ public static class ProviderCatalog
                 Examples = [new("A web page", "https://example.com"), new("A YouTube video", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")],
             },
         ])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device", "address"], Resources = ["adb:{device}"] },
         new("android.switchInput", "Switch input", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
@@ -335,7 +346,7 @@ public static class ProviderCatalog
                 Help = "For TVs with Android TV or Google TV. Already on it counts as done.",
             },
         ])
-        { Resources = ["adb:{device}"], Keywords = "tv hdmi source input port tuner" },
+        { Reports = ["device", "input"], Resources = ["adb:{device}"], Keywords = "tv hdmi source input port tuner" },
         new("android.input", "Play sequence", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
@@ -345,7 +356,7 @@ public static class ProviderCatalog
                 Suggest = ParamSuggest.Config(ParamSuggest.AndroidSequences),
             },
         ])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device", "input"], Resources = ["adb:{device}"] },
         new("android.keys", "Send keys", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
@@ -366,7 +377,7 @@ public static class ProviderCatalog
                 Default = "playPause", Help = "Goes to the app that is playing.",
             },
         ])
-        { Resources = ["adb:{device}"], Keywords = "play pause next previous track music video" },
+        { Reports = ["device", "action"], Resources = ["adb:{device}"], Keywords = "play pause next previous track music video" },
         new("android.setVolume", "Set volume", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
@@ -377,32 +388,32 @@ public static class ProviderCatalog
             },
             new("percent", ParamKind.WholeNumber, "Volume (%)") { Required = true, Min = 0, Max = 100, Help = "A share of the device's own range." },
         ])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device", "percent"], Values = [Previous(ValueKind.Number, "Volume before (%)", "How loud it was before; use it in a later Set volume to put it back")], Resources = ["adb:{device}"] },
         new("android.changeVolume", "Change volume", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
             new("direction", ParamKind.Choice, "Direction") { Choices = ["up", "down"], Captions = ["Louder", "Quieter"], Default = "up" },
             new("times", ParamKind.WholeNumber, "Steps") { Min = 1, Max = 30, Default = "1", Help = "How many times the volume key is pressed." },
         ])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device", "direction", "times"], Resources = ["adb:{device}"] },
         new("android.mute", "Mute or unmute", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
             new("muted", ParamKind.Boolean, "Muted") { Default = "true" },
         ])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device", "muted"], Resources = ["adb:{device}"] },
         new("android.setBrightness", "Set brightness", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
             new("percent", ParamKind.WholeNumber, "Brightness (%)") { Required = true, Min = 0, Max = 100, Help = "Turns automatic brightness off." },
         ])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device", "percent"], Values = [Previous(ValueKind.Number, "Brightness before (%)", "How bright it was before; use it in a later Set brightness to put it back")], Resources = ["adb:{device}"] },
         new("android.wake", "Wake", Tv, TimeSpan.FromSeconds(20),
             [Ref("device", "Android device", LibraryKind.Android)])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device"], Resources = ["adb:{device}"] },
         new("android.sleep", "Sleep", Tv, TimeSpan.FromSeconds(20),
             [Ref("device", "Android device", LibraryKind.Android)])
-        { Resources = ["adb:{device}"] },
+        { Reports = ["device"], Resources = ["adb:{device}"] },
         // Read-only, and only asks an adb that is already running: it never starts one (D-077).
         new("android.check", "Check connection", Tv, TimeSpan.FromSeconds(20),
         [
@@ -413,12 +424,14 @@ public static class ProviderCatalog
         new("service.start", "Start service", Service, TimeSpan.FromSeconds(30),
             [new("name", ParamKind.Text, "Service") { Required = true, Suggest = ParamSuggest.Devices("services") }])
         {
+            Reports = ["name"], Values = [Previous(ValueKind.Text, "Was running before", "Yes or No")],
             Resources = ["service:{name}"],
             Conditions = [new ConditionSpec("stopped", "It isn't running", "service.running", false)],
         },
         new("service.stop", "Stop service", Service, TimeSpan.FromSeconds(30),
             [new("name", ParamKind.Text, "Service") { Required = true, Suggest = ParamSuggest.Devices("services") }])
         {
+            Reports = ["name"], Values = [Previous(ValueKind.Text, "Was running before", "Yes or No")],
             Resources = ["service:{name}"],
             Conditions = [new ConditionSpec("running", "It's running", "service.running", true)],
         },
@@ -531,7 +544,7 @@ public static class ProviderCatalog
         [
             LockKeyParam(),
             new("state", ParamKind.Choice, "Turn") { Choices = ["on", "off", "toggle"], Captions = ["On", "Off", "The other way"], Default = "on" },
-        ]) { Resources = ["keyboard"], Keywords = "num lock numlock caps lock capslock scroll lock scrolllock number pad numpad toggle keyboard led" },
+        ]) { Reports = ["key", "state"], Values = [Previous(ValueKind.Text, "State before", "On or Off; use it in a later Set lock key to put it back")], Resources = ["keyboard"], Keywords = "num lock numlock caps lock capslock scroll lock scrolllock number pad numpad toggle keyboard led" },
         // D-168: a timer, not a wait: the run ends at once and one engine-wide timer does the action later.
         new(PowerControlId, "Control power", Power, Short,
         [
@@ -540,17 +553,17 @@ public static class ProviderCatalog
                 Choices = [.. PowerAfter.Actions], Captions = ["Sleep", "Hibernate", "Shut down", "Restart", "Sign out", "Lock"], Default = PowerAfter.Sleep,
                 Help = "Shut down, Restart and Sign out ask open apps to close; an app with unsaved work can hold them up.",
             },
-            new(PowerAfter.Param, ParamKind.Text, "After")
+            new(LaterTime.Param, ParamKind.Text, "After")
             {
                 Default = "0", 
                 Help = "0 = now; else like 30m, 1h, 1h30m or 2 hours, up to 24 hours. Cancel or Off stops a timer that is set. "
                     + "A value works too, like the answer of an Ask step with your own choices.",
                 Examples = [new("In an hour", "1h"), new("The answer of an Ask step", "{ask.answer}"), new("Stop the timer", "cancel")],
             },
-            new("warn", ParamKind.Boolean, "Warn a minute before") { Default = "true", Help = "A message a minute before, when the timer is longer than that." },
+            new(LaterTime.WarnParam, ParamKind.Boolean, "Warn a minute before") { Default = "true", Help = "A message a minute before, when the timer is longer than that." },
         ])
         {
-            Resources = ["power"],
+            Resources = ["power"], Reports = [PowerAfter.ActionParam],
             Keywords = "sleep timer suspend standby hibernate shut down shutdown restart reboot sign out log off logoff lock later delay night power off",
             Values = [new ValueSpec("at", ValueKind.Text, "At") { Help = "The time it happens, like 01:30; empty when it happens now or is cancelled" }],
         },
@@ -593,7 +606,8 @@ public static class ProviderCatalog
             new("is", ParamKind.Choice, "Is") { Choices = ["inside", "outside"], Captions = ["Now is in this time", "Now is outside it"], Default = "inside", Help = "Fails when it isn't. To wait until it is, set Try again and Wait between tries." },
         ]) { Keywords = "time of day weekday weekend night morning hours schedule" },
         new(WaitId, "Wait", Wait, TimeSpan.FromHours(1),
-            [new("duration", ParamKind.Duration, "How long") { Required = true }]),
+            [new("duration", ParamKind.Duration, "How long") { Required = true }])
+        { Reports = ["duration"] },
         new("notify", "Show message", Message, Short,
         [
             new("text", ParamKind.Text, "Message") { Required = true },
@@ -673,7 +687,8 @@ public static class ProviderCatalog
         [
             new("name", ParamKind.Text, "Flag") { Required = true, Suggest = ParamSuggest.Config(ParamSuggest.Flags) },
             new("value", ParamKind.Boolean, "On") { Default = "true" },
-        ]),
+        ])
+        { Reports = ["name", "value"], Values = [Previous(ValueKind.Text, "On before", "Yes or No; use it in a later Set flag to put it back")] },
         new("flag.check", "Check flag", Flag, Short,
         [
             new("name", ParamKind.Text, "Flag") { Required = true, Suggest = ParamSuggest.Config(ParamSuggest.Flags) },
@@ -714,7 +729,23 @@ public static class ProviderCatalog
             {
                 Default = "0s", When = new(FlowRepeat.RepeatParam, ["1"]) { Not = true }, Help = "0 to 10m before each time after the first.",
             },
-        ]),
+            // Later (D-179): only when it doesn't wait. One timer per flow; the run that set it ends at once.
+            new(LaterTime.Param, ParamKind.Text, "After")
+            {
+                When = new("wait", ["false"]),
+                Help = "Empty or 0 = now; else like 30m, 1h, 1h30m or 2 hours, up to 24 hours. A new time replaces one that is set for the same flow; "
+                    + "Cancel or Off stops it, and so does the tray menu. Exiting Ctrl Alt Daze or restarting the PC forgets it.",
+                Examples = [new("In an hour", "1h"), new("The answer of an Ask step", "{ask.answer}"), new("Stop the timer", "cancel")],
+            },
+            new(LaterTime.WarnParam, ParamKind.Boolean, "Warn a minute before")
+            {
+                Default = "true", When = new("wait", ["false"]), Help = "A message a minute before, when After is longer than that.",
+            },
+        ])
+        {
+            Keywords = "later delay timer schedule start call subflow",
+            Values = [new ValueSpec("at", ValueKind.Text, "At") { Help = "The time it starts, like 01:30; empty when it starts now or is cancelled" }],
+        },
         // No resources yet: T12.4 decides how menus serialize (the presenter's gate, DESIGN §3.2).
         new(MenuShowId, "Show menu", MenuGlyph, TimeSpan.FromMinutes(10),
         [

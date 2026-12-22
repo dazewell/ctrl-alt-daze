@@ -24,6 +24,10 @@ public class CheckTests
 
         public Task SetDefaultAsync(string id, AudioRoles roles, CancellationToken cancellationToken) => throw new InvalidOperationException();
 
+        public Task<float> VolumeAsync(string id, CancellationToken cancellationToken) => throw new InvalidOperationException();
+
+        public Task<bool> IsMutedAsync(string id, CancellationToken cancellationToken) => throw new InvalidOperationException();
+
         public Task SetVolumeAsync(string id, float level, CancellationToken cancellationToken) => throw new InvalidOperationException();
 
         public Task SetMuteAsync(string id, bool muted, CancellationToken cancellationToken) => throw new InvalidOperationException();

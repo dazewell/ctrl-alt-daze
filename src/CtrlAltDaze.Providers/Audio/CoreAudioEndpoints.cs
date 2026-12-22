@@ -32,6 +32,30 @@ public sealed unsafe class CoreAudioEndpoints : IAudioEndpoints
     public Task SetDefaultAsync(string id, AudioRoles roles, CancellationToken cancellationToken) =>
         ComThread.RunAsync(() => SetDefault(id, roles), cancellationToken);
 
+    public Task<float> VolumeAsync(string id, CancellationToken cancellationToken) => ComThread.RunAsync(() =>
+    {
+        float level = 0;
+        WithVolume(id, volume =>
+        {
+            float now;
+            volume->GetMasterVolumeLevelScalar(&now);
+            level = now;
+        });
+        return level;
+    }, cancellationToken);
+
+    public Task<bool> IsMutedAsync(string id, CancellationToken cancellationToken) => ComThread.RunAsync(() =>
+    {
+        var muted = false;
+        WithVolume(id, volume =>
+        {
+            Windows.Win32.Foundation.BOOL now;
+            volume->GetMute(&now);
+            muted = now;
+        });
+        return muted;
+    }, cancellationToken);
+
     public Task SetVolumeAsync(string id, float level, CancellationToken cancellationToken) =>
         ComThread.RunAsync(() => WithVolume(id, volume => volume->SetMasterVolumeLevelScalar(level, null)), cancellationToken);
 

@@ -40,7 +40,7 @@ public sealed class FlowLauncher(FlowRunner runner, RunHistory? history = null)
     /// <paramref name="flow"/>; text inputs are read from here. Null = defaults.</param>
     /// <param name="startAt">"Run from this step" (T27.4, D-149): a step of <paramref name="flow"/>; null = the whole flow.</param>
     public Task<RunResult?> TriggerAsync(Flow flow, Library library, string trigger = "", IReadOnlyList<string>? chain = null,
-        IReadOnlyDictionary<string, string>? inputs = null, string eventDetail = "", string? startAt = null)
+        IReadOnlyDictionary<string, string>? inputs = null, StartedBy eventDetail = default, string? startAt = null)
     {
         CancellationTokenSource? toCancel = null;
         Task<RunResult?> task;
@@ -263,5 +263,5 @@ public sealed class FlowLauncher(FlowRunner runner, RunHistory? history = null)
         public Request? PendingRequest { get; set; }
     }
 
-    private sealed record Request(Flow Flow, Library Library, string Trigger, IReadOnlyList<string> Chain, IReadOnlyDictionary<string, string>? Inputs, string EventDetail = "", string? StartAt = null);
+    private sealed record Request(Flow Flow, Library Library, string Trigger, IReadOnlyList<string> Chain, IReadOnlyDictionary<string, string>? Inputs, StartedBy EventDetail = default, string? StartAt = null);
 }

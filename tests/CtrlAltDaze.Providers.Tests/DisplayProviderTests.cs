@@ -16,6 +16,8 @@ public class DisplayProviderTests
         public IReadOnlyList<DisplayOutput> Outputs() =>
             [new("HDMI-1", "LG TV", true, false), new("DP-3", "DELL S2722QC", true, true), new("eDP-0", "", true, true)];
 
+        public DisplayTopology? Topology() => DisplayTopology.Extend;
+
         public void SetTopology(DisplayTopology topology, CancellationToken cancellationToken) => Calls.Add($"topology {topology}");
 
         public IReadOnlyList<string> UseOnly(IReadOnlyList<string> outputs, bool remember, CancellationToken cancellationToken)
@@ -233,5 +235,26 @@ public class DisplayProviderTests
         Assert.NotEmpty(screens);
         Assert.All(screens, s => Assert.True(s.Width > 0 && s.Height > 0 && s.RefreshHz > 0, $"{s}"));
         Assert.Contains(screens, s => s.Primary);
+    }
+
+    [Fact]
+    public async Task ScreenStepsGiveWhatWasThereBefore()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var project = Steps.Context("display.topology", ("mode", "internal"));
+        await new DisplayTopologyProvider(new FakeDisplays()).ExecuteAsync(project, token);
+        Assert.Equal("Extend", project.Values["previous"].Text);
+
+        var only = Steps.Context("display.outputs", ("outputs", "HDMI-1"));
+        await new DisplayOutputsProvider(new FakeDisplays()).ExecuteAsync(only, token);
+        Assert.Equal("DP-3\neDP-0", only.Values["previous"].Text);
+
+        var library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] };
+        var layout = Steps.Context("display.layout", ("layout", "desk")) with { Library = library };
+        await new DisplayLayoutProvider(new FakeDisplays()).ExecuteAsync(layout, token);
+        Assert.Equal("desk", layout.Values["previous"].Text);
+        var other = Steps.Context("display.layout", ("layout", "desk")) with { Library = library };
+        await new DisplayLayoutProvider(new FakeDisplays { Difference = "differs" }).ExecuteAsync(other, token);
+        Assert.False(other.Values.ContainsKey("previous"));
     }
 }

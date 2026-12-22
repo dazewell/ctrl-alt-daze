@@ -29,6 +29,11 @@ public interface IAudioEndpoints
 
     Task SetDefaultAsync(string id, AudioRoles roles, CancellationToken cancellationToken);
 
+    /// <summary>The master volume now, 0 to 1 (read-only).</summary>
+    Task<float> VolumeAsync(string id, CancellationToken cancellationToken);
+
+    Task<bool> IsMutedAsync(string id, CancellationToken cancellationToken);
+
     Task SetVolumeAsync(string id, float level, CancellationToken cancellationToken);
 
     Task SetMuteAsync(string id, bool muted, CancellationToken cancellationToken);
@@ -64,6 +69,13 @@ internal static class AudioSteps
             return await audio.WaitForAsync(device.Match, device.Flow, cancellationToken).ConfigureAwait(false);
         return await audio.DefaultAsync(AudioFlow.Output, cancellationToken).ConfigureAwait(false)
             ?? throw new StepFailedException("There's no default output device.");
+    }
+
+    /// <summary>With no device set, the step still says which one it changed when the Library has it (D-177), so a later step reaches the same one.</summary>
+    public static void ReportTarget(StepContext context, AudioEndpoint endpoint)
+    {
+        if (context.Text("device") is not { Length: > 0 } && AudioSetDefaultProvider.KeyOf(context.Library, endpoint.Name, AudioFlow.Output) is { } key)
+            context.SetDevice("device", key, LibraryKind.Audio);
     }
 }
 
@@ -113,7 +125,12 @@ public sealed class AudioSetVolumeProvider(IAudioEndpoints audio) : IStepProvide
     {
         var level = Math.Clamp(context.WholeNumber("percent", 0), 0, 100) / 100f;
         var endpoint = await AudioSteps.TargetAsync(audio, context, cancellationToken).ConfigureAwait(false);
+        var before = await Before.ReadAsync<float?>(context, async () => await audio.VolumeAsync(endpoint.Id, cancellationToken).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
         await audio.SetVolumeAsync(endpoint.Id, level, cancellationToken).ConfigureAwait(false);
+        AudioSteps.ReportTarget(context, endpoint);
+        if (before is { } was)
+            context.SetNumber(StepReports.Previous, (long)Math.Round(was * 100));
     }
 }
 
@@ -126,6 +143,11 @@ public sealed class AudioMuteProvider(IAudioEndpoints audio) : IStepProvider
     {
         var muted = context.Boolean("muted", fallback: true);
         var endpoint = await AudioSteps.TargetAsync(audio, context, cancellationToken).ConfigureAwait(false);
+        var before = await Before.ReadAsync<bool?>(context, async () => await audio.IsMutedAsync(endpoint.Id, cancellationToken).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
         await audio.SetMuteAsync(endpoint.Id, muted, cancellationToken).ConfigureAwait(false);
+        AudioSteps.ReportTarget(context, endpoint);
+        if (before is { } was)
+            context.SetValue(StepReports.Previous, StepReports.YesNo(was));
     }
 }

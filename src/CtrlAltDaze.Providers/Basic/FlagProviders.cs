@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Runtime.Providers;
 
 namespace CtrlAltDaze.Providers.Basic;
@@ -27,7 +28,9 @@ public sealed class FlagSetProvider(FlagStore flags) : IStepProvider
     public Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        flags.Set(context.RequiredText("name"), context.Boolean("value", fallback: true));
+        var name = context.RequiredText("name");
+        context.SetValue(StepReports.Previous, StepReports.YesNo(flags.Get(name)));
+        flags.Set(name, context.Boolean("value", fallback: true));
         return Task.CompletedTask;
     }
 }

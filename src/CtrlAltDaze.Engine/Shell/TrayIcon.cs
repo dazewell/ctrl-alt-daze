@@ -47,7 +47,7 @@ internal sealed unsafe class TrayIcon : IDisposable
     public event Action<string>? FlowChosen;
 
     /// <summary>A fixed item was picked. Raised on the message thread.</summary>
-    public event Action<TrayCommand>? CommandChosen;
+    public event Action<TrayCommandItem>? CommandChosen;
 
     /// <summary>The icon was clicked or activated: true = handled, false = show the menu. Message thread.</summary>
     public Func<TrayGesture, bool>? Selected { get; set; }
@@ -187,7 +187,7 @@ internal sealed unsafe class TrayIcon : IDisposable
                     FlowChosen?.Invoke(flow.FlowId);
                     break;
                 case TrayCommandItem fixedItem:
-                    CommandChosen?.Invoke(fixedItem.Command);
+                    CommandChosen?.Invoke(fixedItem);
                     break;
             }
         }
@@ -224,7 +224,7 @@ internal sealed unsafe class TrayIcon : IDisposable
                 case TrayCommandItem item:
                     var flags = MENU_ITEM_FLAGS.MF_STRING | (item.Checked ? MENU_ITEM_FLAGS.MF_CHECKED : 0)
                         | (item.Enabled ? 0 : MENU_ITEM_FLAGS.MF_GRAYED);
-                    fixed (char* text = item.Text)
+                    fixed (char* text = Escape(item.Text)) // a flow's name can hold an "&"
                         PInvoke.AppendMenu(menu, flags, AddCommand(commands, item), text);
                     break;
             }

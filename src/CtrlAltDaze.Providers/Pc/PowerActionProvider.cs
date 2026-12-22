@@ -1,8 +1,7 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using CtrlAltDaze.Core.Model;
-using CtrlAltDaze.Providers.Basic;
 using CtrlAltDaze.Providers.Display;
+using CtrlAltDaze.Runtime.Control;
 using CtrlAltDaze.Runtime.Providers;
 
 namespace CtrlAltDaze.Providers.Pc;
@@ -32,7 +31,7 @@ public sealed class PowerActionProvider(PowerTimer timer, IPowerActions power) :
         var action = context.Text(PowerAfter.ActionParam)?.Trim() ?? PowerAfter.Sleep;
         if (!PowerAfter.Actions.Contains(action))
             throw new StepFailedException("Do isn't one of Sleep, Hibernate, Shut down, Restart, Sign out or Lock.");
-        if (!PowerAfter.TryRead(context.Text(PowerAfter.Param), out var delay, out var problem))
+        if (!LaterTime.TryRead(context.Text(LaterTime.Param), out var delay, out var problem))
             throw new StepFailedException(problem!);
         context.SetValue("at", "");
         if (delay is not { } after)
@@ -52,7 +51,7 @@ public sealed class PowerActionProvider(PowerTimer timer, IPowerActions power) :
         // Shut down, restart and sign out "now" still leave a few seconds to cancel from the tray (safe default).
         var at = after == TimeSpan.Zero
             ? timer.Soon(action, context.Flow.Name)
-            : timer.Set(action, after, context.Boolean("warn", fallback: true), context.Flow.Name);
+            : timer.Set(action, after, context.Boolean(LaterTime.WarnParam, fallback: true), context.Flow.Name);
         context.SetValue("at", timer.Clock(at));
         context.SetSummary($"The PC {PowerAfter.Phrase(action)} at {timer.Clock(at)}.");
     }
@@ -62,13 +61,12 @@ public sealed class PowerActionProvider(PowerTimer timer, IPowerActions power) :
 public readonly record struct PowerPending(string Action, DateTimeOffset At);
 
 /// <summary>
-/// The engine's one power timer (D-168). Armed only while set (Idle = zero otherwise): a one-shot timer and an optional warning
-/// a minute earlier. When it fires late because the PC slept meanwhile (timers don't count sleep), it does nothing: waking the
-/// PC must not send it straight back to sleep. A failure can't reach a run any more, so it is shown as a message.
+/// The engine's one power timer (D-168): its actions and words over the shared <see cref="LaterTimers"/>, which warn, skip a time
+/// the PC slept past (waking it must not send it straight back to sleep) and show a failure as a message.
 /// </summary>
-public sealed class PowerTimer(IPowerActions power, TimeProvider time, INotifier notifier)
+public sealed class PowerTimer(IPowerActions power, LaterTimers later)
 {
-    internal static readonly TimeSpan WarnBefore = TimeSpan.FromMinutes(1);
+    public const string Key = "power";
 
     /// <summary>How long Shut down, Restart and Sign out "now" wait, with a message, so the tray's Cancel can stop them.</summary>
     internal static readonly TimeSpan Grace = TimeSpan.FromSeconds(10);
@@ -76,36 +74,15 @@ public sealed class PowerTimer(IPowerActions power, TimeProvider time, INotifier
     /// <summary>"Now" waits this long first, so the release of the key that started the flow can't undo it (as D-164's guard).</summary>
     internal static readonly TimeSpan InputGuard = TimeSpan.FromSeconds(1);
 
-    internal TimeProvider Time => time;
-
-    private const string CancelHint = " Cancel is in the tray menu.";
-
-    /// <summary>A timer this much past its time was asleep: skip it.</summary>
-    internal static readonly TimeSpan Late = TimeSpan.FromMinutes(2);
-
     private readonly Lock _lock = new();
-    private Armed? _armed;
+    private string _action = PowerAfter.Sleep;
 
-    private sealed record Armed(string Action, DateTimeOffset At, string FlowName, ITimer Main, ITimer? Warn);
+    /// <summary>All of the engine's timers: the tray lists them.</summary>
+    public LaterTimers Later => later;
 
-    /// <summary>Local time, like 01:30; "Mon 01:30" when it isn't today.</summary>
-    public string Clock(DateTimeOffset at)
-    {
-        var local = TimeZoneInfo.ConvertTime(at, time.LocalTimeZone).DateTime;
-        var today = TimeZoneInfo.ConvertTime(time.GetUtcNow(), time.LocalTimeZone).Date;
-        return local.ToString(local.Date == today ? "HH:mm" : "ddd HH:mm", CultureInfo.CurrentCulture);
-    }
+    internal TimeProvider Time => later.Time;
 
-    /// <summary>The tray's item while a timer is set, like "Cancel sleep at 01:30"; null when none is.</summary>
-    public string? CancelText() => Current is { } p ? $"Cancel {PowerAfter.Noun(p.Action)} at {Clock(p.At)}" : null;
-
-    /// <summary>Shut down, restart or sign out in <see cref="Grace"/>, with a message now.</summary>
-    public DateTimeOffset Soon(string action, string flowName)
-    {
-        var at = Set(action, Grace, warn: false, flowName);
-        Show(flowName, $"The PC {PowerAfter.Phrase(action)} in {Grace.TotalSeconds:0} seconds.{CancelHint}");
-        return at;
-    }
+    public string Clock(DateTimeOffset at) => later.Clock(at);
 
     /// <summary>What is set now, if anything.</summary>
     public PowerPending? Current
@@ -113,8 +90,16 @@ public sealed class PowerTimer(IPowerActions power, TimeProvider time, INotifier
         get
         {
             lock (_lock)
-                return _armed is { } a ? new PowerPending(a.Action, a.At) : null;
+                return later.Find(Key) is { } item ? new PowerPending(_action, item.At) : null;
         }
+    }
+
+    /// <summary>Shut down, restart or sign out in <see cref="Grace"/>, with a message now.</summary>
+    public DateTimeOffset Soon(string action, string flowName)
+    {
+        var at = Set(action, Grace, warn: false, flowName);
+        later.Show(flowName, $"The PC {PowerAfter.Phrase(action)} in {Grace.TotalSeconds:0} seconds.{LaterTimers.CancelHint}");
+        return at;
     }
 
     /// <summary>Arms the timer, replacing one set earlier; returns when it fires (UTC).</summary>
@@ -122,18 +107,11 @@ public sealed class PowerTimer(IPowerActions power, TimeProvider time, INotifier
     {
         lock (_lock)
         {
-            Disarm();
-            var at = time.GetUtcNow() + after;
-            Armed? armed = null;
-            var main = time.CreateTimer(_ => Fire(armed!), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            var warning = warn && after > WarnBefore
-                ? time.CreateTimer(_ => Warn(armed!), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan)
-                : null;
-            armed = new Armed(action, at, flowName, main, warning);
-            _armed = armed;
-            main.Change(after, Timeout.InfiniteTimeSpan);
-            warning?.Change(after - WarnBefore, Timeout.InfiniteTimeSpan);
-            return at;
+            _action = action;
+            return later.Set(new LaterWork(Key, PowerAfter.Noun(action), flowName, () => power.Perform(action))
+            {
+                Warning = warn ? $"The PC {PowerAfter.Phrase(action)} in a minute.{LaterTimers.CancelHint}" : null,
+            }, after);
         }
     }
 
@@ -141,60 +119,7 @@ public sealed class PowerTimer(IPowerActions power, TimeProvider time, INotifier
     public PowerPending? Cancel()
     {
         lock (_lock)
-        {
-            var was = _armed is { } a ? new PowerPending(a.Action, a.At) : (PowerPending?)null;
-            Disarm();
-            return was;
-        }
-    }
-
-    private void Disarm()
-    {
-        _armed?.Main.Dispose();
-        _armed?.Warn?.Dispose();
-        _armed = null;
-    }
-
-    private void Warn(Armed armed)
-    {
-        lock (_lock)
-        {
-            if (!ReferenceEquals(_armed, armed) || time.GetUtcNow() - (armed.At - WarnBefore) > Late)
-                return;
-        }
-        Show(armed.FlowName, $"The PC {PowerAfter.Phrase(armed.Action)} in a minute.{CancelHint}");
-    }
-
-    private void Fire(Armed armed)
-    {
-        lock (_lock)
-        {
-            if (!ReferenceEquals(_armed, armed))
-                return; // replaced or cancelled meanwhile
-            Disarm();
-            if (time.GetUtcNow() - armed.At > Late)
-                return; // the PC slept past it: don't act on wake
-        }
-        try
-        {
-            power.Perform(armed.Action);
-        }
-        catch (Exception e) // a timer callback: nothing above it may see this (fail-soft)
-        {
-            Show(armed.FlowName, e is StepFailedException ? e.Message : $"Couldn't do the timed power action ({e.GetType().Name}).");
-        }
-    }
-
-    private void Show(string flowName, string text)
-    {
-        try
-        {
-            notifier.Show(flowName, text, sound: true);
-        }
-        catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or ExternalException)
-        {
-            // The tray is gone (the engine is closing): nothing to tell.
-        }
+            return later.Cancel(Key) is { } was ? new PowerPending(_action, was.At) : null;
     }
 }
 

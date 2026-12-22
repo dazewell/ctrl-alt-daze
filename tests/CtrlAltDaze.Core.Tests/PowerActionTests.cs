@@ -33,7 +33,7 @@ public class PowerActionTests
     [InlineData("0", 0)]
     public void ReadsWhatAPersonWouldWriteInAMenu(string text, int minutes)
     {
-        Assert.True(PowerAfter.TryRead(text, out var delay, out var problem), problem);
+        Assert.True(LaterTime.TryRead(text, out var delay, out var problem), problem);
         Assert.Equal(TimeSpan.FromMinutes(minutes), delay);
     }
 
@@ -43,7 +43,7 @@ public class PowerActionTests
     [InlineData(" stop ")]
     public void CancelWordsCancel(string text)
     {
-        Assert.True(PowerAfter.TryRead(text, out var delay, out _));
+        Assert.True(LaterTime.TryRead(text, out var delay, out _));
         Assert.Null(delay);
     }
 
@@ -55,7 +55,7 @@ public class PowerActionTests
     [InlineData("-1h", "After isn't a time")]
     public void RefusesWithASentenceThatNeverRepeatsTheText(string text, string says)
     {
-        Assert.False(PowerAfter.TryRead(text, out _, out var problem));
+        Assert.False(LaterTime.TryRead(text, out _, out var problem));
         Assert.Contains(says, problem, StringComparison.Ordinal);
         if (text.Trim().Length > 1)
             Assert.DoesNotContain(text.Trim(), problem, StringComparison.Ordinal);
@@ -89,6 +89,6 @@ public class PowerActionTests
         var action = d.FindParam(PowerAfter.ActionParam)!;
         Assert.Equal(PowerAfter.Actions, action.Choices);
         Assert.Equal(action.Choices.Count, action.Captions.Count);
-        Assert.True(StepValues.Takes(d.FindParam(PowerAfter.Param)!));
+        Assert.True(StepValues.Takes(d.FindParam(LaterTime.Param)!));
     }
 }

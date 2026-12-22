@@ -22,6 +22,9 @@ public interface IDisplays
 {
     IReadOnlyList<DisplayOutput> Outputs();
 
+    /// <summary>The Win+P preset in use now (read-only); null when Windows doesn't say.</summary>
+    DisplayTopology? Topology();
+
     /// <summary>The Win+P presets: Windows keeps each preset's layout in its own database.</summary>
     /// <remarks>The writes check <paramref name="cancellationToken"/> last thing before SetDisplayConfig: a stopped or
     /// timed-out step must not change the screens after the runner released the display lock.</remarks>
@@ -57,7 +60,10 @@ public sealed class DisplayTopologyProvider(IDisplays displays) : IStepProvider
             "external" => DisplayTopology.External,
             var other => throw new StepFailedException($"\"{other}\" isn't a display mode."),
         };
+        var before = Before.Read(context, displays.Topology);
         displays.SetTopology(topology, cancellationToken);
+        if (before is { } was)
+            context.SetValue(StepReports.Previous, context.Descriptor.FindParam("mode")!.CaptionOf(was.ToString().ToLowerInvariant()));
         return Task.CompletedTask;
     }
 }
@@ -72,7 +78,9 @@ public sealed class DisplayOutputsProvider(IDisplays displays) : IStepProvider
         var wanted = context.TextList("outputs");
         if (wanted.Count == 0)
             throw new StepFailedException("List at least one screen.");
+        var before = Before.Read(context, () => string.Join("\n", displays.Outputs().Where(o => o.Active).Select(o => o.Port)));
         var missing = displays.UseOnly(wanted, context.Boolean("remember", fallback: true), cancellationToken);
+        context.SetValue(StepReports.Previous, before ?? "");
         return missing.Count == 0
             ? Task.CompletedTask
             : Task.FromException(new StepFailedException($"Not found: {string.Join(", ", missing)}. Connected: {Known(displays)}."));
@@ -92,11 +100,13 @@ public sealed class DisplayLayoutProvider(IDisplays displays) : IStepProvider
         var key = context.RequiredText("layout");
         var layout = context.Library.Displays.FirstOrDefault(d => d.Key == key)
             ?? throw new StepFailedException(Library.Missing(LibraryKind.Display, key));
+        var before = Before.Read(context, () => context.Library.Displays.FirstOrDefault(d => displays.LayoutDifferences(d) is null)?.Key);
         displays.ApplyLayout(layout, context.Boolean("remember", fallback: true), cancellationToken);
+        if (before is not null)
+            context.SetDevice(StepReports.Previous, before, LibraryKind.Display);
         return Task.CompletedTask;
     }
 }
-
 
 /// <summary>
 /// <c>display.check</c> (D-077, D-081): reads the screens and fails when they aren't (or, with <c>is: differs</c>, are) the

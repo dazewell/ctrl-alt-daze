@@ -55,7 +55,7 @@ internal sealed class EngineHost : IDisposable
     private readonly RunPopup _popup = new();
     private readonly FlowMenu _menu;
     private readonly ScreenCover _cover;
-    private readonly CtrlAltDaze.Providers.Pc.PowerTimer? _powerTimer;
+    private readonly LaterTimers _later;
     private readonly RunPopupModel _popupModel = new();
     private readonly HotkeyTable _hotkeyTable;
     private readonly GamepadService _gamepads = new(new GamepadSource());
@@ -107,7 +107,9 @@ internal sealed class EngineHost : IDisposable
         var locks = new ResourceLocks();
         // flow.run (D-062): nested runs resolve flows in the current config; start mode goes through the launcher.
         var calls = new FlowCalls(() => _config!.Current);
-        stepProviders.Add(new FlowProvider(calls));
+        _later = stepProviders.OfType<CtrlAltDaze.Providers.Pc.PowerActionProvider>().FirstOrDefault()?.Timer.Later
+            ?? new LaterTimers(TimeProvider.System, (title, text) => _notices.Show(title, text, sound: true));
+        stepProviders.Add(new FlowProvider(calls, _later));
         // menu.show (M12, D-055): one menu at a time; none over a full-screen game (#32); the window answers on the message thread.
         var menus = new GatedMenuPresenter(new FullScreenGuardPresenter(_menu, FullScreen.OverGame, Log.Info));
         stepProviders.Add(new MenuProvider(menus, calls));
@@ -117,7 +119,6 @@ internal sealed class EngineHost : IDisposable
         _cover = new ScreenCover(_window);
         foreach (var screensOff in stepProviders.OfType<CtrlAltDaze.Providers.Display.DisplayScreensOffProvider>())
             screensOff.Cover = _cover;
-        _powerTimer = stepProviders.OfType<CtrlAltDaze.Providers.Pc.PowerActionProvider>().FirstOrDefault()?.Timer;
         var flagStore = stepProviders.OfType<CtrlAltDaze.Providers.Basic.FlagSetProvider>().FirstOrDefault()?.Flags;
         stepProviders.Add(new PromptProvider(menus, flagStore is null ? null : flagStore.Set));
         stepProviders.Add(new PickProvider(menus));
@@ -261,7 +262,7 @@ internal sealed class EngineHost : IDisposable
         _hotkeyTable.RetryFailures();
         return TrayMenu.Build(_config.Current, new TrayState(
             _running.Select(r => r.FlowId).ToHashSet(), id => _hotkeyTable.ShortcutOf(id)?.ToString(),
-            _hotkeyTable.Paused, File.Exists(_editorPath), _powerTimer?.CancelText(), MajorOffer()));
+            _hotkeyTable.Paused, File.Exists(_editorPath), [.. _later.Items.Select(i => new TrayLater(i.Key, _later.CancelText(i)))], MajorOffer()));
     }
 
     /// <summary>Any thread: the daily check found a major update that waits for the user's yes, or none (D-170).</summary>
@@ -292,9 +293,9 @@ internal sealed class EngineHost : IDisposable
         _pipe?.Broadcast(new PipeEvent { Kind = EventKinds.ShortcutsChanged, At = DateTimeOffset.UtcNow });
     }
 
-    private void OnTrayCommand(TrayCommand command)
+    private void OnTrayCommand(TrayCommandItem item)
     {
-        switch (command)
+        switch (item.Command)
         {
             case TrayCommand.Exit:
                 _window.Close();
@@ -309,9 +310,9 @@ internal sealed class EngineHost : IDisposable
             case TrayCommand.ShowUpdate:
                 OpenEditor("--about");
                 break;
-            case TrayCommand.CancelPowerTimer:
-                if (_powerTimer?.Cancel() is { } was)
-                    Log.Info($"power: timer for {was.Action} cancelled from the tray");
+            case TrayCommand.CancelLater:
+                if (_later.Cancel(item.Key) is { } was)
+                    Log.Info($"later: {was.Key} cancelled from the tray");
                 break;
         }
     }

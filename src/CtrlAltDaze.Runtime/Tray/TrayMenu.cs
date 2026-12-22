@@ -23,25 +23,28 @@ public enum TrayCommand
     OpenEditor,
     PauseShortcuts,
 
-    /// <summary>Clears the Control power timer (D-168).</summary>
-    CancelPowerTimer,
+    /// <summary>Clears the timer named by <see cref="TrayCommandItem.Key"/> (D-168, D-179).</summary>
+    CancelLater,
 
     /// <summary>Opens About, where a major update is installed (D-170).</summary>
     ShowUpdate,
     Exit,
 }
 
-public sealed record TrayCommandItem(TrayCommand Command, string Text, bool Checked = false, bool Enabled = true) : TrayEntry;
+public sealed record TrayCommandItem(TrayCommand Command, string Text, bool Checked = false, bool Enabled = true, string Key = "") : TrayEntry;
+
+/// <summary>One thing set to happen later, as the tray offers to cancel it: "Cancel sleep at 01:30".</summary>
+public sealed record TrayLater(string Key, string Text);
 
 /// <summary>What the tray knows besides the config when it opens its menu or redraws its icon.</summary>
 /// <param name="Running">Flow ids running now.</param>
 /// <param name="Shortcut">The shortcut to show for a flow id, if any.</param>
 /// <param name="Paused">Shortcuts are paused.</param>
 /// <param name="EditorAvailable">CtrlAltDaze.Editor.exe sits next to the engine.</param>
-/// <param name="CancelPowerTimer">"Cancel sleep at 01:30" while a Control power timer is set (D-168); null hides the item.</param>
+/// <param name="Later">A Cancel item for each timer that is set: Control power's and one per flow that starts later (D-168, D-179).</param>
 /// <param name="MajorOffer">The version of a major update waiting for the user's yes (D-170); null hides the item.</param>
 public sealed record TrayState(IReadOnlySet<string> Running, Func<string, string?> Shortcut, bool Paused, bool EditorAvailable,
-    string? CancelPowerTimer = null, string? MajorOffer = null);
+    IReadOnlyList<TrayLater>? Later = null, string? MajorOffer = null);
 
 /// <summary>How the user reached the tray icon (UX §5.6).</summary>
 public enum TrayGesture
@@ -56,7 +59,7 @@ public enum TrayGesture
 /// <summary>
 /// The tray menu as data (UX §5.6), so its rules are tested without Win32: flows in file order, folders as submenus
 /// at their first flow's place, "line above it" separators, the running bullet, a never-valid flow greyed
-/// "Name (needs fixing)"; then "Cancel sleep at 01:30" while a power timer is set (D-168); then "Version 2.0.0 is out…" while a major update waits (D-170); then Open Ctrl Alt Daze · Pause shortcuts · Exit. Hidden: turned-off flows and flows with
+/// "Name (needs fixing)"; then "Cancel sleep at 01:30" for each timer that is set (D-168, D-179); then "Version 2.0.0 is out…" while a major update waits (D-170); then Open Ctrl Alt Daze · Pause shortcuts · Exit. Hidden: turned-off flows and flows with
 /// <c>tray.show: false</c>. A flow whose file version is broken but whose last valid version still runs (D-021)
 /// shows normally.
 /// </summary>
@@ -96,9 +99,9 @@ public static class TrayMenu
 
         if (top.Count > 0)
             top.Add(TraySeparator.Instance);
-        if (state.CancelPowerTimer is { Length: > 0 } cancel)
+        if (state.Later is { Count: > 0 } later)
         {
-            top.Add(new TrayCommandItem(TrayCommand.CancelPowerTimer, cancel));
+            top.AddRange(later.Select(l => new TrayCommandItem(TrayCommand.CancelLater, l.Text, Key: l.Key)));
             top.Add(TraySeparator.Instance);
         }
         if (state.MajorOffer is { Length: > 0 } offer && state.EditorAvailable)

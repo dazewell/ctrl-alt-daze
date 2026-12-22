@@ -22,6 +22,30 @@ public sealed unsafe class CcdDisplays(bool validateOnly = false) : IDisplays
     public IReadOnlyList<DisplayOutput> Outputs() =>
         [.. ByPort(QueryAllPaths()).Select(p => p.Output).OrderBy(o => o.Port, StringComparer.OrdinalIgnoreCase)];
 
+    public DisplayTopology? Topology()
+    {
+        const QUERY_DISPLAY_CONFIG_FLAGS Current = QUERY_DISPLAY_CONFIG_FLAGS.QDC_DATABASE_CURRENT;
+        if (PInvoke.GetDisplayConfigBufferSizes(Current, out var pathCount, out var modeCount) != WIN32_ERROR.ERROR_SUCCESS)
+            return null;
+        var paths = new DISPLAYCONFIG_PATH_INFO[pathCount];
+        var modes = new DISPLAYCONFIG_MODE_INFO[modeCount];
+        DISPLAYCONFIG_TOPOLOGY_ID topology;
+        fixed (DISPLAYCONFIG_PATH_INFO* pathArray = paths)
+        fixed (DISPLAYCONFIG_MODE_INFO* modeArray = modes)
+        {
+            if (PInvoke.QueryDisplayConfig(Current, &pathCount, pathArray, &modeCount, modeArray, &topology) != WIN32_ERROR.ERROR_SUCCESS)
+                return null;
+        }
+        return topology switch
+        {
+            DISPLAYCONFIG_TOPOLOGY_ID.DISPLAYCONFIG_TOPOLOGY_INTERNAL => DisplayTopology.Internal,
+            DISPLAYCONFIG_TOPOLOGY_ID.DISPLAYCONFIG_TOPOLOGY_CLONE => DisplayTopology.Clone,
+            DISPLAYCONFIG_TOPOLOGY_ID.DISPLAYCONFIG_TOPOLOGY_EXTEND => DisplayTopology.Extend,
+            DISPLAYCONFIG_TOPOLOGY_ID.DISPLAYCONFIG_TOPOLOGY_EXTERNAL => DisplayTopology.External,
+            _ => null,
+        };
+    }
+
     public void SetTopology(DisplayTopology topology, CancellationToken cancellationToken)
     {
         var flag = topology switch

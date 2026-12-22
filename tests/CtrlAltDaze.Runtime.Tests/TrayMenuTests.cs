@@ -62,10 +62,10 @@ public sealed class TrayMenuTests
     [Fact]
     public void ASetPowerTimerAddsItsCancelItemAboveTheFixedItems()
     {
-        var menu = TrayMenu.Build(Snapshot(Flow("b")), State() with { CancelPowerTimer = "Cancel sleep at 01:30" });
+        var menu = TrayMenu.Build(Snapshot(Flow("b")), State() with { Later = [new TrayLater("power", "Cancel sleep at 01:30"), new TrayLater("flow:x", "Cancel Restore sound at 02:00")] });
 
-        Assert.Equal(["B", "---", "Cancel sleep at 01:30", "---", .. Tail], Render(menu));
-        Assert.Contains(menu, e => e is TrayCommandItem { Command: TrayCommand.CancelPowerTimer });
+        Assert.Equal(["B", "---", "Cancel sleep at 01:30", "Cancel Restore sound at 02:00", "---", .. Tail], Render(menu));
+        Assert.Contains(menu, e => e is TrayCommandItem { Command: TrayCommand.CancelLater, Key: "flow:x" });
     }
 
     [Fact]

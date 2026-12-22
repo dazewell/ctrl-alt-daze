@@ -1,0 +1,223 @@
+using CtrlAltDaze.Core.Model;
+using CtrlAltDaze.Core.Runs;
+using CtrlAltDaze.Core.Validation;
+using CtrlAltDaze.Core.Yaml;
+using CtrlAltDaze.Runtime.Control;
+using CtrlAltDaze.Runtime.Providers;
+using static CtrlAltDaze.Runtime.Tests.FlowRunnerTests;
+
+namespace CtrlAltDaze.Runtime.Tests;
+
+/// <summary>D-177 and D-179 in a run: steps report back, and any flow starts after a delay. The stage's proof: mute for a chosen time, then restore.</summary>
+public sealed class LaterFlowTests : IDisposable
+{
+    private const string Yaml = """
+        flows:
+          mute:
+            name: Mute for a while
+            nodes:
+              - { id: ask, step: prompt.ask, with: { mode: choose, question: How long?, choices: ["1 hour = 1h", "Not now = cancel"] } }
+              - { id: mute, step: audio.mute, after: [ask] }
+              - { id: later, step: flow.run, with: { flow: restore, wait: false, after: "{ask.answer}", inputs: { was: "{mute.previous}" } }, after: [mute] }
+              - { id: note, step: notify, with: { text: "Muted: {mute.muted}, back at {later.at|never}" }, after: [later] }
+          restore:
+            name: Restore sound
+            inputs:
+              was: { kind: text, default: "no" }
+            nodes:
+              - { id: back, step: audio.mute, with: { muted: "{$was}" } }
+          inline:
+            name: Mute, wait, restore
+            nodes:
+              - { id: mute, step: audio.mute }
+              - { id: wait, step: wait, with: { duration: 5m }, after: [mute] }
+              - { id: back, step: audio.mute, with: { muted: "{mute.previous}" }, after: [wait] }
+        """;
+
+    private readonly ManualTime _manual = new();
+    private readonly Clock _time;
+    private readonly List<string> _said = [];
+    private readonly List<string> _messages = [];
+    private readonly List<(string Flow, IReadOnlyDictionary<string, string> Inputs)> _started = [];
+    private readonly Dictionary<string, Flow> _flows;
+    private readonly LaterTimers _later;
+    private readonly FlowRunner _runner;
+    private string _answer = "1h";
+    private bool _muted;
+
+    public LaterFlowTests()
+    {
+        var load = ConfigYaml.Load(Yaml);
+        Assert.Empty(load.Problems);
+        Assert.DoesNotContain(ConfigValidator.Validate(load.Config!), p => p.Severity == Severity.Error);
+        _flows = load.Config!.Flows.ToDictionary(f => f.Id);
+        _time = new Clock(_manual);
+        _later = new LaterTimers(_time, (title, text) => _messages.Add($"{title}: {text}"));
+        var starter = new Starter(this);
+        _runner = new FlowRunner(
+        [
+            new PromptRunTests.Recorder("prompt.ask", c => c.SetAnswer(new StepAnswer(_answer, _answer))),
+            new PromptRunTests.Recorder("audio.mute", c =>
+            {
+                c.SetValue(StepReports.Previous, StepReports.YesNo(_muted));
+                _muted = !c.Node.With.TryGetValue("muted", out var on) || ((ScalarParam)on).Text == "true";
+            }),
+            new PromptRunTests.Recorder("wait", _ => { }),
+            new PromptRunTests.Recorder("notify", c => _said.Add(((ScalarParam)c.Node.With["text"]).Text)),
+            new FlowProvider(starter, _later),
+        ], _manual) { Flows = starter };
+    }
+
+    public void Dispose() => _manual.Dispose();
+
+    private Task<RunResult> Run(string flow) => Bound(_runner.RunAsync(_flows[flow], Library.Empty, TestContext.Current.CancellationToken));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MuteForAChosenTimeThenRestoreWhatWasThere(bool wasMuted)
+    {
+        _muted = wasMuted;
+        Assert.Equal(FlowOutcome.Succeeded, (await Run("mute")).Outcome);
+
+        Assert.True(_muted);
+        Assert.Equal(["Muted: yes, back at 23:00"], _said);
+        var item = Assert.Single(_later.Items);
+        Assert.Equal("Cancel Restore sound at 23:00", _later.CancelText(item));
+        Assert.Empty(_started);
+
+        _manual.Advance(TimeSpan.FromMinutes(59));
+        Assert.Equal(["Mute for a while: Restore sound starts in a minute. Cancel is in the tray menu."], _messages);
+        _manual.Advance(TimeSpan.FromMinutes(1));
+
+        // The value is the one of the run that set the timer, already filled in.
+        var (flow, inputs) = Assert.Single(_started);
+        Assert.Equal(("restore", wasMuted ? "yes" : "no"), (flow, inputs["was"]));
+        Assert.Empty(_later.Items);
+        await Bound(_runner.RunAsync(_flows["restore"], Library.Empty, [], TestContext.Current.CancellationToken, inputs: inputs));
+        Assert.Equal(wasMuted, _muted);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheSameFitsInOneFlow(bool wasMuted)
+    {
+        _muted = wasMuted;
+        Assert.Equal(FlowOutcome.Succeeded, (await Run("inline")).Outcome);
+        Assert.Equal(wasMuted, _muted);
+    }
+
+    [Fact]
+    public async Task ANewTimeReplacesTheOldOneAndCancelClearsIt()
+    {
+        await Run("mute");
+        _manual.Advance(TimeSpan.FromMinutes(30));
+        await Run("mute");
+        _manual.Advance(TimeSpan.FromMinutes(30));
+        Assert.Empty(_started);
+        Assert.Single(_later.Items);
+
+        _answer = "cancel";
+        var result = await Run("mute");
+        Assert.Equal("Cancelled Restore sound at 23:30.", result.Nodes.Single(n => n.NodeId == "later").Summary);
+        _manual.Advance(TimeSpan.FromHours(2));
+        Assert.Empty(_started);
+    }
+
+    [Fact]
+    public async Task TheTraysCancelStopsIt()
+    {
+        await Run("mute");
+        Assert.NotNull(_later.Cancel(FlowProvider.Key("restore")));
+        _manual.Advance(TimeSpan.FromHours(2));
+        Assert.Empty(_started);
+        Assert.Empty(_messages);
+    }
+
+    [Fact]
+    public async Task ZeroStartsItNowAndClearsTheTimer()
+    {
+        await Run("mute");
+        _answer = "0";
+        await Run("mute");
+        Assert.Single(_started);
+        Assert.Empty(_later.Items);
+    }
+
+    [Fact]
+    public async Task ATimeThePCSleptPastIsSkippedAndSaid()
+    {
+        await Run("mute");
+        _time.Slept = TimeSpan.FromHours(3);
+        _manual.Advance(TimeSpan.FromHours(1));
+        Assert.Empty(_started);
+        Assert.Equal(["Mute for a while: Restore sound didn't start: the PC was asleep at its time."], _messages);
+    }
+
+    [Fact]
+    public async Task AFlowGoneByThenSaysSo()
+    {
+        await Run("mute");
+        _flows.Remove("restore");
+        _manual.Advance(TimeSpan.FromHours(1));
+        Assert.Empty(_started);
+        Assert.Contains("Mute for a while: restore isn't there anymore.", _messages);
+    }
+
+    [Fact]
+    public async Task AFlowThatCannotStartFailsTheStepNow()
+    {
+        _flows.Remove("restore");
+        var result = await Run("mute");
+        Assert.Equal("restore isn't there anymore.", result.Nodes.Single(n => n.NodeId == "later").Error);
+        Assert.Empty(_later.Items);
+    }
+
+    [Fact]
+    public async Task AStartedFlowGetsItsTextInputs()
+    {
+        // FlowCalls is what the engine uses: a start used to drop text inputs and run with their defaults.
+        var restore = _flows["restore"];
+        var snapshot = new ConfigSnapshot { Flows = [new FlowState("restore", restore, restore, Library.Empty)] };
+        var calls = new FlowCalls(() => snapshot);
+        var seen = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        calls.Launcher = new FlowLauncher(new FlowRunner(
+            [new PromptRunTests.Recorder("audio.mute", c => seen.SetResult(((ScalarParam)c.Node.With["muted"]).Text == "true"))], _manual), null);
+
+        Assert.True(calls.Start("restore", "x", [], new Dictionary<string, string> { ["was"] = "yes" }, "Caller").Started);
+        Assert.True(await seen.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The manual clock with a wall clock on top (UTC, starting 22:00) that can jump ahead, as when the PC sleeps.</summary>
+    private sealed class Clock(ManualTime inner) : TimeProvider
+    {
+        public TimeSpan Slept { get; set; }
+
+        public override long TimestampFrequency => inner.TimestampFrequency;
+
+        public override long GetTimestamp() => inner.GetTimestamp();
+
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+        public override DateTimeOffset GetUtcNow() => new DateTimeOffset(2026, 12, 20, 22, 0, 0, TimeSpan.Zero) + TimeSpan.FromTicks(inner.GetTimestamp()) + Slept;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => inner.CreateTimer(callback, state, dueTime, period);
+    }
+
+    private sealed class Starter(LaterFlowTests test) : IFlowStarter
+    {
+        public CalledFlow Resolve(string flowId) => test._flows.TryGetValue(flowId, out var flow) ? new(flow, Library.Empty, flow.Name, null)
+            : new(null, Library.Empty, flowId, $"{flowId} isn't there anymore.");
+
+        public bool IsRunning(string flowId) => false;
+
+        public StartAnswer Start(string flowId, string trigger, IReadOnlyList<string> chain, IReadOnlyDictionary<string, string> inputs, string callerName)
+        {
+            if (Resolve(flowId) is { Flow: null, Refusal: var refusal })
+                return new(false, refusal);
+            test._started.Add((flowId, inputs));
+            return new(true);
+        }
+    }
+}

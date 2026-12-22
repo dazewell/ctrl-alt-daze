@@ -20,7 +20,7 @@ public sealed class PowerActionTests : IDisposable
     public PowerActionTests()
     {
         _time = new Clock(_manual);
-        _timer = new PowerTimer(_power, _time, _notifier);
+        _timer = new PowerTimer(_power, new CtrlAltDaze.Runtime.Control.LaterTimers(_time, (title, text) => _notifier.Show(title, text, sound: true)));
         _step = new PowerActionProvider(_timer, _power);
     }
 
@@ -142,11 +142,11 @@ public sealed class PowerActionTests : IDisposable
     [Fact]
     public async Task TheTrayCancelTextFollowsTheTimer()
     {
-        Assert.Null(_timer.CancelText());
+        Assert.Null((_timer.Later.Items.Count == 0 ? null : _timer.Later.CancelText(_timer.Later.Items[0])));
         await Run(("action", PowerAfter.ShutDown), ("after", "30m"));
-        Assert.Equal("Cancel shut down at 22:30", _timer.CancelText());
+        Assert.Equal("Cancel shut down at 22:30", (_timer.Later.Items.Count == 0 ? null : _timer.Later.CancelText(_timer.Later.Items[0])));
         _timer.Cancel();
-        Assert.Null(_timer.CancelText());
+        Assert.Null((_timer.Later.Items.Count == 0 ? null : _timer.Later.CancelText(_timer.Later.Items[0])));
     }
 
     [Fact]
