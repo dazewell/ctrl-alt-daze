@@ -237,6 +237,27 @@ public sealed class LaterFlowTests : IDisposable
         Assert.True(await seen.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task ATextAStartedFlowGetsIsMaskedThereLikeASensitiveValue()
+    {
+        // The starter hands over plain text, so the runner treats all of it as Sensitive (D-014), whatever it was filled from.
+        var restore = _flows["restore"];
+        restore = restore with { Nodes = [new StepNode("say", "notify") { With = new([KeyValuePair.Create("text", (ParamValue)new ScalarParam("{$was}"))]) }] };
+        var snapshot = ConfigSnapshot.Empty with { Flows = [new FlowState(restore.Id, restore, []) { Written = restore }] };
+        var calls = new FlowCalls(() => snapshot);
+        var history = new RunHistory(null);
+        var done = new TaskCompletionSource<RunFinished>(TaskCreationOptions.RunContinuationsAsynchronously);
+        calls.Launcher = new FlowLauncher(new FlowRunner(
+            [new PromptRunTests.Recorder("notify", c => throw new StepFailedException($"Got {((ScalarParam)c.Node.With["text"]).Text}."))], _manual), history);
+        calls.Launcher.RunCompleted += r => done.TrySetResult(r);
+
+        Assert.True(calls.Start("restore", "x", [], new Dictionary<string, string> { ["was"] = "hunter2-token" }, "Caller").Started);
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        var node = Assert.Single(Assert.Single(history.Recent).Nodes);
+        Assert.StartsWith("Got ", node.Error);
+        Assert.DoesNotContain("hunter2", System.Text.Json.JsonSerializer.Serialize(node), StringComparison.Ordinal);
+    }
+
     /// <summary>The manual clock with a wall clock on top (UTC, starting 22:00) that can jump ahead, as when the PC sleeps.</summary>
     private sealed class Clock(ManualTime inner) : TimeProvider
     {
