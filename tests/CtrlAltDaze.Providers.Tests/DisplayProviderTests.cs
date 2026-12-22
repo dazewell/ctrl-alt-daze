@@ -13,7 +13,9 @@ public class DisplayProviderTests
     {
         public List<string> Calls { get; } = [];
 
-        public IReadOnlyList<DisplayOutput> Outputs() =>
+        public bool Unreadable { get; init; }
+
+        public IReadOnlyList<DisplayOutput> Outputs() => Unreadable ? throw new StepFailedException("No answer.") :
             [new("HDMI-1", "LG TV", true, false), new("DP-3", "DELL S2722QC", true, true), new("eDP-0", "", true, true)];
 
         public DisplayTopology? Topology() => DisplayTopology.Extend;
@@ -42,6 +44,17 @@ public class DisplayProviderTests
 
     private static StepContext WithLayout(params (string Name, string Value)[] with) =>
         Steps.Context("display.check", with) with { Library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] } };
+
+    [Fact]
+    public async Task ScreensThatCannotBeReadLeavePreviousMissing()
+    {
+        var context = Steps.Context("display.outputs") with { WantsValue = _ => true };
+        context = context with { Node = context.Node with { With = new([KeyValuePair.Create("outputs", (ParamValue)new ListParam([new ScalarParam("DP-3")]))]) } };
+        var displays = new FakeDisplays { Unreadable = true };
+        await new DisplayOutputsProvider(displays).ExecuteAsync(context, TestContext.Current.CancellationToken);
+        Assert.NotEmpty(displays.Calls);
+        Assert.False(context.Values.ContainsKey("previous"));
+    }
 
     [Fact]
     public async Task KeepAfterARestartOffAppliesTheScreensWithoutWindowsSavingThem()

@@ -26,7 +26,8 @@ public sealed class FlowProvider(IFlowStarter flows, LaterTimers? later = null) 
         var target = ConfigValidator.CalledFlow(context.Node) ?? "";
         var trigger = "Flow · " + context.Flow.Name;
         var inputs = FlowInputs.Given(context.Node);
-        if (context.Node.With.TryGetValue(LaterTime.Param, out var setting) && setting is ScalarParam { Text: var text })
+        if (context.Node.With.TryGetValue(LaterTime.Param, out var setting) && setting is ScalarParam { Text: var text }
+            && !string.IsNullOrWhiteSpace(text)) // empty = now, as when it isn't there
         {
             if (!LaterTime.TryRead(text, out var delay, out var problem))
                 throw new StepFailedException(problem!);
@@ -43,10 +44,12 @@ public sealed class FlowProvider(IFlowStarter flows, LaterTimers? later = null) 
                 StartLater(context, later, target, trigger, inputs, after);
                 return Task.CompletedTask;
             }
-            later.Cancel(Key(target)); // "now" wins over a timer set earlier
         }
         var answer = flows.Start(target, trigger, context.Chain, inputs, context.Flow.Name);
-        return answer.Started ? Task.CompletedTask : Task.FromException(new StepFailedException(answer.Message ?? "It didn't start."));
+        if (!answer.Started)
+            return Task.FromException(new StepFailedException(answer.Message ?? "It didn't start."));
+        later?.Cancel(Key(target)); // one start per flow: "now" wins over a timer set earlier, with or without After
+        return Task.CompletedTask;
     }
 
     private void StartLater(StepContext context, LaterTimers later, string target, string trigger, IReadOnlyDictionary<string, string> inputs, TimeSpan after)
@@ -58,8 +61,12 @@ public sealed class FlowProvider(IFlowStarter flows, LaterTimers? later = null) 
         if ((FlowCalls.Guard(context.Chain, target, called.Name) ?? FlowInputs.Check(flow, called.Library, inputs, context.Flow.Name)) is { } refusal)
             throw new StepFailedException(refusal);
         var (chain, caller) = (context.Chain, context.Flow.Name);
+        var texts = inputs.Keys.Where(n => flow.Inputs.TryGetValue(n, out var input) && input.Kind is null).ToList();
         var at = later.Set(new LaterWork(Key(target), called.Name, caller, () =>
         {
+            // A text can come from a Sensitive value, and the check of a device input repeats what it was given (D-014).
+            if (flows.Resolve(target).Flow is { } now && texts.Exists(n => now.Inputs.TryGetValue(n, out var input) && input.Kind is not null))
+                throw new StepFailedException($"{called.Name} didn't start: its inputs changed after this was set.");
             if (flows.Start(target, trigger, chain, inputs, caller) is { Message: { } message })
                 throw new StepFailedException(message);
         })

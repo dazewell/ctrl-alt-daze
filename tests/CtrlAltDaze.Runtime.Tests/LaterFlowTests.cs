@@ -129,17 +129,53 @@ public sealed class LaterFlowTests : IDisposable
     public async Task TheTraysCancelStopsIt()
     {
         await Run("mute");
-        Assert.NotNull(_later.Cancel(FlowProvider.Key("restore")));
+        Assert.NotNull(_later.CancelShown(Assert.Single(_later.Items).Token));
         _manual.Advance(TimeSpan.FromHours(2));
         Assert.Empty(_started);
         Assert.Empty(_messages);
     }
 
     [Fact]
-    public async Task ZeroStartsItNowAndClearsTheTimer()
+    public async Task AnOldTrayMenuDoesNotCancelTheTimerThatReplacedItsOwn()
     {
         await Run("mute");
-        _answer = "0";
+        var shown = Assert.Single(_later.Items).Token;
+        _manual.Advance(TimeSpan.FromMinutes(5));
+        await Run("mute");
+        Assert.Null(_later.CancelShown(shown));
+        Assert.Single(_later.Items);
+    }
+
+    [Fact]
+    public async Task ATextIsNeverRepeatedWhenItsInputBecameADevice()
+    {
+        await Run("mute");
+        var restore = _flows["restore"];
+        _flows["restore"] = restore with { Inputs = new([KeyValuePair.Create("was", restore.Inputs["was"] with { Kind = LibraryKind.Audio })]) };
+        _manual.Advance(TimeSpan.FromHours(1));
+        Assert.Empty(_started);
+        Assert.Equal("Mute for a while: Restore sound didn't start: its inputs changed after this was set.", _messages[^1]);
+    }
+
+    [Fact]
+    public async Task AStartWithoutAfterClearsTheTimerToo()
+    {
+        await Run("mute");
+        var mute = _flows["mute"];
+        _flows["mute"] = mute with { Nodes = [.. mute.Nodes.Select(n => n is StepNode { Id: "later" } s
+            ? s with { With = new(s.With.Where(w => w.Key != "after")) } : n)] };
+        await Run("mute");
+        Assert.Single(_started);
+        Assert.Empty(_later.Items);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("")]
+    public async Task ZeroOrEmptyStartsItNowAndClearsTheTimer(string now)
+    {
+        await Run("mute");
+        _answer = now;
         await Run("mute");
         Assert.Single(_started);
         Assert.Empty(_later.Items);

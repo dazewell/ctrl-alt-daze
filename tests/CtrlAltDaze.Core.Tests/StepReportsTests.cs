@@ -119,7 +119,15 @@ public class StepReportsTests
         Assert.True(Shows("warn", ("wait", "false"), ("after", "{ask.answer}")));
     }
 
+    [Fact]
+    public void AFileNameIsWholeEvenWhenThePathWasCut()
+    {
+        Assert.Equal("report.pdf", new StartedBy(@"C:\Scans\rep", "file.created", "report.pdf").Value("fileName"));
+        Assert.Equal("report.pdf", new StartedBy(@"C:\Scans\report.pdf", "file.created").Value("fileName"));
+    }
+
     [Theory]
+    [InlineData("wait: false, after: ''", null)]
     [InlineData("wait: false, after: 1h", null)]
     [InlineData("wait: false, after: cancel", null)]
     [InlineData("wait: false, after: \"{x.answer}\"", null)]

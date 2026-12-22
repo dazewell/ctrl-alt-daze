@@ -10,11 +10,23 @@ namespace CtrlAltDaze.Providers.Basic;
 /// </summary>
 public sealed class FlagStore
 {
+    private readonly Lock _writes = new();
     private readonly ConcurrentDictionary<string, bool> _flags = new(StringComparer.OrdinalIgnoreCase);
 
     public bool Get(string name) => _flags.TryGetValue(name, out var value) && value;
 
-    public void Set(string name, bool value) => _flags[name] = value;
+    public void Set(string name, bool value) => Exchange(name, value);
+
+    /// <summary>Sets the flag and returns what it was: two steps setting it at once can't both see the old state.</summary>
+    public bool Exchange(string name, bool value)
+    {
+        lock (_writes)
+        {
+            var was = Get(name);
+            _flags[name] = value;
+            return was;
+        }
+    }
 }
 
 /// <summary><c>flag.set</c>: turns a flag on or off.</summary>
@@ -29,8 +41,7 @@ public sealed class FlagSetProvider(FlagStore flags) : IStepProvider
     {
         cancellationToken.ThrowIfCancellationRequested();
         var name = context.RequiredText("name");
-        context.SetValue(StepReports.Previous, StepReports.YesNo(flags.Get(name)));
-        flags.Set(name, context.Boolean("value", fallback: true));
+        context.SetValue(StepReports.Previous, StepReports.YesNo(flags.Exchange(name, context.Boolean("value", fallback: true))));
         return Task.CompletedTask;
     }
 }

@@ -2300,7 +2300,7 @@ several kinds of event and for Windows events. The editor offers only the ones t
 ## D-179 · 2026-12-22 · Any flow can start later: "After" on Run flow, one timer per flow
 User (2026-12-22): approved the v2 plan ("any flow can start after a delay, with a warning and Cancel in the tray"). Generalizes D-168's power timer.
 **Decision:** `flow.run` with `wait: false` takes `after` and `warn`, read like Control power's (`LaterTime`), so an Ask answer fits. `LaterTimers` holds both: one timer per key
-(`power`, `flow:<id>`); setting it again replaces it, `cancel` or the tray's "Cancel Restore sound at 01:30" clears it. The run that set it ends at once.
+(`power`, `flow:<id>`); setting it again replaces it, `cancel`, the tray's "Cancel Restore sound at 01:30" or a Run flow step that starts it now (with or without After) clears it. The run that set it ends at once.
 - **At the time** the flow starts in the version the config then holds, with the inputs filled when the timer was set. Off, gone or broken by then: a message says so.
 - **The PC slept past it:** skipped with a message (like D-168). Rejected: starting on wake (a flow that sleeps or shuts down the PC would do it to someone who just sat down).
 - In memory only: exiting the engine forgets it. Rejected for now: a delay on triggers (a one-step flow with After does it).

@@ -60,6 +60,16 @@ public sealed class ConditionsEditorTests : IDisposable
     }
 
     [Fact]
+    public void AConditionMayNameWhatItsEventsBring()
+    {
+        var flow = _canvas.Flow! with { Triggers = [new EventTrigger("device.added"), new EventTrigger("file.created")] };
+        Assert.Contains("device", StepValues.RunNamesFor(InspectorViewModel.ConditionValues(flow, flow.OnlyIf, flow.Triggers)));
+        var one = StepValues.RunNamesFor(InspectorViewModel.ConditionValues(flow, [OnBattery], [flow.Triggers[1]]));
+        Assert.Contains("file", one);
+        Assert.DoesNotContain("device", one);
+    }
+
+    [Fact]
     public void ATypeWithoutConditionsHasNoRowAndNoCheckWords()
     {
         _canvas.Select("w1");

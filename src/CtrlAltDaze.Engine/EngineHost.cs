@@ -262,7 +262,7 @@ internal sealed class EngineHost : IDisposable
         _hotkeyTable.RetryFailures();
         return TrayMenu.Build(_config.Current, new TrayState(
             _running.Select(r => r.FlowId).ToHashSet(), id => _hotkeyTable.ShortcutOf(id)?.ToString(),
-            _hotkeyTable.Paused, File.Exists(_editorPath), [.. _later.Items.Select(i => new TrayLater(i.Key, _later.CancelText(i)))], MajorOffer()));
+            _hotkeyTable.Paused, File.Exists(_editorPath), [.. _later.Items.Select(i => new TrayLater(i.Token, _later.CancelText(i)))], MajorOffer()));
     }
 
     /// <summary>Any thread: the daily check found a major update that waits for the user's yes, or none (D-170).</summary>
@@ -311,7 +311,7 @@ internal sealed class EngineHost : IDisposable
                 OpenEditor("--about");
                 break;
             case TrayCommand.CancelLater:
-                if (_later.Cancel(item.Key) is { } was)
+                if (_later.CancelShown(item.Key) is { } was)
                     Log.Info($"later: {was.Key} cancelled from the tray");
                 break;
         }

@@ -4,9 +4,9 @@ namespace CtrlAltDaze.Core.Runs;
 
 /// <summary>
 /// What an event brought to the run it started (T24.6, D-178): <paramref name="Detail"/> is the device, network, file or flow it is
-/// about, <paramref name="Event"/> the event's name. Empty when something else started the run.
+/// about, <paramref name="Event"/> the event's name, <paramref name="File"/> a file's name (a long path is cut in the detail). Empty when something else started the run.
 /// </summary>
-public readonly record struct StartedBy(string? Detail, string? Event = null)
+public readonly record struct StartedBy(string? Detail, string? Event = null, string? File = null)
 {
     public static implicit operator StartedBy(string? detail) => new(detail);
 
@@ -18,6 +18,9 @@ public readonly record struct StartedBy(string? Detail, string? Event = null)
             return detail;
         if (!StepValues.EventGives(Event, name))
             return "";
-        return name == StepValues.RunFileName ? detail[(detail.LastIndexOfAny(['\\', '/']) + 1)..] : detail;
+        if (name != StepValues.RunFileName)
+            return detail;
+        var path = File ?? detail;
+        return path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
     }
 }

@@ -118,7 +118,7 @@ public sealed partial class InspectorViewModel
                 Nodes = [.. f.Nodes.Select(n => n is StepNode s && s.Id == step.Id ? s with { OnlyIf = change(s.OnlyIf) } : n)],
             })));
         FlowConditions.Load(flow?.OnlyIf ?? [], flow is null ? null
-            : new($"flows.{FlowId}.onlyIf", (ConfigValidator.GuardFlow(flow), ""), change => EditFlow(f => change(f.OnlyIf) is var next && next.Count == 0
+            : new($"flows.{FlowId}.onlyIf", (ConditionValues(flow, flow.OnlyIf, flow.Triggers), ""), change => EditFlow(f => change(f.OnlyIf) is var next && next.Count == 0
                 ? f with { OnlyIf = next, OnlyIfByHand = false }
                 : f with { OnlyIf = next })));
         FlowOnlyIfByHand = flow?.OnlyIfByHand ?? false;
@@ -126,13 +126,17 @@ public sealed partial class InspectorViewModel
             _eventConditions.Clear();
     }
 
+    /// <summary>What a condition's settings may name: the checks beside it, the flow's inputs, and what the events that read it bring (D-178).</summary>
+    internal static Flow ConditionValues(Flow flow, ValueList<StepNode> checks, ValueList<Trigger> events) =>
+        ConfigValidator.GuardFlow(flow with { OnlyIf = checks }) with { Triggers = events };
+
     /// <summary>The conditions of the event at <paramref name="index"/>.</summary>
     private ConditionsViewModel EventConditions(Flow flow, int index)
     {
         while (_eventConditions.Count <= index)
             _eventConditions.Add(new(this));
         _eventConditions[index].Load(flow.Triggers[index].OnlyIf, new($"flows.{FlowId}.triggers[{index}].onlyIf",
-            (ConfigValidator.GuardFlow(flow with { OnlyIf = flow.Triggers[index].OnlyIf }), ""),
+            (ConditionValues(flow, flow.Triggers[index].OnlyIf, [flow.Triggers[index]]), ""),
             change => EditTrigger(index, t => t with { OnlyIf = change(t.OnlyIf) })));
         return _eventConditions[index];
     }

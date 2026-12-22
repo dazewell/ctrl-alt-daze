@@ -548,6 +548,8 @@ public static partial class ConfigValidator
             {
                 if (!step.With.TryGetValue(LaterTime.Param, out var value) || value is not ScalarParam { Text: var text })
                     continue;
+                if (step.Step == ProviderCatalog.RunFlowId && string.IsNullOrWhiteSpace(text))
+                    continue; // empty = now, as when it isn't there
                 var path = $"flows.{flow.Id}.nodes.{step.Id}.with.{LaterTime.Param}";
                 if (FlowOutputs.Waits(step))
                     problems.Add(new(Severity.Error, path, "After needs \"Wait for it to finish\" off: this flow can't wait for one that starts later.", flow.Id));

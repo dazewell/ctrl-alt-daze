@@ -7,7 +7,11 @@ namespace CtrlAltDaze.Runtime.Control;
 /// <param name="Key">One timer per key: setting it again replaces it.</param>
 /// <param name="What">What is cancelled: "sleep", or the flow's name.</param>
 /// <param name="At">When (UTC).</param>
-public readonly record struct LaterItem(string Key, string What, DateTimeOffset At);
+public readonly record struct LaterItem(string Key, string What, DateTimeOffset At)
+{
+    /// <summary>Names this very timer, not one set later under the same key: an open tray menu must not cancel what it doesn't show.</summary>
+    public string Token => string.Create(CultureInfo.InvariantCulture, $"{At.UtcTicks}|{Key}");
+}
 
 /// <summary>What happens later and how it is told.</summary>
 /// <param name="Key">One timer per key.</param>
@@ -102,6 +106,13 @@ public sealed class LaterTimers(TimeProvider time, Action<string, string> show)
     {
         lock (_lock)
             return Disarm(key)?.Item;
+    }
+
+    /// <summary>Clears the timer with this <see cref="LaterItem.Token"/>; null when it fired, was cancelled or replaced meanwhile.</summary>
+    public LaterItem? CancelShown(string token)
+    {
+        lock (_lock)
+            return _armed.Values.FirstOrDefault(a => a.Item.Token == token) is { } armed ? Disarm(armed.Work.Key)?.Item : null;
     }
 
     private Armed? Disarm(string key)

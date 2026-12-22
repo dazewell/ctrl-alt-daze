@@ -80,7 +80,8 @@ public sealed class DisplayOutputsProvider(IDisplays displays) : IStepProvider
             throw new StepFailedException("List at least one screen.");
         var before = Before.Read(context, () => string.Join("\n", displays.Outputs().Where(o => o.Active).Select(o => o.Port)));
         var missing = displays.UseOnly(wanted, context.Boolean("remember", fallback: true), cancellationToken);
-        context.SetValue(StepReports.Previous, before ?? "");
+        if (before is not null)
+            context.SetValue(StepReports.Previous, before);
         return missing.Count == 0
             ? Task.CompletedTask
             : Task.FromException(new StepFailedException($"Not found: {string.Join(", ", missing)}. Connected: {Known(displays)}."));
