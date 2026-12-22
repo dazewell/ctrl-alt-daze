@@ -70,7 +70,7 @@ public static class ShownValues
         {
             if (Full() || descriptor.FindParam(key) is not { } spec || !filled.With.TryGetValue(key, out var now) || Equals(was, now))
                 continue;
-            var text = string.Join(", ", TextsOf(now));
+            var text = StepValues.Unguard(string.Join(", ", TextsOf(now)));
             if (text.Length == 0)
                 continue;
             // Hidden whole when the setting mentions a Sensitive value: a fill rule changes the text (percent-encoding in an
@@ -84,6 +84,7 @@ public static class ShownValues
     {
         ScalarParam { Text: var t } => [t],
         ListParam list => list.Items.OfType<ScalarParam>().Select(i => i.Text),
+        MapParam map => map.Entries.Values.OfType<ScalarParam>().Select(i => i.Text),
         _ => [],
     };
 

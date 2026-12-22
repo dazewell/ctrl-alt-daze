@@ -134,10 +134,17 @@ public sealed record ParamSpec(string Name, ParamKind Kind, string Title)
     public ConfigRef? RefersTo { get; init; }
 
     /// <summary>
-    /// A <see cref="ParamKind.Text"/> or <see cref="ParamKind.MultilineText"/> that fills <c>{step.value}</c>, <c>{$input}</c>
-    /// and <c>{@run}</c> before the step runs (D-129). Off for everything else, so scripts, JSON and <c>%VAR%</c> stay as written.
+    /// A setting that is always as written (D-170): what runs (a program, a script, a flow), a saved key's name, or a word that
+    /// changes the step's shape before the run (a Pick's kind). A value there could decide what runs on the PC, or can't be known in time.
     /// </summary>
-    public bool TakesValues { get; init; }
+    public bool Fixed { get; init; }
+
+    /// <summary>
+    /// The setting can use values of earlier steps (D-129, D-170): every one that isn't <see cref="Fixed"/>. Text fills <c>{step.value}</c>
+    /// anywhere in it; a number, time, choice or on/off holds one whole value; each item of a list or map is a text of its own.
+    /// Devices take <c>$result:</c> instead (D-130).
+    /// </summary>
+    public bool TakesValues => !Fixed && Kind != ParamKind.LibraryRef;
 
     /// <summary>How filled values are written into this setting (D-129, DESIGN §4.8); only where <see cref="TakesValues"/>.</summary>
     public FillRule Fill { get; init; }
@@ -168,4 +175,10 @@ public enum FillRule
     /// <see cref="Argument"/>. Either way it is one string handed to the shell, never a command line (D-134).
     /// </summary>
     Target,
+
+    /// <summary>
+    /// A web request's body (D-170): in written JSON a value is escaped as the inside of a JSON string, so a quote in it can't end the
+    /// string; any other body, or one that is a single value, gets it as given.
+    /// </summary>
+    Body,
 }

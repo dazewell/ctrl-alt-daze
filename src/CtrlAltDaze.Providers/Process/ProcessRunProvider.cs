@@ -15,9 +15,9 @@ public sealed class ProcessRunProvider : IStepProvider
         var path = Environment.ExpandEnvironmentVariables(context.RequiredText("path"));
         var start = new ProcessStartInfo(path);
         foreach (var arg in context.TextList("args"))
-            start.ArgumentList.Add(StepValues.Unguard(Environment.ExpandEnvironmentVariables(arg))); // %VAR% in the written text only, never in a value (D-129)
+            start.ArgumentList.Add(StepParams.Expand(arg)); // %VAR% in the written text only, never in a value (D-129)
         if (context.Text("cwd") is { Length: > 0 } cwd)
-            start.WorkingDirectory = Environment.ExpandEnvironmentVariables(cwd);
+            start.WorkingDirectory = StepParams.Expand(cwd);
 
         cancellationToken.ThrowIfCancellationRequested();
         if (!context.Boolean("wait", fallback: true))

@@ -226,12 +226,19 @@ public static partial class ConfigValidator
     {
         foreach (var flow in flows)
         {
-            foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == "wait"))
+            foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == ProviderCatalog.WaitId))
             {
+                // Without a limit of its own a wait lasts as long as it says (D-170), up to a day.
+                var limit = step.Timeout ?? (defaults.TryGetValue(step.Step, out var typed) ? typed.Timeout : null);
                 if (step.With.TryGetValue("duration", out var value) && value is ScalarParam { Text: var text }
-                    && Duration.TryParse(text, out var duration) && duration >= ResolvedTimeout(step, defaults))
-                    problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.timeout",
-                        "The step's time limit must be longer than the wait, or it ends the wait early.", flow.Id));
+                    && Duration.TryParse(text, out var duration))
+                {
+                    if (duration >= limit)
+                        problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.timeout",
+                            "The step's time limit must be longer than the wait, or it ends the wait early.", flow.Id));
+                    else if (duration > MaxDuration)
+                        problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.with.duration", "A wait is at most 24 hours.", flow.Id));
+                }
             }
         }
     }
@@ -395,6 +402,8 @@ public static partial class ConfigValidator
                     if (items[i] is not ScalarParam { Text: var text })
                         continue;
                     var path = $"flows.{flow.Id}.nodes.{step.Id}.with.keys";
+                    if (StepValues.Parse(text).Count > 0)
+                        continue; // read when the step runs (D-170)
                     if (!KeyChord.TryParse(text, out var chord))
                         problems.Add(new(Severity.Error, path, $"\"{text.Trim()}\" isn't a key to press. Write it like Ctrl+Shift+M, F11 or Enter.", flow.Id));
                     else if (chord.AsHotkey() is { } hotkey && shortcuts.TryGetValue(hotkey, out var owner))
@@ -417,7 +426,7 @@ public static partial class ConfigValidator
                 if (step.With.TryGetValue("address", out var address) && address is ScalarParam { Text: var text } && text.Trim().Length > 0 && StepValues.Parse(text).Count == 0
                     && !ReachAddress.TryParse(text, out _, out var why))
                     problems.Add(new(Severity.Error, $"{path}.address", why, flow.Id));
-                if (step.With.TryGetValue("status", out var status) && status is ScalarParam { Text: var codes } && ReachAddress.TryStatuses(codes) is null)
+                if (step.With.TryGetValue("status", out var status) && status is ScalarParam { Text: var codes } && StepValues.Parse(codes).Count == 0 && ReachAddress.TryStatuses(codes) is null)
                     problems.Add(new(Severity.Error, $"{path}.status", "Use answer codes like 200, 200-299 or 200-299, 401 (100 to 599).", flow.Id));
                 if (step.With.TryGetValue("timeout", out var wait) && wait is ScalarParam { Text: var span } && Duration.TryParse(span, out var parsed)
                     && (parsed < ReachAddress.MinTimeout || parsed > ReachAddress.MaxTimeout))
@@ -478,7 +487,7 @@ public static partial class ConfigValidator
                 string? Text(string name) => step.With.TryGetValue(name, out var v) && v is ScalarParam s && s.Text.Trim() is { Length: > 0 } t ? t : null;
                 TimeOnly? Time(string name)
                 {
-                    if (Text(name) is not { } text)
+                    if (Text(name) is not { } text || StepValues.Parse(text).Count > 0)
                         return null;
                     if (TriggerText.TryParseTime(text, out var time))
                         return time;
@@ -549,7 +558,9 @@ public static partial class ConfigValidator
                     : [];
                 if (choose)
                 {
-                    if (answers.Count is < 2 or > Prompts.MaxChoices)
+                    // One value can give several answers, one per line (D-170): counted when the step runs.
+                    var filled = answers.Any(a => StepValues.WholeRef(a) is not null);
+                    if (answers.Count > Prompts.MaxChoices || answers.Count < 2 && !filled)
                         Bad("choices", $"Choose needs 2 to {Prompts.MaxChoices} answers.");
                     else if (answers.Any(a => a.Length == 0))
                         Bad("choices", "An answer can't be empty.");
@@ -566,10 +577,10 @@ public static partial class ConfigValidator
                 {
                     if (string.IsNullOrEmpty(fallback))
                         Bad("default", "Give the default answer to use when nobody answers.");
-                    else if (!choose && !fallback.Equals("yes", StringComparison.OrdinalIgnoreCase) && !fallback.Equals("no", StringComparison.OrdinalIgnoreCase))
+                    else if (!choose && StepValues.Parse(fallback).Count == 0 && !fallback.Equals("yes", StringComparison.OrdinalIgnoreCase) && !fallback.Equals("no", StringComparison.OrdinalIgnoreCase))
                         Bad("default", "The default answer is yes or no.");
                 }
-                if (choose && !string.IsNullOrEmpty(fallback) && !answers.Contains(fallback, StringComparer.OrdinalIgnoreCase))
+                if (choose && !string.IsNullOrEmpty(fallback) && !answers.Append(fallback).Any(a => StepValues.Parse(a).Count > 0) && !answers.Contains(fallback, StringComparer.OrdinalIgnoreCase))
                     Bad("default", $"\"{fallback}\" isn't one of the answers.");
                 if (!choose && onTimeout == Prompts.Skip && Text("flag") is { Length: > 0 })
                     problems.Add(new(Severity.Warning, $"{path}.onTimeout", "Carrying on without an answer leaves the flag as it was.", flow.Id));
@@ -1019,7 +1030,14 @@ public static partial class ConfigValidator
                     else if (map.Entries.Values.Any(v => v is not ScalarParam))
                         Error(path, "Values must be plain values.");
                     else if (!passThrough)
+                    {
                         CheckNoInputs(map.Entries.Values, path);
+                        foreach (var (key, entry) in map.Entries)
+                        {
+                            foreach (var problem in StepValues.Problems(flow, _step, spec, entry.ToString() ?? "", catalog, defaults, calls))
+                                Add(problem.Severity, $"{path}.{key}", problem.Message);
+                        }
+                    }
                     return;
             }
             if (value is not ScalarParam { Text: var text })
@@ -1031,16 +1049,16 @@ public static partial class ConfigValidator
             var valueProblems = StepValues.Problems(flow, _step, spec, text, catalog, defaults, calls);
             foreach (var problem in valueProblems)
                 Add(problem.Severity, path, problem.Message);
-            if (valueProblems.Any(p => p.Severity == Severity.Error) && (spec.Kind == ParamKind.WholeNumber
-                || !StepValues.Takes(spec) && spec.Kind is not (ParamKind.Text or ParamKind.MultilineText or ParamKind.FilePath or ParamKind.FolderPath)))
+            if (valueProblems.Any(p => p.Severity == Severity.Error) && 
+                spec.Kind is not (ParamKind.Text or ParamKind.MultilineText or ParamKind.FilePath or ParamKind.FolderPath))
                 return;
             if (spec.Required && string.IsNullOrWhiteSpace(text))
             {
                 Error(path, $"{spec.Title} can't be empty.");
                 return;
             }
-            // One whole value in a number setting (T25.3): its range is checked when the step runs.
-            if (spec.Kind == ParamKind.WholeNumber && StepValues.WholeRef(text) is not null)
+            // One whole value in a number, time, choice or on/off setting (T25.3, D-170): what it gives is read when the step runs.
+            if (StepValues.Takes(spec) && SettingReader.HoldsOneThing(spec) && StepValues.WholeRef(text) is not null)
                 return;
             if (spec.Kind == ParamKind.LibraryRef && FlowInputs.NameIn(value) is { } name)
             {

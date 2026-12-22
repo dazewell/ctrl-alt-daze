@@ -189,9 +189,9 @@ public static class ProviderCatalog
         },
         new("process.run", "Run program", Process, TimeSpan.FromSeconds(30),
         [
-            new("path", ParamKind.FilePath, "Program") { Required = true },
-            new("args", ParamKind.TextList, "Arguments") { TakesValues = true, Fill = FillRule.Argument, Help = "One argument per line. A value from an earlier step stays one argument, whatever it holds." },
-            new("cwd", ParamKind.FolderPath, "Start in"),
+            new("path", ParamKind.FilePath, "Program") { Required = true, Fixed = true },
+            new("args", ParamKind.TextList, "Arguments") { Fill = FillRule.Argument, Help = "One argument per line. A value from an earlier step stays one argument, whatever it holds." },
+            new("cwd", ParamKind.FolderPath, "Start in") { Fill = FillRule.Argument },
             new("wait", ParamKind.Boolean, "Wait until it exits") { Default = "true" },
             new("exitCodes", ParamKind.TextList, "Exit codes that mean success") { Default = "0" },
         ])
@@ -203,7 +203,7 @@ public static class ProviderCatalog
         [
             new("target", ParamKind.Text, "File, folder or address")
             {
-                Required = true, TakesValues = true, Fill = FillRule.Target,
+                Required = true, Fill = FillRule.Target,
                 Help = "Opens in the app that handles it, without waiting. A value from an earlier step stays part of the name or address, never a command.",
                 Examples =
                 [
@@ -217,7 +217,7 @@ public static class ProviderCatalog
         { Keywords = "launch website url link document folder default app steam" },
         new("process.close", "Close program", Process, TimeSpan.FromSeconds(30),
         [
-            new("program", ParamKind.Text, "Program") { Required = true, Help = "Its name or path, like Spotify or Spotify.exe. Not running counts as done." },
+            new("program", ParamKind.Text, "Program") { Required = true, Fill = FillRule.Argument, Help = "Its name or path, like Spotify or Spotify.exe. Not running counts as done." },
             new("force", ParamKind.Duration, "End it after")
             {
                 Default = "10s", Help = "It is asked to close first; if it is still there after this long, it is ended (with the programs it started). The step itself gives up after 30 s.",
@@ -225,13 +225,13 @@ public static class ProviderCatalog
         ]),
         new("process.check", "Check program", Process, Short,
         [
-            new("program", ParamKind.Text, "Program") { Required = true, Help = "Its name or path, like Spotify or Spotify.exe." },
+            new("program", ParamKind.Text, "Program") { Required = true, Fill = FillRule.Argument, Help = "Its name or path, like Spotify or Spotify.exe." },
             new("is", ParamKind.Choice, "Is") { Choices = ["running", "notRunning"], Captions = ["Running", "Not running"], Default = "running", Help = WaitUntilHelp },
         ]) { Keywords = "running is" },
         new(PowerShellId, "Run PowerShell", Script, TimeSpan.FromSeconds(60),
             [new("script", ParamKind.MultilineText, "Script")
             {
-                Required = true, Examples = PowerShellExamples,
+                Required = true, Fixed = true, Examples = PowerShellExamples,
                 Help = "Values from earlier steps are not pasted into the script: read them as $env:DAZE_<STEP>_<VALUE>, like $env:DAZE_BT_DEVICE.",
             }])
         {
@@ -242,13 +242,14 @@ public static class ProviderCatalog
             new("url", ParamKind.Text, "Address")
             {
                 Required = true, Examples = [new("Sunshine: close the running app", "https://localhost:47990/api/apps/close")],
-                TakesValues = true, Fill = FillRule.Url,
+                Fill = FillRule.Url,
             },
             new("method", ParamKind.Choice, "Method") { Choices = ["GET", "POST", "PUT", "PATCH", "DELETE"], Default = "GET" },
             new("headers", ParamKind.TextMap, "Headers") { Examples = [new("JSON", "Content-Type: application/json")] },
-            new("body", ParamKind.MultilineText, "Body") { Examples = [new("JSON", "{ \"key\": \"value\" }")] },
+            new("body", ParamKind.MultilineText, "Body") { Fill = FillRule.Body, Examples = [new("JSON", "{ \"key\": \"value\" }")] },
             new("credential", ParamKind.Text, "Sign in with")
             {
+                Fixed = true,
                 Help = "Name of a saved credential; the secret stays in Windows Credential Manager.",
                 Suggest = ParamSuggest.Devices("credentials"),
             },
@@ -265,7 +266,7 @@ public static class ProviderCatalog
         [
             new("bot", ParamKind.Text, "Bot")
             {
-                Required = true, SetsUpTelegram = true, Suggest = ParamSuggest.Devices("credentials"),
+                Required = true, Fixed = true, SetsUpTelegram = true, Suggest = ParamSuggest.Devices("credentials"),
                 Help = "The saved name of your bot's key; Set up Telegram makes it. The key stays in Windows Credential Manager.",
             },
             new("chat", ParamKind.Text, "Chat")
@@ -275,7 +276,7 @@ public static class ProviderCatalog
             },
             new("text", ParamKind.MultilineText, "Message")
             {
-                Required = true, TakesValues = true,
+                Required = true, 
                 Examples = [new("Flow finished", "{@flow} finished at {@time}"), new("What started it", "{@flow} started by {@trigger}")],
             },
             new("silent", ParamKind.Boolean, "Send silently") { Default = "false", Help = "It arrives without a sound." },
@@ -310,7 +311,7 @@ public static class ProviderCatalog
             Ref("device", "Android device", LibraryKind.Android),
             new("address", ParamKind.Text, "Address")
             {
-                Required = true, Help = "Opens in the app that handles it.", TakesValues = true, Fill = FillRule.Url,
+                Required = true, Help = "Opens in the app that handles it.", Fill = FillRule.Url,
                 Examples = [new("A web page", "https://example.com"), new("A YouTube video", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")],
             },
         ])
@@ -419,12 +420,12 @@ public static class ProviderCatalog
         ]),
         new("file.check", "Check file", File, Short,
         [
-            new("path", ParamKind.Text, "File or folder") { Required = true, Help = "A full path; %VARIABLES% work." },
+            new("path", ParamKind.Text, "File or folder") { Required = true, Fill = FillRule.Argument, Help = "A full path; %VARIABLES% work." },
             new("is", ParamKind.Choice, "Is") { Choices = ["exists", "missing"], Captions = ["It exists", "It's missing"], Default = "exists", Help = WaitUntilHelp },
         ]) { Keywords = "folder exists" },
         new("file.space", "Check free space", Drive, Short,
         [
-            new("drive", ParamKind.Text, "Drive or folder") { Default = "C:", Help = "Like C: or D:\\Backups; %VARIABLES% work." },
+            new("drive", ParamKind.Text, "Drive or folder") { Fill = FillRule.Argument, Default = "C:", Help = "Like C: or D:\\Backups; %VARIABLES% work." },
             new("gb", ParamKind.WholeNumber, "Free space (GB)") { Default = "10", Min = 1, Max = 1_000_000 },
             new("is", ParamKind.Choice, "Is") { Choices = ["atLeast", "below"], Captions = ["At least this much is free", "Less is free"], Default = "atLeast", Help = WaitUntilHelp },
         ])
@@ -436,7 +437,7 @@ public static class ProviderCatalog
         [
             new("mac", ParamKind.Text, "Hardware (MAC) address")
             {
-                Required = true, TakesValues = true,
+                Required = true, 
                 Help = "Of the PC or device to wake, like aa:bb:cc:dd:ee:ff (dashes or aabb.ccdd.eeff work too). Sent on every network this PC is connected to. It must be set up to wake on the network.",
                 Examples = [new("With colons", "aa:bb:cc:dd:ee:ff"), new("With dashes", "aa-bb-cc-dd-ee-ff")],
             },
@@ -481,7 +482,7 @@ public static class ProviderCatalog
         [
             new("address", ParamKind.Text, "Address")
             {
-                Required = true, TakesValues = true,
+                Required = true, 
                 Help = "host:port connects to that port, a web address (http:// or https://) asks for the page, a host name alone pings it. Only this one probe is sent.",
                 Examples = [new("A port", "nas:445"), new("A web page", "https://example.com"), new("A ping", "192.168.1.1")],
             },
@@ -511,6 +512,7 @@ public static class ProviderCatalog
             },
             new("program", ParamKind.Text, "Send to")
             {
+                Fill = FillRule.Argument,
                 Help = "Empty = the app in front. A program's name, like Teams or Teams.exe, brings its window to the front first.",
             },
         ])
@@ -531,7 +533,7 @@ public static class ProviderCatalog
             },
             new(PowerAfter.Param, ParamKind.Text, "After")
             {
-                Default = "0", TakesValues = true,
+                Default = "0", 
                 Help = "0 = now; else like 30m, 1h, 1h30m or 2 hours, up to 24 hours. Cancel or Off stops a timer that is set. "
                     + "A value works too, like the answer of an Ask step with your own choices.",
                 Examples = [new("In an hour", "1h"), new("The answer of an Ask step", "{ask.answer}"), new("Stop the timer", "cancel")],
@@ -581,11 +583,11 @@ public static class ProviderCatalog
             new("to", ParamKind.Text, "To") { Help = "Like 22:30. Earlier than From = past midnight." },
             new("is", ParamKind.Choice, "Is") { Choices = ["inside", "outside"], Captions = ["Now is in this time", "Now is outside it"], Default = "inside", Help = "Fails when it isn't. To wait until it is, set Try again and Wait between tries." },
         ]) { Keywords = "time of day weekday weekend night morning hours schedule" },
-        new("wait", "Wait", Wait, TimeSpan.FromHours(1),
+        new(WaitId, "Wait", Wait, TimeSpan.FromHours(1),
             [new("duration", ParamKind.Duration, "How long") { Required = true }]),
         new("notify", "Show message", Message, Short,
         [
-            new("text", ParamKind.Text, "Message") { Required = true, TakesValues = true },
+            new("text", ParamKind.Text, "Message") { Required = true },
             new("sound", ParamKind.Boolean, "Play the notification sound") { Default = "true" },
         ]),
         // T23.7 (DESIGN §9): one composed text, set once per run, that several later steps use as {id.text}. Not a variable.
@@ -593,7 +595,7 @@ public static class ProviderCatalog
         [
             new(StepValues.MakeTextParam, ParamKind.MultilineText, "Text")
             {
-                Required = true, TakesValues = true,
+                Required = true, 
                 Help = "Put values from earlier steps together once; later steps use the result as one value.",
                 Examples = [new("A device and the time", "{bt.device} at {@time}")],
             },
@@ -607,7 +609,7 @@ public static class ProviderCatalog
         [
             new("text", ParamKind.MultilineText, "Text")
             {
-                Required = true, TakesValues = true, LongText = true,
+                Required = true, LongText = true,
                 Help = "The text to take a part of, usually a value from an earlier step, like a web answer. Up to 64 KB.",
                 Examples = [new("A web answer", "{web.body}")],
             },
@@ -620,13 +622,13 @@ public static class ProviderCatalog
             },
             new("find", ParamKind.Text, "Look for")
             {
-                TakesValues = true,
+                
                 Help = "A field like data.items[0].name; a pattern (its first group, else the whole match); the text before the part you want; or a line number, starting at 1.",
                 Examples = [new("A JSON field", "data.items[0].name"), new("A number", "(\\d+)"), new("A line", "2")],
             },
             new("until", ParamKind.Text, "Up to")
             {
-                TakesValues = true,
+                
                 Help = "For \"between two texts\": the text after the part you want. Empty = to the end. Upper and lower case count.",
                 Examples = [new("Between tags", "</b>")],
             },
@@ -644,7 +646,7 @@ public static class ProviderCatalog
         [
             new("value", ParamKind.Text, "Value")
             {
-                TakesValues = true,
+                
                 Help = "What to check, usually a value from an earlier step. Spaces at the ends don't count.",
                 Examples = [new("An answer", "{ask.answer}"), new("A web status", "{web.status}")],
             },
@@ -655,7 +657,7 @@ public static class ProviderCatalog
                 Default = "is",
                 Help = "Fails when it isn't, so a link for \"if it fails\" is the else. Numbers compare as numbers (5 is 5.0); at least and below need numbers.",
             },
-            new("to", ParamKind.Text, "To") { TakesValues = true, Help = "What to compare with. Not used by Is empty and Isn't empty." },
+            new("to", ParamKind.Text, "To") { Help = "What to compare with. Not used by Is empty and Isn't empty." },
             new("ignoreCase", ParamKind.Boolean, "Ignore upper and lower case") { Default = "true" },
         ])
         { Keywords = "if compare equal condition branch text number answer status contains" },
@@ -674,16 +676,17 @@ public static class ProviderCatalog
         [
             new("flow", ParamKind.Text, "Flow")
             {
-                Required = true, Suggest = ParamSuggest.Config(ParamSuggest.Flows), RefersTo = ConfigRef.Flow,
+                Required = true, Suggest = ParamSuggest.Config(ParamSuggest.Flows), RefersTo = ConfigRef.Flow, Fixed = true,
             },
             new("wait", ParamKind.Boolean, "Wait for it to finish")
             {
-                Default = "true",
+                Fixed = true, Default = "true",
                 Help = "On: steps after this wait for it, and its result decides what runs next. Off: it starts on its own, and this flow carries on at once.",
             },
             // Input name → a Library key of that input's kind, or this flow's own $name (D-064); missing = its default.
             new(FlowInputs.Param, ParamKind.TextMap, "Inputs")
             {
+                Fixed = true, // each entry is checked and filled against the called flow's input (CheckPassedInputs, CallAsync)
                 Help = "Which device each of its inputs gets. Inputs not given use that flow's defaults.",
                 Examples = [new("Another device", "output: sony")],
             },
@@ -708,10 +711,10 @@ public static class ProviderCatalog
         [
             new("items", ParamKind.TextList, "Flows")
             {
-                Required = true, Ordered = true, Suggest = ParamSuggest.Config(ParamSuggest.Flows), RefersTo = ConfigRef.Flow,
+                Required = true, Ordered = true, Suggest = ParamSuggest.Config(ParamSuggest.Flows), RefersTo = ConfigRef.Flow, Fixed = true,
                 Help = "1 to 12 flows, in menu order. Keys 1 to 9 pick the first nine.",
             },
-            new("title", ParamKind.Text, "Title") { TakesValues = true, Help = "Empty = this flow's name." },
+            new("title", ParamKind.Text, "Title") { Help = "Empty = this flow's name." },
             new("layout", ParamKind.Choice, "Layout") { Choices = ["list", "grid"], Captions = ["List", "Grid"], Default = "list" },
             new("size", ParamKind.Choice, "Size")
             {
@@ -723,7 +726,7 @@ public static class ProviderCatalog
             },
             new("wait", ParamKind.Boolean, "Wait for it to finish")
             {
-                Default = "false",
+                Fixed = true, Default = "false",
                 Help = "On: this step waits for the picked flow and takes its result. Off: the picked flow starts on its own.",
             },
         ])
@@ -735,10 +738,10 @@ public static class ProviderCatalog
         [
             new("mode", ParamKind.Choice, "Kind")
             {
-                Choices = [Prompts.Confirm, Prompts.Choose], Captions = ["Yes or No", "Choose"], Default = Prompts.Confirm,
+                Fixed = true, Choices = [Prompts.Confirm, Prompts.Choose], Captions = ["Yes or No", "Choose"], Default = Prompts.Confirm,
                 Help = "Yes or No: Yes goes on, No fails the step (a \"when it fails\" branch can follow). Choose: pick one of 2 to 12 answers.",
             },
-            new("question", ParamKind.Text, "Question") { Required = true, TakesValues = true },
+            new("question", ParamKind.Text, "Question") { Required = true },
             new("choices", ParamKind.TextList, "Answers")
             {
                 Ordered = true, Help = "Choose only: 2 to 12 answers, in order. Keys 1 to 9 pick the first nine.",
@@ -770,10 +773,10 @@ public static class ProviderCatalog
         [
             new("kind", ParamKind.Choice, "Pick")
             {
-                Choices = [.. PickResults.KindWords], Captions = ["Audio device", "Bluetooth device", "Screen layout", "Android device", "Bound device"],
+                Fixed = true, Choices = [.. PickResults.KindWords], Captions = ["Audio device", "Bluetooth device", "Screen layout", "Android device", "Bound device"],
                 Default = "audio", Help = "Lists your Library's items of this kind. Later steps can use the one picked.",
             },
-            new("question", ParamKind.Text, "Question") { TakesValues = true, Help = "Empty = \"Pick an audio device\" (or the kind you chose)." },
+            new("question", ParamKind.Text, "Question") { Help = "Empty = \"Pick an audio device\" (or the kind you chose)." },
             new("timeout", ParamKind.Duration, "Wait")
             {
                 Default = "30s", Help = "5 s to 10 min for an answer.",
@@ -785,7 +788,7 @@ public static class ProviderCatalog
             },
             new("default", ParamKind.Text, "Default")
             {
-                LibraryFrom = "kind", Help = "The Library item to use when nobody answers, and the one shown first.",
+                Fixed = true, LibraryFrom = "kind", Help = "The Library item to use when nobody answers, and the one shown first.",
             },
         ])
         {
@@ -796,12 +799,12 @@ public static class ProviderCatalog
         [
             new("mode", ParamKind.Choice, "Stop")
             {
-                Choices = ["quiet", "failed"], Captions = ["Quietly", "As failed"], Default = "quiet",
+                Fixed = true, Choices = ["quiet", "failed"], Captions = ["Quietly", "As failed"], Default = "quiet",
                 Help = "Quietly: nothing is shown and it isn't a problem. As failed: the flow counts as not finished, with your message.",
             },
             new("message", ParamKind.Text, "Message")
             {
-                TakesValues = true, Help = "Shown in the run's history, and as the reason when it stops as failed.",
+                Help = "Shown in the run's history, and as the reason when it stops as failed.",
                 Examples = [new("Say why", "Not at home")],
             },
         ])
@@ -809,6 +812,9 @@ public static class ProviderCatalog
             Keywords = "guard end exit quit cancel abort halt return only if",
         },
     ];
+
+    /// <summary>The <c>wait</c> step type; its time limit follows its length (D-170).</summary>
+    public const string WaitId = "wait";
 
     /// <summary>The <c>flow.stop</c> step type (T24.1, D-133).</summary>
     public const string StopFlowId = "flow.stop";

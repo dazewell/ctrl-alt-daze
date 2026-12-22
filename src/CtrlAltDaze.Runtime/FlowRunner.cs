@@ -302,15 +302,30 @@ public sealed class FlowRunner
         if (unpicked is not null) // a device setting never falls back (D-117, D-130): the step fails
             return new(StepResult.Failed, 1, NotGiven(flow, unpicked, scope.NotRun), TimeSpan.Zero, offset, retries);
         var descriptor = _catalog.FirstOrDefault(d => d.Id == node.Step);
+        // A number, time, choice or on/off that came from a value: read as people write it, or the step fails saying why (D-170).
+        if (!DryRun && descriptor is not null)
+        {
+            node = StepValues.Settle(written, node, descriptor, out var misfit);
+            if (misfit is not null)
+                return Done(StepResult.Failed, 1, misfit);
+        }
         var waits = Flows is not null && node.Step == ProviderCatalog.RunFlowId && !IsOff(node, "wait");
         IStepProvider? provider = null;
         if (descriptor is null || (!waits && !_providers.TryGetValue(node.Step, out provider)))
             return new(StepResult.Failed, 1, $"This version can't run \"{node.Step}\" steps.", TimeSpan.Zero, offset, retries);
 
         var timeout = node.Timeout ?? descriptor.DefaultTimeout;
+        // A Wait with no time limit of its own lasts as long as it says (D-170): a value can ask for more than the default hour.
+        if (node.Step == ProviderCatalog.WaitId && node.Timeout is null && node.With.TryGetValue("duration", out var length)
+            && length is ScalarParam { Text: var span } && Duration.TryParse(span, out var asked) && asked >= timeout)
+        {
+            if (asked > ConfigValidator.MaxDuration)
+                return Done(StepResult.Failed, 1, "A wait is at most 24 hours.");
+            timeout = asked + TimeSpan.FromMinutes(1);
+        }
         // Repeat (T27.6, D-151): read after values were filled, with the validator's own reader.
         var repeat = new FlowRepeat.Plan(1, true, TimeSpan.Zero);
-        if (waits)
+        if (waits && !(DryRun && FlowRepeat.TakesValues(written))) // a dry run knows no values: one round shows what would run
         {
             if (FlowRepeat.Read(node, out var repeatProblem) is not { } plan)
                 return new(StepResult.Failed, 1, repeatProblem, TimeSpan.Zero, offset, retries);
@@ -439,6 +454,8 @@ public sealed class FlowRunner
         ScalarParam { Text: var text } when spec is not null && StepValues.Takes(spec) => new ScalarParam(StepValues.Describe(flow, text, _catalog)),
         ListParam list when spec is not null && StepValues.TakesItems(spec) => new ListParam(new ValueList<ParamValue>(list.Items.Select(i =>
             i is ScalarParam { Text: var item } ? new ScalarParam(StepValues.Describe(flow, item, _catalog)) : i))),
+        MapParam map when spec is not null && StepValues.TakesItems(spec) => new MapParam(new(map.Entries.Select(e => KeyValuePair.Create(e.Key,
+            e.Value is ScalarParam { Text: var entry } ? new ScalarParam(StepValues.Describe(flow, entry, _catalog)) : e.Value)))),
         _ => setting,
     };
 

@@ -90,6 +90,66 @@ public sealed class PromptRunTests : IDisposable
         Assert.Equal("0", _presenter.Shown[0].LastPickedFlowId); // the default is focused first
     }
 
+    /// <summary>The proof of D-170: a menu of the person's own times sets how long a Wait step lasts.</summary>
+    [Fact]
+    public async Task AMenuOfTimesSetsAWaitStep()
+    {
+        _presenter.Script = r => new(r.Items[1].FlowId, MenuCloseReason.Picked);
+        var waited = "";
+        var runner = new FlowRunner([new PromptProvider(_presenter), new Recorder("wait", c => waited = ((ScalarParam)c.Node.With["duration"]).Text)], _time);
+        var loaded = Load("""
+            flows:
+              f:
+                nodes:
+                  - { id: q, step: prompt.ask, with: { mode: choose, question: How long?, choices: [10 min, 2 hours, 90] } }
+                  - { id: w, step: wait, with: { duration: "{q.answer}" }, after: [q] }
+            """);
+
+        var result = await Bound(runner.RunAsync(loaded.Flow, loaded.Library, [], TestContext.Current.CancellationToken));
+
+        Assert.Equal(FlowOutcome.Succeeded, result.Outcome);
+        Assert.Equal("2h", waited);
+    }
+
+    [Fact]
+    public async Task AWaitLongerThanTheDefaultLimitIsntCutShort()
+    {
+        var runner = new FlowRunner([new Pause(_time)], _time);
+        var loaded = Load("""
+            flows:
+              f:
+                nodes:
+                  - { id: w, step: wait, with: { duration: 2h } }
+            """);
+
+        var run = runner.RunAsync(loaded.Flow, loaded.Library, [], TestContext.Current.CancellationToken);
+        await _time.WaitForTimerAsync();
+        await _time.WaitForTimerAsync();
+        _time.Advance(TimeSpan.FromHours(2));
+
+        Assert.Equal(FlowOutcome.Succeeded, (await Bound(run)).Outcome);
+    }
+
+    [Fact]
+    public async Task AnAnswerThatDoesntFitFailsTheStepBeforeItRuns()
+    {
+        _presenter.Script = r => new(r.Items[1].FlowId, MenuCloseReason.Picked);
+        var ran = false;
+        var runner = new FlowRunner([new PromptProvider(_presenter), new Recorder("wait", _ => ran = true)], _time);
+        var loaded = Load("""
+            flows:
+              f:
+                nodes:
+                  - { id: q, step: prompt.ask, with: { mode: choose, question: How long?, choices: [1h, Later] } }
+                  - { id: w, step: wait, with: { duration: "{q.answer}" }, after: [q] }
+            """);
+
+        var result = await Bound(runner.RunAsync(loaded.Flow, loaded.Library, [], TestContext.Current.CancellationToken));
+
+        Assert.False(ran);
+        Assert.Equal("The value for How long isn't a time like 30s, 5m, 1h30m or 2 hours.", Node(result, "w").Error);
+    }
+
     [Fact]
     public async Task NoAnswerStopsByDefaultWithTheNote()
     {
@@ -271,6 +331,15 @@ public sealed class PromptRunTests : IDisposable
         var plain = new FlowLauncher(Runner()); // no StartPrompts: the default, never a stuck "$output"
         Assert.Equal(FlowOutcome.Succeeded, (await Bound(plain.TriggerAsync(flow, Load(Asked).Library, "Tray")))!.Outcome);
         Assert.Equal(["technics", "technics"], _devices);
+    }
+
+    /// <summary>The real Wait's pause, which lives in Providers.</summary>
+    private sealed class Pause(TimeProvider time) : IStepProvider
+    {
+        public string Id => "wait";
+
+        public Task ExecuteAsync(StepContext context, CancellationToken cancellationToken) =>
+            Task.Delay(Duration.TryParse(((ScalarParam)context.Node.With["duration"]).Text, out var d) ? d : default, time, cancellationToken);
     }
 
     internal sealed class Recorder(string id, Action<StepContext> run) : IStepProvider

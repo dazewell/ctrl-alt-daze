@@ -10,6 +10,9 @@ namespace CtrlAltDaze.Providers;
 /// </summary>
 public static class StepParams
 {
+    /// <summary>A path or program name with <c>%VAR%</c> expanded in the written text only, never in a value filled into it (D-129, D-170).</summary>
+    public static string Expand(string text) => StepValues.Unguard(Environment.ExpandEnvironmentVariables(text));
+
     public static string? Text(this StepContext context, string name)
     {
         if (context.Node.With.TryGetValue(name, out var value) && value is ScalarParam scalar)

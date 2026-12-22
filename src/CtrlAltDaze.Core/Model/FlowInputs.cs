@@ -7,7 +7,7 @@ public static class FlowInputs
     public const string Param = "inputs";
 
     /// <summary>How a text input's passed text is read (T23.7): text that takes values, on several lines.</summary>
-    public static Catalog.ParamSpec TextSpec(string label) => new(Param, Catalog.ParamKind.MultilineText, label) { TakesValues = true };
+    public static Catalog.ParamSpec TextSpec(string label) => new(Param, Catalog.ParamKind.MultilineText, label);
 
     /// <summary>The input a setting names (<c>$output</c> → "output"), or null for a plain value.</summary>
     public static string? NameIn(ParamValue value) =>

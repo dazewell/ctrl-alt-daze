@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace CtrlAltDaze.Core.Model;
 
 /// <summary>
@@ -46,14 +44,6 @@ public static class PowerAfter
     private static readonly string[] CancelWords = ["cancel", "off", "stop", "none", "never"];
     private static readonly string[] NowWords = ["now", "0"];
 
-    // Longest first, so "minutes" is replaced before "min" and "m".
-    private static readonly (string Word, string Unit)[] Words =
-    [
-        ("hours", "h"), ("hour", "h"), ("hrs", "h"), ("hr", "h"),
-        ("minutes", "m"), ("minute", "m"), ("mins", "m"), ("min", "m"),
-        ("seconds", "s"), ("second", "s"), ("secs", "s"), ("sec", "s"),
-    ];
-
     /// <summary>
     /// Reads <paramref name="text"/>: true with <paramref name="delay"/> null for cancel, else the delay (0 = now). False with a
     /// sentence that never repeats the text (it may come from a Sensitive value).
@@ -75,7 +65,7 @@ public static class PowerAfter
             delay = TimeSpan.Zero;
             return true;
         }
-        if (!TryDuration(t, out var value))
+        if (!Duration.TryReadLoose(t, out var value))
         {
             problem = "After isn't a time like 30m, 1h, 1h30m or 2 hours (or Cancel).";
             return false;
@@ -87,32 +77,5 @@ public static class PowerAfter
         }
         delay = value;
         return true;
-    }
-
-    private static bool TryDuration(string t, out TimeSpan value)
-    {
-        value = TimeSpan.Zero;
-        var compact = t.Replace(" ", "", StringComparison.Ordinal);
-        // A bare number is minutes ("90").
-        if (compact.All(char.IsAsciiDigit))
-        {
-            if (!int.TryParse(compact, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes))
-                return false;
-            value = TimeSpan.FromMinutes(minutes);
-            return true;
-        }
-        foreach (var (word, unit) in Words)
-            compact = compact.Replace(word, unit, StringComparison.Ordinal);
-        // One decimal amount with one unit ("1.5h", "2,5h").
-        var last = compact[^1];
-        if (last is 'h' or 'm' && compact[..^1].Replace(',', '.') is var number && number.Contains('.', StringComparison.Ordinal)
-            && double.TryParse(number, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount))
-        {
-            if (amount < 0 || amount > Max.TotalHours * 60)
-                return false;
-            value = last == 'h' ? TimeSpan.FromHours(amount) : TimeSpan.FromMinutes(amount);
-            return true;
-        }
-        return Duration.TryParse(compact, out value);
     }
 }

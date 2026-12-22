@@ -46,7 +46,8 @@ public static class StepDefaults
         var descriptor = catalog.FirstOrDefault(d => d.Id == step.Step);
         var resolved = StepSettings.Resolve(step, descriptor, typeDefault);
         // An unknown step type has no timeout to resolve; leave it for the runner to fail with its own message.
-        return descriptor is null && step.Timeout is null && typeDefault?.Timeout is null
+        // Nor has a Wait with no limit of its own: it lasts as long as it says, which may come from a value (D-170).
+        return (descriptor is null || step.Step == ProviderCatalog.WaitId) && step.Timeout is null && typeDefault?.Timeout is null
             ? step with { RetryCount = resolved.RetryCount, RetryDelay = resolved.RetryDelay, OnFailure = resolved.OnFailure, Only = resolved.Only }
             : step with { Timeout = resolved.Timeout, RetryCount = resolved.RetryCount, RetryDelay = resolved.RetryDelay, OnFailure = resolved.OnFailure, Only = resolved.Only };
     }

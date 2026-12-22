@@ -14,6 +14,21 @@ public static class Prompts
 
     public const string Confirm = "confirm", Choose = "choose";
 
+    /// <summary>The value an Ask gives: the answer chosen.</summary>
+    public const string AnswerValue = "answer";
+
+    /// <summary>Every answer this Ask can give, when all are written; null when one comes from a value. Yes or No fails on No, so later steps see Yes.</summary>
+    public static IReadOnlyList<string>? KnownAnswers(StepNode ask)
+    {
+        ArgumentNullException.ThrowIfNull(ask);
+        if (!ask.With.TryGetValue("mode", out var mode) || mode is not ScalarParam { Text: var kind } || kind.Trim() != Choose)
+            return ["Yes"];
+        if (!ask.With.TryGetValue("choices", out var value) || value is not ListParam list)
+            return null;
+        List<string> answers = [.. list.Items.OfType<ScalarParam>().Select(i => i.Text.Trim()).Where(t => t.Length > 0)];
+        return answers.Count == 0 || answers.Any(a => StepValues.Parse(a).Count > 0) ? null : answers;
+    }
+
     /// <summary>A choose prompt lists 2 to this many labels (the flow menu's own limit).</summary>
     public const int MaxChoices = 12;
 

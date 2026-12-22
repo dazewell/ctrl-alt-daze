@@ -2207,3 +2207,16 @@ Status: accepted (user, 2026-12-20: the Flow panel's icon beside "Name" looked o
 - Why not: no label (step header style; the label helps), a custom "label beside" control (not Fluent), one "Add…"
   menu for shortcut/schedule/event (hides the choices; kept the stacked links, §5.4).
 - Revisit if: the step inspector moves to §5.10 too (it still uses `InspectorSection` margins).
+
+## D-170 · 2026-12-22 · Any setting can use a value: `Fixed` marks the exceptions
+User (2026-12-22): approved the v2 plan end to end; "v2 means all new configs", so no migration. Supersedes D-146's number-only rule and D-129's opt-in `TakesValues`.
+**Decision:** a setting takes values unless its `ParamSpec` is `Fixed`, so a new step gets them without asking. Text fills anywhere; a number,
+time, choice or on/off holds one whole `{step.value|fallback}`; list items and header values fill one by one, and a list item that is one whole
+value gives one item per line (never a program argument). `StepValues.Settle` reads what came out the way people write it (`SettingReader`:
+"Shut down", "yes", "2 hours", a bare number = minutes) into the stored form, so providers keep one strict reader. A misfit fails the step with a
+sentence that never repeats the value (D-014).
+- **Fixed on purpose:** the program to run, scripts, saved keys, which flow runs, and words that change a step's shape (Wait for it, a Pick's kind).
+  Rejected: values everywhere (a web answer could decide what runs on the PC).
+- **Injection:** a value in JSON written as a request body is escaped as string content; paths and program names never expand `%VAR%` from a value.
+- **Known answers are checked before the run:** an Ask's written answers are read against the setting; only a misfit warns.
+- **Wait** with no time limit of its own lasts as long as it says (up to 24 h); the 1 h default would cut a longer value short.

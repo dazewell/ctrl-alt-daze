@@ -11,7 +11,7 @@ public sealed class ValueTextTests
     {
         "bluetooth.connect" => d with { Values = [new("device", ValueKind.Device, "Device") { Library = LibraryKind.Bluetooth, Help = "The device it connected" }] },
         "power.battery" => d with { Values = [new("percent", ValueKind.Number, "Battery")] },
-        "notify" => d with { Params = [.. d.Params.Select(p => p.Name == "text" ? p with { TakesValues = true } : p)] },
+        "notify" => d with { Params = [.. d.Params.Select(p => p.Name == "text" ? p with { Fixed = false } : p)] },
         _ => d,
     }));
 

@@ -16,7 +16,7 @@ public class StepValuesTests
         "power.battery" => d with { Values = [new("percent", ValueKind.Number, "Battery (%)")] },
         "script.powershell" => d with { Values = [new("exitCode", ValueKind.Number, "Exit code") { OnFailure = true }] },
         "prompt.pick" => d with { Values = [new("device", ValueKind.Device, "Device")] },
-        "notify" => d with { Params = [.. d.Params.Select(p => p.Name == "text" ? p with { TakesValues = true } : p)] },
+        "notify" => d with { Params = [.. d.Params.Select(p => p.Name == "text" ? p with { Fixed = false } : p)] },
         _ => d,
     }));
 
@@ -312,7 +312,7 @@ public class StepValuesTests
     public void AReferenceInADeviceSettingIsOneError()
     {
         var yaml = Yaml(Bt + "      - { id: x, step: audio.setDefault, after: [bt], with: { device: \"{bt.device}\" } }\n");
-        Assert.Equal("Values from earlier steps only go in text settings; Audio device can't use {bt.device}.", Only(yaml, Severity.Error).Message);
+        Assert.Equal("Audio device needs a device: pick one under \"From earlier steps\" instead of {bt.device}.", Only(yaml, Severity.Error).Message);
     }
 
     [Fact]
@@ -356,10 +356,10 @@ public class StepValuesTests
     }
 
     [Fact]
-    public void TheCompiledInCatalogMarksOnlyTextSettings()
+    public void EverySettingThatIsntFixedOrADeviceTakesValues()
     {
-        foreach (var spec in ProviderCatalog.All.SelectMany(d => d.Params).Where(p => p.TakesValues))
-            Assert.True(StepValues.Takes(spec) || StepValues.TakesItems(spec), spec.Name);
+        foreach (var spec in ProviderCatalog.All.SelectMany(d => d.Params))
+            Assert.Equal(!spec.Fixed && spec.Kind != ParamKind.LibraryRef, StepValues.Takes(spec) || StepValues.TakesItems(spec));
         foreach (var value in ProviderCatalog.All.SelectMany(d => d.Values))
             Assert.Matches("^[a-z][A-Za-z0-9]*$", value.Name);
     }
