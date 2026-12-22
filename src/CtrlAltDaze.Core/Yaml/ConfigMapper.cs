@@ -101,6 +101,7 @@ public static class ConfigMapper
             Kind = i.Value.Kind is { } kind ? EnumText(kind) : TextInputKind,
             Name = i.Value.Label == i.Key ? null : i.Value.Label,
             Default = i.Value.Default,
+            Choices = i.Value.Choices.Count == 0 ? null : new ParamDocument(new ListParam([.. i.Value.Choices.Select(c => (ParamValue)new ScalarParam(c))])),
             Ask = i.Value.Ask ? "true" : null,
             Timeout = i.Value.Ask && i.Value.Timeout is { } timeout ? Duration.Format(timeout) : null,
             OnTimeout = i.Value.Ask && !string.IsNullOrEmpty(i.Value.OnTimeout) ? i.Value.OnTimeout : null,
@@ -469,23 +470,24 @@ public static class ConfigMapper
             var inputs = new List<KeyValuePair<string, FlowInput>>();
             foreach (var (name, item) in document ?? [])
             {
+                TimeSpan? timeout = null;
+                if (item?.Timeout is { } written)
+                {
+                    if (Duration.TryParse(written, out var span))
+                        timeout = span;
+                    else
+                        Error($"{path}.{name}.timeout", $"\"{written}\" isn't a duration (like 30s, 2m).");
+                }
+                ValueList<string> choices = item?.Choices?.ToValue() is { } list ? [.. Texts(list).Select(t => t?.Trim() ?? "")] : [];
                 if (item?.Kind is null)
                     Error($"{path}.{name}.kind", "Say what kind of device it takes (kind: audio, bluetooth, bound, android or display), or kind: text.");
                 else if (item.Kind.Trim() == TextInputKind)
                     inputs.Add(KeyValuePair.Create(name, new FlowInput(null, string.IsNullOrWhiteSpace(item.Name) ? name : item.Name,
-                        item.Default ?? "", Bool(item.Ask, $"{path}.{name}.ask", false))));
+                        item.Default ?? "", Bool(item.Ask, $"{path}.{name}.ask", false), timeout, item.OnTimeout?.Trim() ?? "") { Choices = choices }));
                 else if (TryEnum(item.Kind, $"{path}.{name}.kind", LibraryKind.Audio, out var kind))
                 {
-                    TimeSpan? timeout = null;
-                    if (item.Timeout is { } written)
-                    {
-                        if (Duration.TryParse(written, out var span))
-                            timeout = span;
-                        else
-                            Error($"{path}.{name}.timeout", $"\"{written}\" isn't a duration (like 30s, 2m).");
-                    }
                     inputs.Add(KeyValuePair.Create(name, new FlowInput(kind, string.IsNullOrWhiteSpace(item.Name) ? name : item.Name,
-                        item.Default?.Trim() ?? "", Bool(item.Ask, $"{path}.{name}.ask", false), timeout, item.OnTimeout?.Trim() ?? "")));
+                        item.Default?.Trim() ?? "", Bool(item.Ask, $"{path}.{name}.ask", false), timeout, item.OnTimeout?.Trim() ?? "") { Choices = choices }));
                 }
             }
             return new(inputs);

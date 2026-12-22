@@ -96,16 +96,16 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
 
     /// <summary>"Output": what the editor and messages call it; commits on leaving the box.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(AutomationName), nameof(RemoveName), nameof(DefaultName), nameof(AskName))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(AutomationName), nameof(RemoveName), nameof(DefaultName), nameof(AskName), nameof(ChoicesName))]
     public partial string Label { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsText), nameof(IsDevice))]
+    [NotifyPropertyChangedFor(nameof(IsText), nameof(IsDevice), nameof(ShowsChoices))]
     public partial int KindIndex { get; set; }
 
     public override LibraryKind Kind => Kinds[Math.Clamp(KindIndex, 0, Kinds.Length - 1)];
 
-    /// <summary>A text input (T23.7): a default text box instead of the device picker, and no "Ask me".</summary>
+    /// <summary>A text input (T23.7): a default text box instead of the device picker; it asks with answers of its own.</summary>
     public bool IsText => KindIndex == TextIndex;
 
     public bool IsDevice => !IsText;
@@ -116,8 +116,20 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
 
     public string DefaultTextName => $"{Title}: default text";
 
-    /// <summary>"Ask me when it runs" (D-107): a prompt offers the Library items of the kind before each run.</summary>
+    /// <summary>A text input's answers, one per line, written like an Ask's ("1 hour = 1h"). Commits on leaving the box.</summary>
     [ObservableProperty]
+    public partial string ChoicesText { get; set; } = "";
+
+    /// <summary>They matter only when it asks; ones that are set never hide.</summary>
+    public bool ShowsChoices => IsText && (Ask || ChoicesText.Length > 0);
+
+    public string ChoicesName => $"{Title}: answers";
+
+    public static string ChoicesHelp => "One per line, 2 to 12. \"1 hour = 1h\" shows 1 hour and gives 1h.";
+
+    /// <summary>"Ask me when it runs" (D-107): a prompt offers the Library items of the kind, or a text's answers, before each run.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsChoices))]
     public partial bool Ask { get; set; }
 
     /// <summary>Seconds to wait for an answer (5 s to 10 min).</summary>
@@ -159,6 +171,8 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
             Label = input.Label;
             KindIndex = input.Kind is { } kind ? Math.Max(0, Array.IndexOf(Kinds, kind)) : TextIndex;
             TextDefault = input.IsText ? input.Default : "";
+            ChoicesText = string.Join('\n', input.Choices);
+            OnPropertyChanged(nameof(ShowsChoices));
             OnPropertyChanged(nameof(DefaultPlaceholder));
             Ask = input.Ask;
             TimeoutSeconds = (input.Timeout ?? Prompts.DefaultTimeout).TotalSeconds;
@@ -198,6 +212,13 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
     {
         if (!Loading && value >= 0 && value <= TextIndex)
             _owner.SetInputKind(Name, value == TextIndex ? null : Kinds[value]);
+    }
+
+    /// <summary>A TextBox gives its lines with <c>\r</c>.</summary>
+    partial void OnChoicesTextChanged(string value)
+    {
+        if (!Loading && IsText)
+            _owner.SetInputChoices(Name, value.ReplaceLineEndings("\n"));
     }
 
     partial void OnTextDefaultChanged(string value)

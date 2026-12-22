@@ -1155,8 +1155,14 @@
                                     <HyperlinkButton Content="Bind devices in Library › Bound devices" Click="OnBindDevices" Tag="{x:Bind}"
                                                      AutomationProperties.Name="Bind devices in Library, Bound devices" />
                                 </StackPanel>
-                                <ToggleSwitch Visibility="{x:Bind IsDevice, Mode=OneWay}" Header="Ask me when it runs" IsOn="{x:Bind Ask, Mode=TwoWay}" OnContent="Yes" OffContent="No"
+                                <ToggleSwitch Header="Ask me when it runs" IsOn="{x:Bind Ask, Mode=TwoWay}" OnContent="Yes" OffContent="No"
                                               AutomationProperties.Name="{x:Bind AskName, Mode=OneWay}" />
+                                <StackPanel Spacing="4" Visibility="{x:Bind ShowsChoices, Mode=OneWay}">
+                                    <TextBox Header="Answers" Text="{x:Bind ChoicesText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="64" MaxHeight="176"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             AutomationProperties.Name="{x:Bind ChoicesName, Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind vmi:FlowInputViewModel.ChoicesHelp}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                                </StackPanel>
                                 <StackPanel Spacing="8" Visibility="{x:Bind Ask, Mode=OneWay}">
                                     <NumberBox Value="{x:Bind TimeoutSeconds, Mode=TwoWay}" Minimum="5" Maximum="600" SpinButtonPlacementMode="Compact"
                                                Header="Seconds to wait for an answer" AutomationProperties.Name="Seconds to wait" />

@@ -560,9 +560,11 @@ public static class StepValues
             ? Find(flow, s, d, r.Value, flows, catalog)?.Kind ?? ValueKind.Text : ValueKind.Text,
     };
 
-    /// <summary>Every text a reference can give, when that is known before the run: an Ask's written answers. Null = not known.</summary>
+    /// <summary>Every text a reference can give, when that is known before the run: an Ask's written answers, or a text input's own (D-176) and its default. Null = not known.</summary>
     private static IReadOnlyList<string>? KnownAnswers(Flow flow, ValueRef r) =>
-        r.Source == ValueSource.Step && flow.FindNode(r.Name) is StepNode { Step: ProviderCatalog.PromptAskId } ask && r.Value is Prompts.AnswerValue or Prompts.AnswerTextValue
+        r.Source == ValueSource.Input && flow.Inputs.TryGetValue(r.Name, out var input) && input is { IsText: true, Choices.Count: > 0 }
+            ? [.. input.Answers.Select(a => a.Value).Append(input.Default)]
+        : r.Source == ValueSource.Step && flow.FindNode(r.Name) is StepNode { Step: ProviderCatalog.PromptAskId } ask && r.Value is Prompts.AnswerValue or Prompts.AnswerTextValue
             ? Prompts.KnownAnswers(flow, ask, r.Value) : null;
 
     /// <summary>Whether the reference names something real (so outside a setting that takes values it is worth a word).</summary>

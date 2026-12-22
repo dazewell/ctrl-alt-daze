@@ -136,7 +136,7 @@ public sealed class TextValuesTests
     }
 
     [Fact]
-    public void ATextInputCantFillADeviceSettingNorBeAsked()
+    public void ATextInputCantFillADeviceSettingNorAskWithNoAnswers()
     {
         var problems = Problems(Caller("      - { id: bt, step: bluetooth.connect, with: { device: $note } }", """
                 inputs:
@@ -146,7 +146,42 @@ public sealed class TextValuesTests
 
         Assert.Contains(problems, p => p.Severity == Severity.Error && p.Path == "flows.caller.nodes.bt.with.device"
             && p.Message.StartsWith("Note is text; this setting needs a Bluetooth device", StringComparison.Ordinal));
-        Assert.Contains(problems, p => p.Severity == Severity.Error && p.Path == "flows.caller.inputs.note.ask");
+        Assert.Contains(problems, p => p.Severity == Severity.Error && p.Path == "flows.caller.inputs.note.choices" && p.Message == "Note: Choose needs 2 to 12 answers.");
+    }
+
+    /// <summary>D-176: a text input asks with answers of its own, written like an Ask's.</summary>
+    [Fact]
+    public void ATextInputAsksWithItsAnswers()
+    {
+        const string yaml = """
+            flows:
+              f:
+                inputs:
+                  time: { kind: text, name: How long, default: 1h, choices: ["1 hour = 1h", 2h], ask: true, timeout: 20s, onTimeout: use-default }
+                nodes:
+                  - { id: w, step: wait, with: { duration: "{$time}" } }
+            """;
+        var config = ConfigYaml.Load(yaml).Config!;
+        var input = config.Flows[0].Inputs["time"];
+        Assert.Equal([new StepAnswer("1 hour", "1h"), new StepAnswer("2h", "2h")], input.Answers);
+        Assert.Equal(TimeSpan.FromSeconds(20), input.Timeout);
+        Assert.DoesNotContain(ConfigValidator.Validate(config), p => p.FlowId == "f");
+        Assert.Equal(config, ConfigYaml.Load(ConfigYaml.Save(config)).Config);
+    }
+
+    [Theory]
+    [InlineData("choices: [a]", "choices", "Note: Choose needs 2 to 12 answers.")]
+    [InlineData("choices: [a, A]", "choices", "Note: Two answers are the same.")]
+    [InlineData("choices: [a, b], ask: true, onTimeout: use-default", "default", "Note: with no answer it takes the default, so make that one of its answers.")]
+    [InlineData("choices: [a, b], ask: true, timeout: 1s", "timeout", "Wait 5s to 10m for an answer.")]
+    public void ATextInputsAnswersAreChecked(string written, string at, string message)
+    {
+        var problems = Problems(Caller("      - { id: n, step: notify, with: { text: \"{$note} done\" } }", $$"""
+                inputs:
+                  note: { kind: text, name: Note, default: x, {{written}} }
+
+            """));
+        Assert.Contains(problems, p => p.Severity == Severity.Error && p.Path == "flows.caller.inputs.note." + at && p.Message == message);
     }
 
     [Fact]

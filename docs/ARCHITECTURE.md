@@ -565,7 +565,7 @@ Steps give typed values; later steps' text uses them as `{step.value|fallback}`.
   (`StepValues.Secrets/Mask`); `output` of a failed program isn't given.
 - **Device values** (D-130): `$result:<id>.<value>` in a device setting or a `flow.run` input; filled before the lock, so the lock is the filled
   device's. `audio.setDefault`'s `previous` is read before the switch, only when wanted, and mapped to the Library audio item.
-- **Text inputs, outputs, Make text** (D-131): `FlowInput.Kind` null = text (default up to 1,000 chars, never asked, never in a device setting);
+- **Text inputs, outputs, Make text** (D-131): `FlowInput.Kind` null = text (default up to 1,000 chars, asked only with `choices`, D-176; never in a device setting);
   `Flow.Outputs` (up to 20, text up to 4,000) are filled when the run succeeds into `RunResult.Outputs` (`Core/Model/FlowOutputs`:
   Fill/Problems/Rename/Remove/Users); a waiting `flow.run` gives them as values. The called flow's outputs come through a `Func<string, Flow?>`
   (validator, runner, editor); null = unknown, any name is text. `text.make` (Flow group) gives `text`.

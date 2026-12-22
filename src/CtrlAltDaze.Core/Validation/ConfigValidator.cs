@@ -137,6 +137,17 @@ public static partial class ConfigValidator
         };
     }
 
+    /// <summary>What is wrong with a written list of answers (an Ask's, a text input's), or null.</summary>
+    /// <param name="needsTwo">There must be something to choose between.</param>
+    private static string? AnswersProblem(IEnumerable<string> written, bool needsTwo)
+    {
+        var answers = written.ToList();
+        return answers.Count > Prompts.MaxChoices || answers.Count < 2 && needsTwo ? $"Choose needs 2 to {Prompts.MaxChoices} answers."
+            : answers.Any(a => a.Length == 0) ? "An answer can't be empty."
+            : answers.Select(a => StepAnswers.Parse(a).Text).Distinct(StringComparer.OrdinalIgnoreCase).Count() != answers.Count ? "Two answers are the same."
+            : null;
+    }
+
     /// <summary>Flows that must not run as written: an error carries their id.</summary>
     public static IReadOnlySet<string> FlowsWithErrors(IEnumerable<Problem> problems) =>
         problems.Where(p => p is { Severity: Severity.Error, FlowId: not null }).Select(p => p.FlowId!).ToHashSet();
@@ -579,18 +590,13 @@ public static partial class ConfigValidator
                 List<string> answers = step.With.TryGetValue("choices", out var list) && list is ListParam { Items: var items }
                     ? [.. items.OfType<ScalarParam>().Select(i => i.Text.Trim())]
                     : [];
-                var shown = answers.Select(a => StepAnswers.Parse(a).Text).ToList();
                 bool IsAnswer(string text) => answers.Select(StepAnswers.Parse).Any(a => StepAnswers.Same(a.Text, text) || StepAnswers.Same(a.Value, text));
                 if (choose)
                 {
                     // One value can give several answers, one per line (D-171): counted when the step runs.
                     var filled = answers.Any(a => StepValues.WholeRef(a) is not null);
-                    if (answers.Count > Prompts.MaxChoices || answers.Count < 2 && !filled)
-                        Bad("choices", $"Choose needs 2 to {Prompts.MaxChoices} answers.");
-                    else if (answers.Any(a => a.Length == 0))
-                        Bad("choices", "An answer can't be empty.");
-                    else if (shown.Distinct(StringComparer.OrdinalIgnoreCase).Count() != shown.Count)
-                        Bad("choices", "Two answers are the same.");
+                    if (AnswersProblem(answers, !filled) is { } problem)
+                        Bad("choices", problem);
                 }
                 else if (answers.Count > 0)
                 {
@@ -822,11 +828,15 @@ public static partial class ConfigValidator
                     Error(path, "Name inputs with small letters, digits and dashes, starting with a letter (like output).");
                 if (input.Kind is not { } kind)
                 {
-                    // A text input (T23.7): any default, even empty; asking needs typing, which takes focus (D-107).
+                    // A text input (T23.7): any default, even empty. It asks with answers to pick from: typing takes focus (D-107).
                     if (input.Default.Length > RunValues.MaxValueLength)
                         Error(path + ".default", $"{input.Label}: a text input holds at most {RunValues.MaxValueLength} characters.");
-                    if (input.Ask)
-                        Error(path + ".ask", $"{input.Label}: text can't be asked for before a run yet; the default is used.");
+                    if (AnswersProblem(input.Choices, input.Ask || input.Choices.Count > 0) is { } answers)
+                        Error(path + ".choices", $"{input.Label}: {answers}");
+                    else if (input.Ask && input.OnTimeout == Prompts.UseDefault && !input.Answers.Any(a => StepAnswers.Same(a.Value, input.Default)))
+                        Error(path + ".default", $"{input.Label}: with no answer it takes the default, so make that one of its answers.");
+                    if (input.Choices.Any(c => c.Length > RunValues.MaxValueLength))
+                        Error(path + ".choices", $"{input.Label}: an answer holds at most {RunValues.MaxValueLength} characters.");
                 }
                 else if (input.Default.Length == 0)
                     Error(path + ".default", kind == LibraryKind.Bound
@@ -835,6 +845,8 @@ public static partial class ConfigValidator
                 else if (LibraryKeyProblem(library, badLibraryItems, kind, input.Default) is { } message)
                     Error(path + ".default", message);
             }
+            foreach (var (name, input) in flow.Inputs.Where(i => !i.Value.IsText && i.Value.Choices.Count > 0))
+                Add(Severity.Warning, $"{_path}.inputs.{name}.choices", $"{input.Label} offers your devices, so its answers are ignored.");
             CheckOutputs();
             CheckTriggers();
             CheckAsks();
@@ -977,7 +989,7 @@ public static partial class ConfigValidator
         /// <summary><c>ask: true</c> inputs (D-107): the wait is 5 s to 10 min, and a start with no answer stops or takes the default.</summary>
         private void CheckAsks()
         {
-            foreach (var (name, input) in flow.Inputs.Where(i => i.Value.Ask && !i.Value.IsText))
+            foreach (var (name, input) in flow.Inputs.Where(i => i.Value.Ask))
             {
                 var path = $"{_path}.inputs.{name}";
                 if (input.Timeout is { } timeout && (timeout < Prompts.MinTimeout || timeout > Prompts.MaxTimeout))

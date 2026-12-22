@@ -91,8 +91,9 @@ public sealed class FlowRunner
         ArgumentNullException.ThrowIfNull(flow);
         ArgumentNullException.ThrowIfNull(chain);
         // Text given from outside may be a secret (D-014): masked in errors, summaries and history like a Sensitive value.
+        // One of the answers the flow itself offers is no secret.
         HashSet<string>? external = inputs is null ? null
-            : [.. inputs.Where(e => e.Value.Length > 0 && flow.Inputs.TryGetValue(e.Key, out var i) && i.IsText).Select(e => e.Key)];
+            : [.. inputs.Where(e => e.Value.Length > 0 && flow.Inputs.TryGetValue(e.Key, out var i) && i.IsText && i.Answers.All(a => a.Value != e.Value)).Select(e => e.Key)];
         return RunCoreAsync(flow, library, inputs ?? NoInputs, [.. chain, flow.Id], null, null, cancellationToken, trigger, external, eventDetail, startAt);
     }
 

@@ -2278,3 +2278,8 @@ read what the step may, and every step rule checks them.
 - The editor has one list (`ConditionsViewModel`) for all three places: the Check step's picker and that check's settings. Rejected: "any of" and nested groups
   (a flow's checks and answer paths already branch; revisit when a real flow needs it).
 - Found on the way: `on: engine.start` never started anything. `EngineController.TriggerEngineStart` runs once with the first config, unless paused.
+
+## D-176 · 2026-12-22 · A text input asks with answers of its own
+**Decision:** `choices:` on a `kind: text` input, written like an Ask's ("1 hour = 1h"). With `ask: true` the launcher offers them on the same window as device inputs and the
+answer's value fills `{$name}`. A caller or `cad run flow name=value` may still pass any text and then isn't asked. Lifts T23.7's "text is never asked": the limit was typing
+(it takes focus, D-107), not asking. An answer the flow itself lists isn't masked as text from outside (D-014).

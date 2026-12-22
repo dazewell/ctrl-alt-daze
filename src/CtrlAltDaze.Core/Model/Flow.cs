@@ -23,7 +23,7 @@ public sealed record TraySettings
 /// A flow input (D-064): a Library device of <paramref name="Kind"/> that a <c>flow.run</c> caller may pass, else
 /// <paramref name="Default"/>. <paramref name="Label"/> is what the editor and messages show ("Output").
 /// A null <paramref name="Kind"/> is a text input (T23.7, YAML <c>kind: text</c>): any text, used as <c>{$name}</c> in
-/// settings that take values; never in a device setting, never asked (a typing prompt needs focus, D-107).
+/// settings that take values; never in a device setting. Asked only with <see cref="Choices"/> (a typing prompt needs focus, D-107).
 /// </summary>
 /// <param name="Ask">D-107: the person is asked at the start of a run (a prompt offering the Library items of <paramref name="Kind"/>); the default is the answer when none comes.</param>
 /// <param name="Timeout">How long the prompt waits; null = 30 s.</param>
@@ -32,6 +32,12 @@ public sealed record FlowInput(LibraryKind? Kind, string Label, string Default, 
 {
     /// <summary>A text input (<c>kind: text</c>), not a device.</summary>
     public bool IsText => Kind is null;
+
+    /// <summary>What a text input offers when it asks, written like an Ask's answers ("1 hour = 1h"). A caller may still pass any text.</summary>
+    public ValueList<string> Choices { get; init; } = [];
+
+    /// <summary><see cref="Choices"/>, read.</summary>
+    public IReadOnlyList<StepAnswer> Answers => [.. Choices.Select(StepAnswers.Parse)];
 }
 
 /// <summary>

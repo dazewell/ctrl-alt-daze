@@ -159,6 +159,8 @@ public sealed class InputDocument
 
     public string? Default { get; set; }
 
+    public ParamDocument? Choices { get; set; }
+
     public string? Ask { get; set; }
 
     public string? Timeout { get; set; }

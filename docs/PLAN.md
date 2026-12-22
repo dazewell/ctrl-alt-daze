@@ -998,12 +998,12 @@ Not checked for the name: trademark registers, Microsoft Store, NuGet (GitHub, w
   tray item). (claude/project-thread-bzgfs2)
 - [x] T30.2 Cut the final v1 release with T30.1 in it: v1.12.0 (2026-12-22). v2 PRs may merge.
 
-## M31 v2: shared blocks that work with every step (user, 2026-12-22; D-171..D-175)
+## M31 v2: shared blocks that work with every step (user, 2026-12-22; D-171..D-176)
 The user approved the whole plan; no config migration ("v2 means all new configs"). One PR (#293, `claude/project-thread-p565cm`); **it merges only after
 the final v1 release with the breaking-release marking (M30) is out.** Reviews: Codex and CodeRabbit in turn.
 - [x] T31.1 Values in any setting, one value button, panels that fold into one line (D-171, D-172).
-- [~] T31.2 A path for each answer (D-173), one Ask and one Check in the steps list (D-174), one "Only if" for steps, flows and events (D-175): done; open:
-  a flow's inputs offer the same answers as Ask.
+- [x] T31.2 A path for each answer (D-173), one Ask and one Check in the steps list (D-174), one "Only if" for steps, flows and events (D-175),
+  and text inputs that ask with answers of their own (D-176). Not seen on a real screen yet.
 - [ ] T31.3 Steps report what they set and what was there before; events name their device, network, file or flow; any flow can start after a delay with a
   warning and Cancel. Proof: mute for a chosen time, then restore.
 - [ ] T31.4 Run a flow once per item of a list; recipes; chosen values survive a restart. Proof: close every program in a list.

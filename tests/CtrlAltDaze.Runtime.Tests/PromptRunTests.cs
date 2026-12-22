@@ -260,6 +260,39 @@ public sealed class PromptRunTests : IDisposable
         Assert.Equal(["technics", "sony"], request.Items.Select(i => i.FlowId));
     }
 
+    private const string AskedText = """
+        flows:
+          f:
+            inputs:
+              time: { kind: text, name: How long, default: 2h, choices: ["1 hour = 1h", "2 hours = 2h"], ask: true }
+            nodes:
+              - { id: say, step: notify, with: { text: "For {$time}" } }
+
+        """;
+
+    /// <summary>D-176: a text input's answers are offered like a device input's items; the answer's value fills it.</summary>
+    [Fact]
+    public async Task ATextInputOffersItsAnswers()
+    {
+        List<string> said = [];
+        var runner = new FlowRunner([new Recorder("notify", c => said.Add(((ScalarParam)c.Node.With["text"]).Text))], _time);
+        var launcher = new FlowLauncher(runner) { StartPrompts = new InputPrompts(_presenter) };
+        var (flow, library) = Load(AskedText);
+        _presenter.Script = r => new(r.Items.Single(i => i.Name == "1 hour").FlowId, MenuCloseReason.Picked);
+
+        await Bound(launcher.TriggerAsync(flow, library, "Tray"))!;
+        var request = Assert.Single(_presenter.Shown);
+        Assert.Equal(("How long", "2 hours"), (request.Title, request.Items.Single(i => i.FlowId == request.LastPickedFlowId).Name));
+
+        _presenter.Script = _ => new(null, MenuCloseReason.TimedOut);
+        await Bound(launcher.TriggerAsync(flow, library, "Tray"))!;
+        // A value given at the start isn't asked for, and needn't be one of the answers.
+        await Bound(launcher.TriggerAsync(flow, library, "Command line", inputs: new Dictionary<string, string> { ["time"] = "5m" }))!;
+
+        Assert.Equal(["For 1h", "For 2h", "For 5m"], said);
+        Assert.Equal(2, _presenter.Shown.Count);
+    }
+
     [Fact]
     public async Task NoAnswerUsesTheDefaultDeviceForAPersonAndStopsForASchedule()
     {
