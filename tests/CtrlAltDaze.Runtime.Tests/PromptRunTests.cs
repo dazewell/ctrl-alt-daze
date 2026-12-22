@@ -80,6 +80,15 @@ public sealed class PromptRunTests : IDisposable
     }
 
     [Fact]
+    public async Task AnswersThatGiveTheSameValueShareItsFlag()
+    {
+        _presenter.Script = r => new(r.Items[0].FlowId, MenuCloseReason.Picked);
+        await Run(Ask("mode: choose, question: Which?, choices: [First = shared, Second = shared, Other], flag: pick"));
+
+        Assert.Equal(new Dictionary<string, bool> { ["pick:shared"] = true, ["pick:Other"] = false }, _flags);
+    }
+
+    [Fact]
     public async Task ChooseTurnsOnOnlyTheChosenAnswersFlag()
     {
         _presenter.Script = r => new(r.Items[1].FlowId, MenuCloseReason.Picked);
