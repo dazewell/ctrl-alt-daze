@@ -1123,7 +1123,7 @@ Status: accepted (design; user asked 2026-11-04). Design: docs/step-settings/DES
 - Revisit if: users want a step to depend on another area's check (extend `only` to `{ check, with }`).
 
 ## D-082 · 2026-11-04 · Branching stays "check + failure edge"; no if/else, no expressions
-Status: accepted (design). Design: docs/step-settings/DESIGN.md B9.
+Status: superseded by D-173 for answers; still holds for checks (no if/else, no expressions). Design: docs/step-settings/DESIGN.md B9.
 - Decision: M14 adds no conditional edges. A choice is a check step with a `success` dependent and a `failure` fallback
   (D-024/D-065); the pop-up gets "X isn't connected, so Y ran instead" wording for checks.
 - Why: the model already branches this way and the editor draws and validates it; a second mechanism would need its
@@ -2208,7 +2208,7 @@ Status: accepted (user, 2026-12-20: the Flow panel's icon beside "Name" looked o
   menu for shortcut/schedule/event (hides the choices; kept the stacked links, §5.4).
 - Revisit if: the step inspector moves to §5.10 too (it still uses `InspectorSection` margins).
 
-## D-170 · 2026-12-22 · Any setting can use a value: `Fixed` marks the exceptions
+## D-171 · 2026-12-22 · Any setting can use a value: `Fixed` marks the exceptions
 User (2026-12-22): approved the v2 plan end to end; "v2 means all new configs", so no migration. Supersedes D-146's number-only rule and D-129's opt-in `TakesValues`.
 **Decision:** a setting takes values unless its `ParamSpec` is `Fixed`, so a new step gets them without asking. Text fills anywhere; a number,
 time, choice or on/off holds one whole `{step.value|fallback}`; list items and header values fill one by one, and a list item that is one whole
@@ -2221,10 +2221,21 @@ sentence that never repeats the value (D-014).
 - **Known answers are checked before the run:** an Ask's written answers are read against the setting; only a misfit warns.
 - **Wait** with no time limit of its own lasts as long as it says (up to 24 h); the 1 h default would cut a longer value short.
 
-## D-171 · 2026-12-22 · Panels show what people set; the rest is one line that says what it is
+## D-172 · 2026-12-22 · Panels show what people set; the rest is one line that says what it is
 User (2026-12-22): approved the v2 plan. Supersedes D-169's "no Add… menu", T20.8's tick list of events, and D-087's Group box in the Flow panel.
 **Decision:** the step panel is its settings, then one "More" expander whose second line reads "If it fails: stop the flow · no retries · 10 s"; the
 Flow panel is name, "Starts when", "More". One "Add a way to start" menu replaces four links. Group and "Line above it" live in the Flows list,
 where their effect shows.
 - **Why a sentence, not a "changed" dot:** a folded setting that matters (Only if, Ignore errors) must be readable without opening it.
 - The menu adds one row per pick, so the same event can start a flow twice (two folders); ticking could not. Cost: several events take several picks.
+
+## D-173 · 2026-12-22 · A link can name the answer it is for
+User (2026-12-22): approved the v2 plan ("each answer has its own path"). Supersedes D-082 for steps that ask (its "revisit if": three ways out of one step).
+**Decision:** `after: [{ id: ask, answer: 1h }]` (or a list) runs the step for that answer of an Ask, a Pick or a menu. A plain link from the same step
+means any answer that has no link of its own, so adding one path never makes two run. Answers are written "1 hour = 1h": what people read, what later
+steps get. Yes/No keeps "No fails the step" unless a link is for No.
+- **Two answer links into one step** are alternatives when the ways meet again there, else both conditions (AND) hold, as with every other link.
+- **Editor:** an "Answers" section in the step panel (row = words, value, what it runs); chips on the lines; Connections and the line's menu offer each answer.
+  Removing an answer keeps its link with a warning: dropping it would run its steps for every answer. A new value renames the links in the same undo.
+- **Why not** checks per answer (N answers = N checks, the menu that started this), a separate Switch step (the answer is already on the ask), or
+  answers on any value (that is `value.check`; revisit if a real flow branches three ways on a value that nobody picked).

@@ -228,7 +228,7 @@ public static partial class ConfigValidator
         {
             foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == ProviderCatalog.WaitId))
             {
-                // Without a limit of its own a wait lasts as long as it says (D-170), up to a day.
+                // Without a limit of its own a wait lasts as long as it says (D-171), up to a day.
                 var limit = step.Timeout ?? (defaults.TryGetValue(step.Step, out var typed) ? typed.Timeout : null);
                 if (step.With.TryGetValue("duration", out var value) && value is ScalarParam { Text: var text }
                     && Duration.TryParse(text, out var duration))
@@ -403,7 +403,7 @@ public static partial class ConfigValidator
                         continue;
                     var path = $"flows.{flow.Id}.nodes.{step.Id}.with.keys";
                     if (StepValues.Parse(text).Count > 0)
-                        continue; // read when the step runs (D-170)
+                        continue; // read when the step runs (D-171)
                     if (!KeyChord.TryParse(text, out var chord))
                         problems.Add(new(Severity.Error, path, $"\"{text.Trim()}\" isn't a key to press. Write it like Ctrl+Shift+M, F11 or Enter.", flow.Id));
                     else if (chord.AsHotkey() is { } hotkey && shortcuts.TryGetValue(hotkey, out var owner))
@@ -560,7 +560,7 @@ public static partial class ConfigValidator
                 bool IsAnswer(string text) => answers.Select(StepAnswers.Parse).Any(a => StepAnswers.Same(a.Text, text) || StepAnswers.Same(a.Value, text));
                 if (choose)
                 {
-                    // One value can give several answers, one per line (D-170): counted when the step runs.
+                    // One value can give several answers, one per line (D-171): counted when the step runs.
                     var filled = answers.Any(a => StepValues.WholeRef(a) is not null);
                     if (answers.Count > Prompts.MaxChoices || answers.Count < 2 && !filled)
                         Bad("choices", $"Choose needs 2 to {Prompts.MaxChoices} answers.");
@@ -930,7 +930,7 @@ public static partial class ConfigValidator
             }
         }
 
-        /// <summary>A link for some answers (D-172): it leaves a step that ends with an answer, on "when it works", and names answers it can give.</summary>
+        /// <summary>A link for some answers (D-173): it leaves a step that ends with an answer, on "when it works", and names answers it can give.</summary>
         private void CheckAnswers(Edge edge, string path)
         {
             if (!StepAnswers.Gives(_nodes[edge.From], catalog))
@@ -1075,7 +1075,7 @@ public static partial class ConfigValidator
                 Error(path, $"{spec.Title} can't be empty.");
                 return;
             }
-            // One whole value in a number, time, choice or on/off setting (T25.3, D-170): what it gives is read when the step runs.
+            // One whole value in a number, time, choice or on/off setting (T25.3, D-171): what it gives is read when the step runs.
             if (StepValues.Takes(spec) && SettingReader.HoldsOneThing(spec) && StepValues.WholeRef(text) is not null)
                 return;
             if (spec.Kind == ParamKind.LibraryRef && FlowInputs.NameIn(value) is { } name)

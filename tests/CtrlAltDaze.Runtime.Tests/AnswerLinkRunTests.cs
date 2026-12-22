@@ -9,7 +9,7 @@ using static CtrlAltDaze.Runtime.Tests.FlowRunnerTests;
 
 namespace CtrlAltDaze.Runtime.Tests;
 
-/// <summary>D-172: links that name the answer they are for, so a menu branches without a check per choice.</summary>
+/// <summary>D-173: links that name the answer they are for, so a menu branches without a check per choice.</summary>
 public sealed class AnswerLinkRunTests : IDisposable
 {
     private readonly ManualTime _time = new();

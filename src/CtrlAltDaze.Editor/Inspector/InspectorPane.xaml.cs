@@ -61,6 +61,7 @@ public sealed partial class InspectorPane : UserControl
                 _viewModel.PropertyChanged -= OnViewModelChanged;
                 _viewModel.InputAdded -= OnInputAdded;
                 _viewModel.OutputAdded -= OnOutputAdded;
+                _viewModel.AnswerAdded -= OnAnswerAdded;
             }
             _viewModel = value;
             if (value is not null)
@@ -68,6 +69,7 @@ public sealed partial class InspectorPane : UserControl
                 value.PropertyChanged += OnViewModelChanged;
                 value.InputAdded += OnInputAdded;
                 value.OutputAdded += OnOutputAdded;
+                value.AnswerAdded += OnAnswerAdded;
             }
             GlyphGrid.ItemsSource = value?.GlyphOptions;
             Bindings.Update();
@@ -453,7 +455,7 @@ public sealed partial class InspectorPane : UserControl
     {
         if (sender is not MenuFlyout { Target: Button { Tag: ParamFieldViewModel field, Parent: Grid row } } menu)
             return;
-        // A text gets the value at its caret; every other control is replaced by it, or gets one more item (D-170).
+        // A text gets the value at its caret; every other control is replaced by it, or gets one more item (D-171).
         if (!field.InsertsAtCaret || VisibleTextBox(row) is not { } box)
         {
             FillValueMenu(menu, field.ValueGroups, field.UseValue);
@@ -653,33 +655,73 @@ public sealed partial class InspectorPane : UserControl
 
     private void OnFallbackMenuOpening(object? sender, object e)
     {
-        FallbackMenu.Items.Clear();
-        if (_viewModel is not { } vm)
-            return;
-        var add = new MenuFlyoutSubItem { Text = "A new step", Icon = new FontIcon { Glyph = "" } };
+        if (_viewModel is { } vm)
+            FillRunMenu(FallbackMenu, step => vm.AddFallback(step), vm.FallbackTargets, target => vm.LinkFallback(target));
+    }
+
+    /// <summary>"When the answer is …, run…" (D-173): the same menu as "If it fails, run…".</summary>
+    private void OnAnswerMenuOpening(object? sender, object e)
+    {
+        if (_viewModel is { } vm && sender is MenuFlyout { Target: Button { Tag: AnswerRowViewModel row } } menu)
+            FillRunMenu(menu, step => vm.AddAnswerStep(row, step), vm.AnswerTargets(row), target => vm.LinkAnswer(row, target));
+    }
+
+    private static void FillRunMenu(MenuFlyout menu, Action<string> addNew, IReadOnlyList<FallbackTarget> targets, Action<string> link)
+    {
+        menu.Items.Clear();
+        var add = new MenuFlyoutSubItem { Text = "A new step", Icon = new FontIcon { Glyph = "\uE710" } };
         foreach (var area in StepPaletteViewModel.All.GroupBy(i => i.Area))
         {
             var group = new MenuFlyoutSubItem { Text = area.Key };
             foreach (var item in area)
             {
                 var menuItem = new MenuFlyoutItem { Text = item.Title, Icon = new FontIcon { Glyph = item.Glyph } };
-                menuItem.Click += (_, _) => vm.AddFallback(item.Step);
+                menuItem.Click += (_, _) => addNew(item.Step);
                 group.Items.Add(menuItem);
             }
             add.Items.Add(group);
         }
-        FallbackMenu.Items.Add(add);
-        if (vm.FallbackTargets.Count == 0)
+        menu.Items.Add(add);
+        if (targets.Count == 0)
             return;
-        FallbackMenu.Items.Add(new MenuFlyoutSeparator());
-        FallbackMenu.Items.Add(new MenuFlyoutItem { Text = "A step in this flow", IsEnabled = false });
-        foreach (var target in vm.FallbackTargets)
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(new MenuFlyoutItem { Text = "A step in this flow", IsEnabled = false });
+        foreach (var target in targets)
         {
             var menuItem = new MenuFlyoutItem { Text = target.Title };
-            menuItem.Click += (_, _) => vm.LinkFallback(target.Id);
-            FallbackMenu.Items.Add(menuItem);
+            menuItem.Click += (_, _) => link(target.Id);
+            menu.Items.Add(menuItem);
         }
     }
+
+    private void OnAnswerValuesOpening(object? sender, object e)
+    {
+        if (_viewModel is { AnswersField: { } field } vm)
+            FillValueMenu(AnswerValuesMenu, field.ValueGroups, vm.AddAnswersFrom);
+    }
+
+    private void OnRemoveAnswer(object sender, RoutedEventArgs e) => WithAnswer(sender, row => _viewModel?.RemoveAnswer(row));
+
+    private void OnMoveAnswerUp(object sender, RoutedEventArgs e) => WithAnswer(sender, row => _viewModel?.MoveAnswer(row, -1));
+
+    private void OnMoveAnswerDown(object sender, RoutedEventArgs e) => WithAnswer(sender, row => _viewModel?.MoveAnswer(row, 1));
+
+    private static void WithAnswer(object sender, Action<AnswerRowViewModel> act)
+    {
+        if (sender is FrameworkElement { Tag: AnswerRowViewModel row })
+            act(row);
+    }
+
+    /// <summary>"Add an answer": its box gets the focus with the text selected, so typing replaces it.</summary>
+    private void OnAnswerAdded(int index) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (AnswersList.ContainerFromIndex(index) is not FrameworkElement row)
+            return;
+        row.UpdateLayout();
+        row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
+        if (FindName(row, $"Answer {index + 1}") is TextBox box && box.Focus(FocusState.Programmatic))
+            box.SelectAll();
+    });
 
     private void OnGlyphClick(object sender, ItemClickEventArgs e)
     {

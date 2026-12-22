@@ -24,7 +24,7 @@ public enum FailurePolicy
 public sealed record Edge(string From, EdgeWhen When = EdgeWhen.Success)
 {
     /// <summary>
-    /// The answers this link is for (D-172): it fires only when <see cref="From"/>, a step that ends with an answer, got one of
+    /// The answers this link is for (D-173): it fires only when <see cref="From"/>, a step that ends with an answer, got one of
     /// them (<see cref="StepAnswers"/>). Empty = any; only a <see cref="EdgeWhen.Success"/> link names answers.
     /// </summary>
     public ValueList<string> Answers { get; init; } = [];

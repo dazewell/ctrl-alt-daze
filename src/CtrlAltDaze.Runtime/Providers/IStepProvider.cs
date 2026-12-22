@@ -28,7 +28,7 @@ public sealed record StepContext(Flow Flow, StepNode Node, ProviderDescriptor De
     /// <summary><c>SetDevice("device", key)</c>, kept for pick steps.</summary>
     public void SetResult(string key) => SetDevice(StepValues.DeviceName, key);
 
-    /// <summary>The answer a person gave (<see cref="ProviderDescriptor.Answers"/>, D-172): what decides which links fire. Null = none.</summary>
+    /// <summary>The answer a person gave (<see cref="ProviderDescriptor.Answers"/>, D-173): what decides which links fire. Null = none.</summary>
     public string? Answer { get; private set; }
 
     public void SetAnswer(string answer) => Answer = answer;

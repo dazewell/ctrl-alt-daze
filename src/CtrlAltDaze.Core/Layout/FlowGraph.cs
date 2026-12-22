@@ -157,7 +157,7 @@ public static class FlowGraph
         };
     }
 
-    /// <summary>The drawn edge <paramref name="from"/> → <paramref name="to"/> runs for these answers only (D-172); none = for any other answer.</summary>
+    /// <summary>The drawn edge <paramref name="from"/> → <paramref name="to"/> runs for these answers only (D-173); none = for any other answer.</summary>
     public static Flow SetAnswers(Flow flow, string from, string to, IEnumerable<string> answers)
     {
         ArgumentNullException.ThrowIfNull(flow);

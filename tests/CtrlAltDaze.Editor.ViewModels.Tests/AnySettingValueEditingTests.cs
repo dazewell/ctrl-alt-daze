@@ -5,7 +5,7 @@ using CtrlAltDaze.Editor.ViewModels.Inspector;
 
 namespace CtrlAltDaze.Editor.ViewModels.Tests;
 
-/// <summary>D-170 in the editor: the one value button beside every setting that can use a value, and what it does to each control.</summary>
+/// <summary>D-171 in the editor: the one value button beside every setting that can use a value, and what it does to each control.</summary>
 public class AnySettingValueEditingTests
 {
     private static readonly Flow Flow = ConfigYaml.Load("""

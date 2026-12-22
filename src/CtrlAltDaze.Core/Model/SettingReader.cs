@@ -4,7 +4,7 @@ using CtrlAltDaze.Core.Catalog;
 namespace CtrlAltDaze.Core.Model;
 
 /// <summary>
-/// Reads a value filled into a time, choice, on/off or number setting (D-170) the way a person writes it in a menu
+/// Reads a value filled into a time, choice, on/off or number setting (D-171) the way a person writes it in a menu
 /// ("Shut down", "yes", "2 hours") and gives it as config.yaml would hold it (<c>shutDown</c>, <c>true</c>, <c>2h</c>), so every
 /// provider keeps its one strict reader. The validator uses it for written fallbacks and known answers, the runner for the real value.
 /// </summary>

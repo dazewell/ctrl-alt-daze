@@ -27,7 +27,7 @@ public enum StepResult
 /// <item>FailedIgnored (policy ignore, "may fail"): success, failure, always.</item>
 /// <item>Failed: failure, always. With an outgoing failure edge the failure is handled (D-024); without one,
 /// policy stop ends the run and skip just lets the edges die.</item>
-/// <item>Succeeded with an answer (D-172): of the success edges, those that name it; when none does, the plain ones. The others are
+/// <item>Succeeded with an answer (D-173): of the success edges, those that name it; when none does, the plain ones. The others are
 /// branches not taken, as after a handled failure.</item>
 /// <item>Skipped, NotNeeded: always.</item>
 /// </list>
@@ -184,7 +184,7 @@ public sealed class Scheduler
     /// <summary>Records a step's result; returns the steps that may start now (none once stopped or cancelled).</summary>
     /// <param name="stepId">The step.</param>
     /// <param name="result">How it ended.</param>
-    /// <param name="answer">What a person answered, for a step that ends with an answer (D-172); null = none.</param>
+    /// <param name="answer">What a person answered, for a step that ends with an answer (D-173); null = none.</param>
     public IReadOnlyList<string> Complete(string stepId, StepResult result, string? answer = null)
     {
         if (!_running.Remove(stepId))
@@ -279,7 +279,7 @@ public sealed class Scheduler
             Skip(target);
         else if (!states.Contains(null))
         {
-            // A link for another answer is a condition, unless the ways from that step meet again here (D-172).
+            // A link for another answer is a condition, unless the ways from that step meet again here (D-173).
             if (dead.Count == states.Count || dead.Any(i => IsOtherAnswer(target.After[i]) && !Enumerable.Range(0, states.Count)
                     .Any(other => states[other] == true && FlowShape.MeetsAgain(Flow, target with { After = [target.After[i], target.After[other]] }, target.After[i]))))
                 Skip(target);
@@ -288,7 +288,7 @@ public sealed class Scheduler
         }
     }
 
-    // The last part: the step worked, so a "when it works" link only stayed quiet because it is for another answer (D-172).
+    // The last part: the step worked, so a "when it works" link only stayed quiet because it is for another answer (D-173).
     private bool IsUntakenBranch(Edge edge) =>
         _outcomes[edge.From] == NodeOutcome.NotNeeded || _excused.Contains(edge.From) || IsHandled(edge.From, _outcomes[edge.From])
         || IsOtherAnswer(edge);

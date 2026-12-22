@@ -61,7 +61,7 @@ public static class Duration
     private const double MaxLooseHours = 24 * 365;
 
     /// <summary>
-    /// Reads a time as a person writes it in a menu or a message (D-168, D-170): what <see cref="TryParse"/> takes, plus <c>2 hours</c>,
+    /// Reads a time as a person writes it in a menu or a message (D-168, D-171): what <see cref="TryParse"/> takes, plus <c>2 hours</c>,
     /// <c>45 min</c>, <c>1.5h</c>, <c>now</c>, and a bare number as minutes. For values; config.yaml keeps the strict form.
     /// </summary>
     public static bool TryReadLoose(string? text, out TimeSpan duration)

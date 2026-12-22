@@ -6,7 +6,7 @@ using CtrlAltDaze.Editor.ViewModels.Canvas;
 namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 
 /// <summary>
-/// The one line that stands for the settings most steps and flows leave alone (D-171): it says what they are now, and opens
+/// The one line that stands for the settings most steps and flows leave alone (D-172): it says what they are now, and opens
 /// them. Nothing is hidden silently: whatever is set reads on the line.
 /// </summary>
 public sealed partial class InspectorViewModel
@@ -44,7 +44,7 @@ public sealed partial class InspectorViewModel
             parts.Add("Only if " + CanvasNodeViewModel.OnlyLabel(step.Step, only));
         parts.Add(PolicyText(settings.OnFailure, PolicySectionTitle));
         parts.Add(settings.RetryCount == 0 ? "no retries" : "tries again " + Times(settings.RetryCount));
-        // A Wait takes as long as it says: a limit is only worth a mention when it has its own (D-170).
+        // A Wait takes as long as it says: a limit is only worth a mention when it has its own (D-171).
         if (step.Step != ProviderCatalog.WaitId || step.Timeout is not null)
             parts.Add(Seconds(settings.Timeout));
         return string.Join(" · ", parts);

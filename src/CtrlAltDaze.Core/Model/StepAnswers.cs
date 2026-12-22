@@ -6,7 +6,7 @@ namespace CtrlAltDaze.Core.Model;
 public sealed record StepAnswer(string Text, string Value);
 
 /// <summary>
-/// Steps that end with an answer (<see cref="ProviderDescriptor.Answers"/>, D-172): Ask, Pick device, Show menu. A link can
+/// Steps that end with an answer (<see cref="ProviderDescriptor.Answers"/>, D-173): Ask, Pick device, Show menu. A link can
 /// name the answers it is for (<see cref="Edge.Answers"/>), so a menu branches without a check per choice. A plain "when it
 /// works" link from such a step is for any answer that has no link of its own.
 /// </summary>

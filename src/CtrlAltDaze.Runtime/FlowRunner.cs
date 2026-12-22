@@ -256,7 +256,7 @@ public sealed class FlowRunner
     /// <param name="Summary">What the step said about itself (<see cref="StepContext.SetSummary"/>), last try's.</param>
     /// <param name="Quiet">The step ended the run on purpose, or the called flow ended quietly: this run ends quietly too.</param>
     /// <param name="SkippedBecause">"Only if" wasn't met: the probe's sentence (D-081). The result is Succeeded.</param>
-    /// <param name="Answer">What a person answered, last try's: decides which links fire (D-172).</param>
+    /// <param name="Answer">What a person answered, last try's: decides which links fire (D-173).</param>
     private readonly record struct StepRun(StepResult Result, int Attempts, string? Error, TimeSpan Duration, TimeSpan Start,
         List<TimeSpan> Retries, CalledRun? Called = null, bool Quiet = false, string? Summary = null, string? SkippedBecause = null, bool Stopped = false,
         ShownValue[]? Values = null, ShownValue[]? Used = null, bool NotMet = false, string? Answer = null);
@@ -304,7 +304,7 @@ public sealed class FlowRunner
         if (unpicked is not null) // a device setting never falls back (D-117, D-130): the step fails
             return new(StepResult.Failed, 1, NotGiven(flow, unpicked, scope.NotRun), TimeSpan.Zero, offset, retries);
         var descriptor = _catalog.FirstOrDefault(d => d.Id == node.Step);
-        // A number, time, choice or on/off that came from a value: read as people write it, or the step fails saying why (D-170).
+        // A number, time, choice or on/off that came from a value: read as people write it, or the step fails saying why (D-171).
         if (!DryRun && descriptor is not null)
         {
             node = StepValues.Settle(written, node, descriptor, out var misfit);
@@ -317,7 +317,7 @@ public sealed class FlowRunner
             return new(StepResult.Failed, 1, $"This version can't run \"{node.Step}\" steps.", TimeSpan.Zero, offset, retries);
 
         var timeout = node.Timeout ?? descriptor.DefaultTimeout;
-        // A Wait with no time limit of its own lasts as long as it says (D-170): a value can ask for more than the default hour.
+        // A Wait with no time limit of its own lasts as long as it says (D-171): a value can ask for more than the default hour.
         if (node.Step == ProviderCatalog.WaitId && node.Timeout is null && node.With.TryGetValue("duration", out var length)
             && length is ScalarParam { Text: var span } && Duration.TryParse(span, out var asked) && asked >= timeout)
         {

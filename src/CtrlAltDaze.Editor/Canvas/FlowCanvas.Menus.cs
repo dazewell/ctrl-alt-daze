@@ -187,7 +187,10 @@ public sealed partial class FlowCanvas
             item.Click += (_, _) => _viewModel?.SetWhen(edge, when);
             menu.Items.Add(item);
         }
-        Add("When it works", EdgeWhen.Success);
+        if (_viewModel is { } vm && vm.AnswerChoices(edge.From) is { Count: > 0 } choices)
+            AddAnswers(vm, choices);
+        else
+            Add("When it works", EdgeWhen.Success);
         Add("Only if this fails", EdgeWhen.Failure);
         Add("Whatever happens", EdgeWhen.Always);
         menu.Items.Add(new MenuFlyoutSeparator());
@@ -195,5 +198,21 @@ public sealed partial class FlowCanvas
         remove.Click += (_, _) => _viewModel?.Disconnect(edge);
         menu.Items.Add(remove);
         return menu;
+
+        // From a step that asks (D-173): one tick per answer, any number of them; no tick = whatever is left.
+        void AddAnswers(FlowCanvasViewModel canvas, IReadOnlyList<StepAnswer> choices)
+        {
+            var named = canvas.AnswersOf(edge);
+            var any = new ToggleMenuFlyoutItem { Text = AnswerWords.Other, IsChecked = edge.When == EdgeWhen.Success && named.Count == 0 };
+            any.Click += (_, _) => canvas.SetAnswers(edge, []);
+            menu.Items.Add(any);
+            foreach (var choice in choices)
+            {
+                var on = named.Any(a => StepAnswers.Same(a, choice.Value));
+                var item = new ToggleMenuFlyoutItem { Text = $"When the answer is {choice.Text}", IsChecked = on };
+                item.Click += (_, _) => canvas.SetAnswers(edge, on ? named.Where(a => !StepAnswers.Same(a, choice.Value)) : [.. named, choice.Value]);
+                menu.Items.Add(item);
+            }
+        }
     }
 }

@@ -29,6 +29,9 @@ public sealed record SceneItem(NodeBox Box, SceneKind Kind, object? Content)
 /// <summary>A line as laid out, with the curve it is drawn and hit-tested with and its style.</summary>
 public sealed record SceneEdge(EdgeRoute Route, EdgeCurve Curve, EdgeStyle Style)
 {
+    /// <summary>The answers the line is for (D-173), as its chip says them; null = no words of its own.</summary>
+    public string? Label { get; init; }
+
     public string From => Route.From;
 
     public string To => Route.To;
@@ -67,7 +70,8 @@ public sealed record SceneSetup(
     LayoutShape Shape = LayoutShape.LeftToRight,
     IReadOnlySet<string>? Cards = null,
     IReadOnlySet<string>? MayFail = null,
-    Func<string, object?>? Content = null)
+    Func<string, object?>? Content = null,
+    Func<string, string, string?>? Label = null)
 {
     /// <summary>Lines leave by the bottom and enter by the top in the vertical shapes, else right and left.</summary>
     public bool PortsVertical => Shape is LayoutShape.TopToBottom or LayoutShape.Tree;
@@ -190,7 +194,7 @@ public sealed partial class CanvasScene
             var key = (route.From, route.To);
             if (_edgeAt.ContainsKey(key))
                 continue;
-            var edge = new SceneEdge(route, EdgeCurve.For(route, Lines), StyleOf(route.When, setup.MayFail?.Contains(route.To) == true));
+            var edge = new SceneEdge(route, EdgeCurve.For(route, Lines), StyleOf(route.When, setup.MayFail?.Contains(route.To) == true)) { Label = setup.Label?.Invoke(route.From, route.To) };
             _edgeAt[key] = _edges.Count;
             _edges.Add(edge);
             if (!oldEdgeAt.Remove(key, out var was))
@@ -201,7 +205,7 @@ public sealed partial class CanvasScene
             order |= was != _edges.Count - 1;
             if (oldEdges[was].Curve != edge.Curve)
                 routes.Add(key);
-            if (oldEdges[was].Style != edge.Style)
+            if (oldEdges[was].Style != edge.Style || oldEdges[was].Label != edge.Label)
                 styles.Add(key);
         }
         var edgesRemoved = oldEdgeAt.Keys.ToList();

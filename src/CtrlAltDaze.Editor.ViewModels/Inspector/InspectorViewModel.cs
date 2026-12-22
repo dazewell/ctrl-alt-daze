@@ -385,12 +385,15 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
                 case StepNode step:
                     LoadStep(step);
                     LoadGivenValues(step);
+                    LoadAnswers(step);
                     break;
                 case GroupNode card:
                     LoadCard(card);
+                    LoadAnswers(null);
                     LoadGivenValues(null);
                     break;
                 default:
+                    LoadAnswers(null);
                     LoadGivenValues(null);
                     ClearFields();
                     if (flow is not null)
@@ -431,6 +434,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
                 var field = new ParamFieldViewModel(spec, WriteParam, _fileExists)
                 {
                     IsCallInputs = step.Step == ProviderCatalog.RunFlowId && spec.Name == FlowInputs.Param,
+                    IsAnswers = step.Step == ProviderCatalog.PromptAskId && spec.Name == "choices",
                 };
                 field.DevicePicked += OnDevicePicked;
                 Fields.Add(field);

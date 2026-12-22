@@ -79,7 +79,10 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     /// <summary>Send Telegram message's bot: a "Set up Telegram" link opens the guide that fills bot and chat (D-158).</summary>
     public bool SetsUpTelegram => Spec.SetsUpTelegram;
 
-    public bool IsMultiline => !IsCallInputs && (Kind is ParamKind.MultilineText or ParamKind.TextMap || Kind is ParamKind.TextList && Spec.Suggest is null);
+    /// <summary>An Ask's written answers: the rows under "Answers" edit them (D-173), not a box of lines.</summary>
+    public bool IsAnswers { get; init; }
+
+    public bool IsMultiline => !IsCallInputs && !IsAnswers && (Kind is ParamKind.MultilineText or ParamKind.TextMap || Kind is ParamKind.TextList && Spec.Suggest is null);
 
     public bool HasExamples => !IsCallInputs && Spec.Examples.Count > 0;
 
@@ -192,6 +195,11 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     /// <summary>The list as the step has it (checklist and tokens).</summary>
     private List<string> _items = [];
 
+    internal IReadOnlyList<string> Items => _items;
+
+    /// <summary>The whole list at once (the answer rows): one undo step.</summary>
+    internal void SetItems(IEnumerable<string> items) => WriteItems([.. items]);
+
     private IReadOnlyList<Ipc.DeviceInfo>? _liveScreens;
 
     /// <summary>Scripts and bodies: monospace, 8 lines (UX §5.4).</summary>
@@ -207,10 +215,10 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     /// <summary>A time: a short text box that reads what a person writes ("2 hours", "90 min") and shows it as stored (<c>2h</c>).</summary>
     public bool IsTime => Kind is ParamKind.Duration;
 
-    /// <summary>A number, time, choice or on/off (D-170): it holds a written setting or one whole value, never a mix.</summary>
+    /// <summary>A number, time, choice or on/off (D-171): it holds a written setting or one whole value, never a mix.</summary>
     public bool HoldsOneThing => SettingReader.HoldsOneThing(Spec);
 
-    /// <summary>One value of an earlier step stands in for the written setting (T25.3, D-170); its pill takes the control's place.</summary>
+    /// <summary>One value of an earlier step stands in for the written setting (T25.3, D-171); its pill takes the control's place.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsNumberBox), nameof(ShowsTimeBox), nameof(ShowsSwitch), nameof(ShowsChoiceBox), nameof(ShowsRow))]
     public partial bool UsesValue { get; private set; }
@@ -223,8 +231,8 @@ public sealed partial class ParamFieldViewModel : ObservableObject
 
     public bool ShowsChoiceBox => IsChoice && !UsesValue;
 
-    /// <summary>The one value button, the same beside every setting that can use a value, with one step selected (D-170).</summary>
-    public bool ShowsValueButton => TakesValues;
+    /// <summary>The one value button, the same beside every setting that can use a value, with one step selected (D-171).</summary>
+    public bool ShowsValueButton => TakesValues && !IsAnswers;
 
     /// <summary>A text box: the value goes in at the caret. Other settings are replaced by it, or get it as one more item.</summary>
     public bool InsertsAtCaret => IsText || IsMultiline || IsFile;
@@ -236,7 +244,7 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     public void UseValue(ValueChoice choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
-        if (IsTokenList || IsChecklist)
+        if (IsTokenList || IsChecklist || IsAnswers)
         {
             if (!_items.Contains(choice.Stored))
                 WriteItems([.. _items, choice.Stored]);
@@ -354,7 +362,7 @@ public sealed partial class ParamFieldViewModel : ObservableObject
             IsMixed = mixed;
             OnPropertyChanged(nameof(HasMixedCaption));
             var scalar = (value as ScalarParam)?.Text;
-            // One whole value instead of a written setting (T25.3, D-170): its pill takes the control's place.
+            // One whole value instead of a written setting (T25.3, D-171): its pill takes the control's place.
             UsesValue = HoldsOneThing && TakesValues && StepValues.WholeRef(scalar) is not null;
             switch (Kind)
             {
@@ -598,7 +606,7 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     {
         if (!IsChecklist)
             return;
-        // A value among the screens (D-170) is a checked row of its own; unchecking it takes it out.
+        // A value among the screens (D-171) is a checked row of its own; unchecking it takes it out.
         var rows = ScreenChoices.Rows(_liveScreens, [.. _items.Where(i => StepValues.WholeRef(i) is null)]);
         foreach (var item in _items.Where(i => StepValues.WholeRef(i) is not null))
         {
@@ -683,9 +691,9 @@ public sealed partial class ParamFieldViewModel : ObservableObject
         return caret;
     }
 
-    private string Stored(string shown) => _values is { } c && Fills ? ValueText.FromDisplay(c.Flow, shown, _catalog, _flows) : shown;
+    internal string Stored(string shown) => _values is { } c && Fills ? ValueText.FromDisplay(c.Flow, shown, _catalog, _flows) : shown;
 
-    private string Shown(string stored) => _values is { } c && Fills ? ValueText.ToDisplay(c.Flow, stored, _catalog, _flows) : stored;
+    internal string Shown(string stored) => _values is { } c && Fills ? ValueText.ToDisplay(c.Flow, stored, _catalog, _flows) : stored;
 
     partial void OnTextChanged(string value)
     {

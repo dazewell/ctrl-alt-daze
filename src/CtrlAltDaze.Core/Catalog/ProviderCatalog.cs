@@ -820,7 +820,7 @@ public static class ProviderCatalog
         },
     ];
 
-    /// <summary>The <c>wait</c> step type; its time limit follows its length (D-170).</summary>
+    /// <summary>The <c>wait</c> step type; its time limit follows its length (D-171).</summary>
     public const string WaitId = "wait";
 
     /// <summary>The <c>flow.stop</c> step type (T24.1, D-133).</summary>

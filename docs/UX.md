@@ -105,7 +105,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   (stacked in one column, edges kept); drag pills in/out/between cards. No nested cards; grouping linked steps drops the
   links between them (a dropped fallback is said beside the card, D-058); a new edge between members is refused (§5.7 #4).
 - Fallback edges (`when: failure`): edge context menu "Only if this fails" → edge drawn critical-dashed with an
-  "If it fails" chip; `always` → "Whatever happens" chip. The same without the edge menu: the inspector's
+  "If it fails" chip; `always` → "Whatever happens" chip; a link for an answer → its words ("1 hour", "1 hour or 2 hours", "Any other answer", D-173). The same without the edge menu: the inspector's
   "If it fails, run…" and Connections (§5.4); the empty state's tip points there.
 - Selection: click, Ctrl+click, marquee (mouse/pen), Ctrl+A. An edge is clicked within 12 DIP of its curve (20 touch)
   and selected alone (Ctrl adds); the marquee takes edges with both ends inside and shows its selection while dragging; Del removes a selected edge. Ctrl+C/V/D copy nodes + inner edges + library
@@ -184,9 +184,9 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 
 ## 5.4 Inspector
 - Header: glyph, editable title, Caption "Bluetooth › Connect", "Test this step". Settings come first; the rest is one
-  expander, "More", whose second line says what it is set to: "If it fails: stop the flow · no retries · 10 s" (D-171). Inside: Only if ·
+  expander, "More", whose second line says what it is set to: "If it fails: stop the flow · no retries · 10 s" (D-172). Inside: Only if ·
   If it fails · Connections · Timing. It stays open or closed from step to step.
-- Starts when (M20 T20.6, D-107, D-171): the flow settings' section lists the Shortcut recorders, then one expander row per
+- Starts when (M20 T20.6, D-107, D-172): the flow settings' section lists the Shortcut recorders, then one expander row per
   schedule or event: clock/bolt, a plain sentence ("Weekdays at 22:30", "When the PC is unlocked, only on battery"),
   "Next: tomorrow 22:30". Open: Starts (At a time / Every so often / Once / When something happens), its pickers, the
   per-schedule "If the PC was off or asleep" (Run it late + minutes / Skip it; chosen when the row is added, no global
@@ -199,7 +199,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 - Hotkey: OSD HotkeyRecorder with its conflict note. M13b (D-071..D-073): it also takes [ ] \ ; ' , . / ` - = and
   Num0–Num9 and Num* Num+ Num- Num. Num/ (alone or with Win/Ctrl/Alt); a refused or taken key shows why under the box (§5.7 H1–H7), and a
   number-pad shortcut alone shows the H8 tip under its row. File: TextBox + Browse, inline "Can't find this file."
-  Time: a text box that reads "2 hours", "90 s" or a bare number of minutes and shows `2h` (D-170). Key/value rows + "Add header". Script: monospace 8 lines
+  Time: a text box that reads "2 hours", "90 s" or a bare number of minutes and shows `2h` (D-171). Key/value rows + "Add header". Script: monospace 8 lines
   + "Open in editor".
 - Failure policy: RadioButtons with descriptions — "Stop the flow" (default) "If this fails, the whole flow stops." ·
   "Skip what follows" "If this fails, the steps after it are skipped. Steps on other paths carry on. Only a "When it works" follow-up is skipped; an "Only if it fails" step runs." · "Run the next steps anyway" "If this fails, the steps after it still run, including the "When it works" ones, as if it had worked. Use it only when failure doesn't matter." (D-114) Hover/focus previews: affected nodes dim on the canvas.
@@ -208,6 +208,9 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   Any new fallback (this menu, Connections, the edge menu) turns "Stop the flow" into "Skip what follows",
   which is what the run does then (D-024), in the same undo step, with a tip (§5.7 #46); Skip and Run the next steps anyway stay,
   and removing the fallback doesn't switch back (D-059).
+- Answers (D-173; Ask, Pick a device, Show menu): after the settings, one row per answer: words · "gives" value (empty = the words) · what it runs, with
+  "When the answer is 1 hour, run…" (a new step or one in the flow). An Ask's own answers can be added, moved and removed, and "Add answers from…" takes
+  one per line of a value; Yes/No, devices and flows only get their paths. Connections and the line's menu offer the same answers.
 - Connections: one row per edge at the step ("Runs after Connect", "Show message runs after this") with a
   ComboBox "When it works" / "Only if it fails" / "Whatever happens".
 - **"Wait until" recipe (T18.5, D-081):** there is no Wait-until step. Put a Check step (Check a program is running, a service, a file, a connection…) in the flow, set its "Try again" (e.g. 10) and "Wait between tries" (e.g. 3 s) and the flow continues once the check passes. Every check's "Is" setting says so in its help: "Fails when it isn't. To wait until it is, set Try again and Wait between tries."
@@ -215,10 +218,10 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 - Several selected (M15, D-084): header "3 steps selected · Set default device" (a heading), then "Only if" (one type with conditions), "If it fails", Timing; steps and cards show only "If it fails". Rows read as for one step, but differing values are **Mixed** (NumberBox/ComboBox placeholder "Mixed", no radio chosen, caption "Mixed"); "Reset" (tip "Use the default for all 3 steps") shows when any step sets the field; accessible names "Give up after, mixed" / "Give up after, 10 s, default". A pick or a committed number is Set on all steps as one Undo; a refused change shows its problem and applies to none. Right-click a step: "Select all <type> steps". Under "Settings" (a heading) come the params every selected step has (one type, or the same name, kind and library kind across types; none with a card selected): the same controls as for one step, differing values read "Mixed" (device and choice placeholder, text box placeholder, "Mixed" caption for a switch; name ends ", mixed"). Lists, maps and flow pickers stay single-step. A pick or a committed value is written to all as one Undo; a required param can't be emptied (the problem shows, nothing changes); an optional one clears for all with the device picker's "Current default" row or an empty text.
 - Test: runs this step alone with on-screen values; "Testing…" + ProgressRing + Cancel; result InfoBar
   ("Worked in 1.2 s" / error + "Show details" expander); the pill ring shows it for 3 s.
-- Flow settings, three parts (D-171): name and icon (glyph GridView flyout) · Starts when · "More", an expander whose second line says what it
+- Flow settings, three parts (D-172): name and icon (glyph GridView flyout) · Starts when · "More", an expander whose second line says what it
   is set to ("If it's already running: ignore it · shows the pop-up · 2 inputs"): Desktop shortcut, If it's already running (Ignore it /
   Run it after / Start over), pop-up toggle, Inputs, Values it gives back. Group and "Line above it" are set in the Flows list only.
-- One value button per setting (D-170), right of any control that can use a value. In a text it inserts at the caret; a number, time,
+- One value button per setting (D-171), right of any control that can use a value. In a text it inserts at the caret; a number, time,
   choice or switch is replaced by the value's pill in the same place (remove the pill = the control is back); a list gets one more item.
   M11: a **Desktop shortcut** row: "Add to desktop" (#23); once there "On your desktop" + "Remove"; if the
   shortcut still has an old name, "Update". Engine not running → button off with #25. The Flows list card's context

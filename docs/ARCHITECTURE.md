@@ -106,7 +106,8 @@ flows:
       - { id: out, step: audio.setDefault,  with: { device: technics }, after: [bt] }
 ```
 No coordinates: layout is computed (D-020); node order within a column is the order in `nodes`.
-Edges are `after: [id | {id, when}]` on the target node; a card is
+Edges are `after: [id | {id, when} | {id, answer}]` on the target node (`answer`: one or a list, D-173, `Model/StepAnswers`: who gives answers,
+"text = value", which links are for the others; only success edges name answers); a card is
 `{ id: g1, group: [hp, buds], after: [...] }` and its members carry no `after`. Node keys: `id`, `step` |
 `group`, `name`, `with`, `after`, `onFailure` (stop/skip/ignore), `timeout`, `retry: { count, delay }`, `only` (a `ProviderDescriptor.Conditions` id or `always`, D-081);
 cards take no `with`/`timeout`/`retry`/`only`. A failed node with an outgoing `when: failure` edge has

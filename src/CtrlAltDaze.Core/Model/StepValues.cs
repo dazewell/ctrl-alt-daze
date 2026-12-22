@@ -46,7 +46,7 @@ public readonly record struct ValueProblem(Severity Severity, string Message, Va
 
 /// <summary>
 /// Step values (D-129, docs/step-values/DESIGN.md): the one resolver the validator, runner, dry run and editor share.
-/// Every setting that isn't <see cref="ParamSpec.Fixed"/> may hold <c>{step.value}</c>, <c>{$input}</c> and <c>{@run}</c> (D-170),
+/// Every setting that isn't <see cref="ParamSpec.Fixed"/> may hold <c>{step.value}</c>, <c>{$input}</c> and <c>{@run}</c> (D-171),
 /// each with an optional <c>|fallback</c>; <c>{{</c> before a reference shape writes it literally. Anything that isn't a
 /// reference shape is plain text, so scripts, JSON and <c>%VAR%</c> keep their meaning. <c>$name</c> (D-064) and
 /// <c>$result:&lt;id&gt;</c> (D-117) stay whole-value forms for device settings.
@@ -132,7 +132,7 @@ public static class StepValues
             }), Error];
         }
         // Steps that say back what their settings held: Make text and Get from text give it, a check's result sentence names it
-        // (D-137, D-140, D-144, D-170). When one of those settings uses a Sensitive value, so is what they give.
+        // (D-137, D-140, D-144, D-171). When one of those settings uses a Sensitive value, so is what they give.
         if (depth < MaxDepth && (step.Step is ProviderCatalog.MakeTextId or ProviderCatalog.ExtractId || ProviderCatalog.Checks.Contains(step.Step))
             && step.With.Any(e => descriptor.FindParam(e.Key) is { } spec && TextsOf(e.Value, spec).Any(t => UsesSensitive(flow, t, flows, catalog, depth + 1))))
             return [.. Of(descriptor).Select(v => v.Name == ErrorName ? v : v with { Sensitive = true })];
@@ -155,7 +155,7 @@ public static class StepValues
     public const string MakeTextParam = "text";
 
     /// <summary>
-    /// Whether a single-value setting fills references (D-170): text anywhere in it, a number, time, choice or on/off as one whole
+    /// Whether a single-value setting fills references (D-171): text anywhere in it, a number, time, choice or on/off as one whole
     /// value (<see cref="WholeRef"/>). Lists and maps: <see cref="TakesItems"/>. Devices use <c>$result:</c> (D-130).
     /// </summary>
     public static bool Takes(ParamSpec spec)
@@ -197,7 +197,7 @@ public static class StepValues
     }
 
     /// <summary>
-    /// Whether an item that is one whole value becomes one item per line of it (D-170), so an earlier step can give the answers of
+    /// Whether an item that is one whole value becomes one item per line of it (D-171), so an earlier step can give the answers of
     /// an Ask or the screens to use. A program argument never splits: it stays one argument, whatever it holds (D-131).
     /// </summary>
     public static bool Splits(ParamSpec spec)
@@ -411,7 +411,7 @@ public static class StepValues
             return excusable[unit] = (flow.FindNode(unit)?.After ?? []).Any(e => Untakeable(e.From));
         }
         var memo = new Dictionary<string, Known>(StringComparer.Ordinal);
-        // One answer's link, or a plain link beside such links, is an alternative too: the step it leaves worked (D-172).
+        // One answer's link, or a plain link beside such links, is an alternative too: the step it leaves worked (D-173).
         bool Alternative(string unit, Edge edge) => Untakeable(edge.From)
             || edge.When == EdgeWhen.Success && StepAnswers.Branches(flow, edge.From) && FlowShape.MeetsAgain(flow, flow.FindNode(unit)!, edge);
         Known At(string unit)
@@ -510,7 +510,7 @@ public static class StepValues
     }
 
     /// <summary>
-    /// A number, time, choice or on/off setting (T25.3, D-170): a reference with text around it is an error; one whole reference is
+    /// A number, time, choice or on/off setting (T25.3, D-171): a reference with text around it is an error; one whole reference is
     /// checked like a text setting's, must not be a device, and warns when what it gives may not fit (it then fails at run time).
     /// Known answers (an Ask's written ones) are read now, so a menu of times in a time setting says nothing.
     /// </summary>
@@ -950,7 +950,7 @@ public static class StepValues
                 if (values.TryGet(producer.Id, v.Name, out var given) && Show(given, library) is { Length: > 0 } text)
                 {
                     secrets.Add((text, v.Title));
-                    // A step that takes a path (Check file, Close program) says only its last part (D-170).
+                    // A step that takes a path (Check file, Close program) says only its last part (D-171).
                     if (text.LastIndexOfAny(['\\', '/']) is >= 0 and var slash && text.Length - slash > 4)
                         secrets.Add((text[(slash + 1)..], v.Title));
                 }
@@ -1024,7 +1024,7 @@ public static class StepValues
 
     private static ParamValue FillParam(Flow flow, ParamValue setting, ParamSpec spec, RunValues values, Library library) => setting switch
     {
-        // A number, time, choice or on/off is filled only when it is one whole reference; Settle reads what comes out (T25.3, D-170).
+        // A number, time, choice or on/off is filled only when it is one whole reference; Settle reads what comes out (T25.3, D-171).
         ScalarParam { Text: var one } when Takes(spec) && SettingReader.HoldsOneThing(spec) =>
             WholeRef(one) is null ? setting : new ScalarParam(FillText(flow, one.Trim(), values, library).Trim()),
         ScalarParam { Text: var text } when Takes(spec) => new ScalarParam(FillText(flow, text, values, library, spec.Kind != ParamKind.MultilineText, spec.Fill, spec.LongText ? TextExtract.MaxFilled : MaxFilledLength)),
@@ -1047,7 +1047,7 @@ public static class StepValues
 
     /// <summary>
     /// The filled step with each number, time, choice and on/off that came from a value in its stored form ("Shut down" →
-    /// <c>shutDown</c>, "2 hours" → <c>2h</c>, D-170), so providers read it as if it were written. <paramref name="problem"/> says why
+    /// <c>shutDown</c>, "2 hours" → <c>2h</c>, D-171), so providers read it as if it were written. <paramref name="problem"/> says why
     /// one can't be used: the step fails with it. Settings written by hand are left alone (the validator checked them).
     /// </summary>
     public static StepNode Settle(StepNode written, StepNode filled, ProviderDescriptor descriptor, out string? problem)

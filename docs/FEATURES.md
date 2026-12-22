@@ -64,6 +64,9 @@ step"): it does nothing and counts as done, the steps after it run, its failure 
 (a written fallback shows; the editor warns otherwise). Dimmed on the canvas, "Turned off" in Runs and the dry run, left
 out of "n of m".
 
+**A path for each answer (v2, D-173):** a step that asks (Ask, Pick a device, Show menu) can run different steps for each answer, with no Check steps
+between; "any other answer" takes the rest. An answer can show one thing and give another ("1 hour" gives 1h).
+
 **M14 (designed, D-080..D-082):** per-step-type defaults for Try again / Wait between tries / Give up after / If it fails
 (`settings.stepDefaults`, set in Settings or "Use these for all <type> steps"); per-step **Only if…** (skips a step that has
 nothing to do, e.g. Connect when already connected; the flow carries on) and **Check** steps (Bluetooth, audio, screen layout, Android connection, program,

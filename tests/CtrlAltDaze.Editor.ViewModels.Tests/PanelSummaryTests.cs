@@ -10,7 +10,7 @@ using CtrlAltDaze.Ipc;
 
 namespace CtrlAltDaze.Editor.ViewModels.Tests;
 
-/// <summary>D-171: the line that stands for the folded settings says everything they are set to.</summary>
+/// <summary>D-172: the line that stands for the folded settings says everything they are set to.</summary>
 public sealed class PanelSummaryTests : IDisposable
 {
     private const string Yaml = """

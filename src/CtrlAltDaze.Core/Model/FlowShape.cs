@@ -9,7 +9,7 @@ public static class FlowShape
     /// <summary>
     /// Fallback steps: a unit with an incoming <c>when: failure</c> edge, or an incoming <c>when: success</c> edge
     /// from a fallback step. They only run when something failed, so a run where they didn't is no problem. The same goes for a
-    /// unit behind one answer of a step (D-172), and one behind the step's plain links when others name an answer.
+    /// unit behind one answer of a step (D-173), and one behind the step's plain links when others name an answer.
     /// </summary>
     public static IReadOnlySet<string> Fallbacks(Flow flow)
     {
@@ -40,7 +40,7 @@ public static class FlowShape
 
     /// <summary>
     /// Whether another link into the same unit comes from a later step of <paramref name="edge"/>'s source: then the two are ways
-    /// that meet again, and one is enough. Otherwise a link for an answer (D-172) is a condition the unit waits for.
+    /// that meet again, and one is enough. Otherwise a link for an answer (D-173) is a condition the unit waits for.
     /// </summary>
     public static bool MeetsAgain(Flow flow, Node unit, Edge edge)
     {

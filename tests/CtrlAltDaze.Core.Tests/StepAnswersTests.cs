@@ -5,7 +5,7 @@ using CtrlAltDaze.Core.Yaml;
 
 namespace CtrlAltDaze.Core.Tests;
 
-/// <summary>D-172: written answers with a value of their own, and links that name an answer.</summary>
+/// <summary>D-173: written answers with a value of their own, and links that name an answer.</summary>
 public class StepAnswersTests
 {
     private const string Library = """

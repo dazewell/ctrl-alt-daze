@@ -79,7 +79,7 @@ public sealed partial class ParamFieldViewModel
 
     /// <summary>
     /// The row under a text that takes values, there from the start so a first value moves nothing (D-141). A number, time, choice or
-    /// on/off shows its pill in the control's own place, and a list as a row of its own, so they need none (D-170).
+    /// on/off shows its pill in the control's own place, and a list as a row of its own, so they need none (D-171).
     /// </summary>
     public bool ShowsSlot => TakesValues && !HoldsOneThing && !IsTokenList && !IsChecklist;
 

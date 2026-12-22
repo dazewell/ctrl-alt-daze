@@ -6,7 +6,7 @@ using CtrlAltDaze.Core.Yaml;
 
 namespace CtrlAltDaze.Core.Tests;
 
-/// <summary>D-170: every setting that isn't fixed can use a value of an earlier step; a time, choice or on/off reads it as people write it.</summary>
+/// <summary>D-171: every setting that isn't fixed can use a value of an earlier step; a time, choice or on/off reads it as people write it.</summary>
 public class AnySettingValueTests
 {
     private const string Ask = "{ id: ask, step: prompt.ask, with: { mode: choose, question: Which?, choices: [CHOICES] } }";

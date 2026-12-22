@@ -23,7 +23,7 @@ public static class FlowRefs
             return config;
         return config with
         {
-            // A link for one flow of a menu follows its new id too (D-172).
+            // A link for one flow of a menu follows its new id too (D-173).
             Flows = [.. config.Flows.Select(f => f.Nodes.OfType<StepNode>().Where(s => StepAnswers.Gives(s) && Names(s, oldId))
                 .Aggregate(f, (at, menu) => StepAnswers.Rename(at, menu.Id, oldId, newId))).Select(f => Uses(f, oldId)
                 ? f with

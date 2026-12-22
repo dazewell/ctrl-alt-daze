@@ -23,7 +23,7 @@ public sealed record ProviderDescriptor(string Id, string Title, string Glyph, T
     /// </summary>
     public ValueList<ValueSpec> Values { get; init; } = [];
 
-    /// <summary>The step ends with an answer a person gave, so links from it can say which answer they are for (D-172).</summary>
+    /// <summary>The step ends with an answer a person gave, so links from it can say which answer they are for (D-173).</summary>
     public bool Answers { get; init; }
 
     /// <summary>"bluetooth" for "bluetooth.connect", "wait" for "wait"; groups the palette.</summary>

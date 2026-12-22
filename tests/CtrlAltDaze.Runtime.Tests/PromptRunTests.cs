@@ -90,7 +90,7 @@ public sealed class PromptRunTests : IDisposable
         Assert.Equal("0", _presenter.Shown[0].LastPickedFlowId); // the default is focused first
     }
 
-    /// <summary>The proof of D-170: a menu of the person's own times sets how long a Wait step lasts.</summary>
+    /// <summary>The proof of D-171: a menu of the person's own times sets how long a Wait step lasts.</summary>
     [Fact]
     public async Task AMenuOfTimesSetsAWaitStep()
     {

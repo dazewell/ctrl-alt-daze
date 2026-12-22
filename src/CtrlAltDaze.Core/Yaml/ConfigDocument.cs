@@ -266,7 +266,7 @@ public sealed class AfterDocument
 
     public string? When { get; set; }
 
-    /// <summary>The answers the link is for (D-172): one, or a list.</summary>
+    /// <summary>The answers the link is for (D-173): one, or a list.</summary>
     public List<string>? Answers { get; set; }
 
     /// <summary>Set by <see cref="AfterConverter"/> when the entry has the wrong shape; never written.</summary>
