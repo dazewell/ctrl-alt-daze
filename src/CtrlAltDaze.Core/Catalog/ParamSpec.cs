@@ -106,6 +106,9 @@ public sealed record ParamSpec(string Name, ParamKind Kind, string Title)
         return i >= 0 && i < Captions.Count && Captions[i].Length > 0 ? Captions[i] : value;
     }
 
+    /// <summary>What a step's card says when this <see cref="ParamKind.Boolean"/> is off ("No sound"); null = the title and "off". On reads as the title.</summary>
+    public string? OffCaption { get; init; }
+
     /// <summary>For <see cref="ParamKind.LibraryRef"/>.</summary>
     public LibraryKind? Library { get; init; }
 

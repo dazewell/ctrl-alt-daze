@@ -357,6 +357,10 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
                     continue;
                 value = new ScalarParam(text = usual);
             }
+            // On a card, a switch at its usual setting says nothing, and any other is said in words, never "true" or "false".
+            var isSwitch = spec.Kind == ParamKind.Boolean && bool.TryParse(text.Trim(), out _);
+            if (isSwitch && !condition && string.Equals(text.Trim(), spec.Default ?? "false", StringComparison.OrdinalIgnoreCase))
+                continue;
             // A text that takes values shows the titles ("Connected to Device at Time"), never ids (D-129).
             if (StepValues.Takes(spec) && owner is not null)
                 text = StepValues.Describe(owner, text, marks: false);
@@ -371,6 +375,8 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
                     owner?.Inputs.GetValueOrDefault(input)?.Label ?? text,
                 ParamKind.LibraryRef => LibraryName(config.Library, spec.Library, text),
                 _ when spec.RefersTo == ConfigRef.Flow => config.Flows.FirstOrDefault(f => f.Id == text.Trim())?.Name ?? text,
+                ParamKind.Boolean when isSwitch && !condition => bool.Parse(text.Trim()) ? spec.Title : spec.OffCaption ?? spec.Title + ": off",
+                ParamKind.Boolean when !condition => $"{spec.Title}: {text}", // filled from a value
                 ParamKind.MultilineText => text.Split('\n')[0].Trim(),
                 ParamKind.Choice => condition ? Inspector.ConditionText.Lower(spec.CaptionOf(text)) : spec.CaptionOf(text),
                 _ => text,
@@ -382,13 +388,13 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
     }
 
     /// <summary>
-    /// A call's pill (UX §5.4): "Doesn't wait" in start mode, else the devices it passes ("Sony", a caller's input by
+    /// A call's pill (UX §5.4): "Doesn't wait" or its After ("After 1h") in start mode, else the devices it passes ("Sony", a caller's input by
     /// its name), else "Its defaults" when the called flow takes inputs, else "Flows".
     /// </summary>
     internal static string CallSummary(StepNode step, Flow called, Configuration config)
     {
         if (step.With.TryGetValue("wait", out var wait) && wait is ScalarParam { Text: var text } && bool.TryParse(text.Trim(), out var waits) && !waits)
-            return "Doesn't wait";
+            return StartSummary(step, OwnerOf(step, config) ?? called);
         if (FlowEach.Written(step) is { Count: > 0 } items) // D-180: what it runs for says more than which input gets it
         {
             var shown = items.Take(2).Select(i => StepValues.Describe(OwnerOf(step, config) ?? called, i, marks: false));
@@ -404,6 +410,16 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
             .Take(2)
             .ToList();
         return names.Count > 0 ? Captions.Join(names) : called.Inputs.Count > 0 ? "Its defaults" : Area("flow");
+    }
+
+    /// <summary>What a call that doesn't wait does (D-179): "After 1h", "After Answer from Ask", "Stops its timer", else "Doesn't wait".</summary>
+    private static string StartSummary(StepNode step, Flow owner)
+    {
+        if (!step.With.TryGetValue(LaterTime.Param, out var after) || after is not ScalarParam { Text: var text } || string.IsNullOrWhiteSpace(text))
+            return "Doesn't wait";
+        if (!LaterTime.TryRead(text, out var delay, out _))
+            return "After " + StepValues.Describe(owner, text.Trim(), marks: false);
+        return delay is not { } time ? "Stops its timer" : time == TimeSpan.Zero ? "Doesn't wait" : "After " + Duration.Format(time);
     }
 
     /// <summary>The flow the step is in (its inputs name <c>$name</c> values).</summary>

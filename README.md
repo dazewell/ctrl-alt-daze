@@ -34,7 +34,7 @@ Click the tray icon for your flows, **Open Ctrl Alt Daze** (the editor) and **Pa
 each step's progress; a failure stays until you close it, and clicking it opens the editor.
 
 Your configuration is one YAML file, `%APPDATA%\CtrlAltDaze\config.yaml`. The editor saves it as you go and keeps
-backups next to it; you can also edit it by hand, and the engine reloads it when it changes. A flow with a mistake
+backups next to it (the first start of version 2 also keeps your config from before as `backups\before-v2.yaml`); you can also edit it by hand, and the engine reloads it when it changes. A flow with a mistake
 is turned off and its problems listed; all other flows keep working. Example:
 
 ```yaml

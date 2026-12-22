@@ -2334,3 +2334,14 @@ setting empty, and the flow says what is missing. Ids and names that exist get a
 - A test loads and validates each against the live step catalog with no warning allowed, so a renamed step can't leave a dead recipe behind.
 - **Safe to add blind:** one that starts by itself only shows a message, none takes a hotkey, and one with a power action asks first.
 - Rejected: files beside the app or online (a second thing to version), and recipes as steps ("a flow someone else owns" can't be edited).
+
+## D-183 · 2026-12-22 · The first start of a new major version keeps a copy of the config from before
+User (2026-12-22): "v2 means all new configs", no migration. Refines D-170.
+**Decision:** `Core/SetupVersion`: with no marker (or a lower one) in `%LOCALAPPDATA%\CtrlAltDaze\setup-version.txt`, the engine, editor or `cad`, whichever starts first, copies
+config.yaml byte for byte to `backups\before-v2.yaml` next to it, then writes the marker. The config stays in place and what still loads keeps running. The copy is the first of
+Settings › "Earlier saves" as "Before version 2" (Restore, Delete) and is never pruned. The next breaking release raises `SetupVersion.Current`.
+- Why not start v2 empty: v1 flows load in v2 (all 8 of the user's do), so moving the file away would only stop working flows.
+- Why not rely on the backup before a major install (D-170): it is off when automatic backups are off, it is pruned, and a v2 setup file run by hand skips it.
+- Why a plain copy, not a `.dcbackup`: the engine has no zip code (T19.1), and v1 can use the file as it is.
+- Fail-soft: no copy = no marker, a log line, and another try on the next start. A config given on the command line is left out (dev runs, as in D-152).
+- Limit: going back to v1, editing there and updating again makes no second copy; the backup before the update has that one.

@@ -25,7 +25,7 @@ public static class ProviderCatalog
     /// <summary>D-161: off applies the screens without Windows saving them, so a restart comes back to the saved ones.</summary>
     private static readonly ParamSpec Remember = new("remember", ParamKind.Boolean, "Keep after a restart")
     {
-        Default = "true",
+        Default = "true", OffCaption = "Until a restart",
         Help = "Off: Windows goes back to the screens it had before when the PC restarts or a screen is plugged in again. "
             + "Turn it off for a TV, so the PC always starts on your desk screen.",
     };
@@ -124,7 +124,7 @@ public static class ProviderCatalog
         new("audio.mute", "Mute or unmute", Audio, Short,
         [
             Ref("device", "Audio device", LibraryKind.Audio, required: false, help: "Empty = the current default device."),
-            new("muted", ParamKind.Boolean, "Muted") { Default = "true" },
+            new("muted", ParamKind.Boolean, "Muted") { Default = "true", OffCaption = "Not muted" },
         ])
         { Reports = ["device", "muted"], Values = [Previous(ValueKind.Text, "Muted before", "Yes or No; use it in a later Mute or unmute to put it back")], Resources = ["audio"] },
         new("audio.media", "Control media", Audio, Short,
@@ -185,7 +185,7 @@ public static class ProviderCatalog
             },
             new("keepAwake", ParamKind.Boolean, "Keep the PC awake while they're off")
             {
-                Default = "true",
+                Default = "true", OffCaption = "The PC may sleep",
                 Help = "The PC doesn't go to sleep on its own until a click or a key brings the desktop back, so "
                     + "downloads and other work go on. Closing the lid or the power button still puts it to sleep. "
                     + "On laptops that sleep when the screen goes off (Modern Standby), the screens stay on but black "
@@ -217,7 +217,7 @@ public static class ProviderCatalog
             new("path", ParamKind.FilePath, "Program") { Required = true, Fixed = true },
             new("args", ParamKind.TextList, "Arguments") { Fill = FillRule.Argument, Help = "One argument per line. A value from an earlier step stays one argument, whatever it holds." },
             new("cwd", ParamKind.FolderPath, "Start in") { Fill = FillRule.Argument },
-            new("wait", ParamKind.Boolean, "Wait until it exits") { Default = "true" },
+            new("wait", ParamKind.Boolean, "Wait until it exits") { Default = "true", OffCaption = "Doesn't wait" },
             new("exitCodes", ParamKind.TextList, "Exit codes that mean success") { When = new("wait", ["true"]), Default = "0" },
         ])
         {
@@ -405,7 +405,7 @@ public static class ProviderCatalog
         new("android.mute", "Mute or unmute", Tv, TimeSpan.FromSeconds(20),
         [
             Ref("device", "Android device", LibraryKind.Android),
-            new("muted", ParamKind.Boolean, "Muted") { Default = "true" },
+            new("muted", ParamKind.Boolean, "Muted") { Default = "true", OffCaption = "Not muted" },
         ])
         { Reports = ["device", "muted"], Resources = ["adb:{device}"] },
         new("android.setBrightness", "Set brightness", Tv, TimeSpan.FromSeconds(20),
@@ -566,7 +566,7 @@ public static class ProviderCatalog
                     + "A value works too, like the answer of an Ask step with your own choices.",
                 Examples = [new("In an hour", "1h"), new("The answer of an Ask step", "{ask.answer}"), new("Stop the timer", "cancel")],
             },
-            new(LaterTime.WarnParam, ParamKind.Boolean, "Warn a minute before") { Default = "true", Help = "A message a minute before, when the timer is longer than that." },
+            new(LaterTime.WarnParam, ParamKind.Boolean, "Warn a minute before") { Default = "true", OffCaption = "No warning", Help = "A message a minute before, when the timer is longer than that." },
         ])
         {
             Resources = ["power"], Reports = [PowerAfter.ActionParam],
@@ -617,7 +617,7 @@ public static class ProviderCatalog
         new("notify", "Show message", Message, Short,
         [
             new("text", ParamKind.Text, "Message") { Required = true },
-            new("sound", ParamKind.Boolean, "Play the notification sound") { Default = "true" },
+            new("sound", ParamKind.Boolean, "Play the notification sound") { Default = "true", OffCaption = "No sound" },
         ]),
         // T23.7 (DESIGN §9): one composed text, set once per run, that several later steps use as {id.text}. Not a variable.
         new(MakeTextId, "Make text", TextGlyph, Short,
@@ -686,13 +686,13 @@ public static class ProviderCatalog
                 Help = "Fails when it isn't, so a link for \"if it fails\" is the else. Numbers compare as numbers (5 is 5.0); at least and below need numbers.",
             },
             new("to", ParamKind.Text, "To") { When = new("is", ["isEmpty", "isNotEmpty"]) { Not = true }, Help = "What to compare with." },
-            new("ignoreCase", ParamKind.Boolean, "Ignore upper and lower case") { Default = "true" },
+            new("ignoreCase", ParamKind.Boolean, "Ignore upper and lower case") { Default = "true", OffCaption = "Exact case" },
         ])
         { Keywords = "if compare equal condition branch text number answer status contains" },
         new("flag.set", "Set flag", Flag, Short,
         [
             new("name", ParamKind.Text, "Flag") { Required = true, Suggest = ParamSuggest.Config(ParamSuggest.Flags) },
-            new("value", ParamKind.Boolean, "On") { Default = "true" },
+            new("value", ParamKind.Boolean, "On") { Default = "true", OffCaption = "Off" },
             Keep,
         ])
         { Reports = ["name", "value"], Values = [Previous(ValueKind.Text, "On before", "Yes or No; use it in a later Set flag to put it back")] },
@@ -724,7 +724,7 @@ public static class ProviderCatalog
         new("flag.check", "Check flag", Flag, Short,
         [
             new("name", ParamKind.Text, "Flag") { Required = true, Suggest = ParamSuggest.Config(ParamSuggest.Flags) },
-            new("value", ParamKind.Boolean, "Is on") { Default = "true", Help = WaitUntilHelp },
+            new("value", ParamKind.Boolean, "Is on") { Default = "true", OffCaption = "Is off", Help = WaitUntilHelp },
         ]),
         // No resources: the step holds no lock while it waits; the called flow's steps take their own (D-062).
         new(RunFlowId, "Run flow", RunFlow, TimeSpan.FromMinutes(10),
@@ -735,7 +735,7 @@ public static class ProviderCatalog
             },
             new("wait", ParamKind.Boolean, "Wait for it to finish")
             {
-                Fixed = true, Default = "true",
+                Fixed = true, Default = "true", OffCaption = "Doesn't wait",
                 Help = "On: steps after this wait for it, and its result decides what runs next. Off: it starts on its own, and this flow carries on at once.",
             },
             // Once per item (D-180): one after the other, each a call of its own; {@item} in the inputs is the item.
@@ -785,7 +785,7 @@ public static class ProviderCatalog
             },
             new(LaterTime.WarnParam, ParamKind.Boolean, "Warn a minute before")
             {
-                Default = "true", When = new(LaterTime.Param, ["", "0"]) { Not = true }, Help = "A message a minute before, when After is longer than that.",
+                Default = "true", OffCaption = "No warning", When = new(LaterTime.Param, ["", "0"]) { Not = true }, Help = "A message a minute before, when After is longer than that.",
             },
         ])
         {

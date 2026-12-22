@@ -211,6 +211,21 @@ public sealed class BackupCardTests : IDisposable
     }
 
     [Fact]
+    public void TheConfigFromBeforeAMajorVersionIsListedFirstAndRestores()
+    {
+        Directory.CreateDirectory(_earlier);
+        File.WriteAllText(Path.Combine(_earlier, "config-20261106-213000.yaml"), "version: 1");
+        File.WriteAllText(Path.Combine(_earlier, Core.SetupVersion.FileNameFor(2)), Theirs);
+        _card.Refresh();
+
+        Assert.Equal(2, _card.EarlierSaves.Count);
+        var row = _card.EarlierSaves[0];
+        Assert.Equal("Before version 2", row.Title);
+        Assert.True(_card.OpenForRestore(row.Path, row.IsEarlier)!.Apply());
+        Assert.Equal(Theirs, File.ReadAllText(_config));
+    }
+
+    [Fact]
     public void DeleteRemovesTheFileAndTheRow()
     {
         _card.OpenForRestore(MakeBackup(Theirs))!.Apply();
