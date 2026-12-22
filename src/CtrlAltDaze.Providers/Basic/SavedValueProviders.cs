@@ -46,6 +46,8 @@ public sealed class SaveValueProvider(SavedValueStore store) : IStepProvider
         var name = context.RequiredText("name").Trim();
         var text = RunValues.Cut((context.Text("value") ?? "").Trim());
         var (isPrivate, keep) = (context.IsPrivate("value"), context.Boolean("remember", fallback: false));
+        if (keep)
+            KeptFile.RefusePrivateName(context);
         if (isPrivate && keep)
             throw new StepFailedException("This value may be private, so it isn't written to disk. Turn off \"Keep after a restart\".");
         var was = store.Exchange(name, text, isPrivate, keep, out var problem);

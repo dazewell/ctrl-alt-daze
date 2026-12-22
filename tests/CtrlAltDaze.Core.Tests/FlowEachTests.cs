@@ -133,12 +133,15 @@ public class FlowEachTests
     }
 
     [Theory]
-    [InlineData("remember: true", 1)]
-    [InlineData("remember: false", 0)]
-    public void KeepingAPrivateValueOnDiskIsAWarning(string remember, int warnings)
+    [InlineData("value.save, with: { name: x, value: \"{web.body}\", remember: true }", 1)]
+    [InlineData("value.save, with: { name: x, value: \"{web.body}\", remember: false }", 0)]
+    [InlineData("value.save, with: { name: \"{web.body}\", value: x, remember: true }", 1)] // the name is in the file too
+    [InlineData("flag.set, with: { name: \"{web.body}\", remember: true }", 1)]
+    [InlineData("flag.set, with: { name: x, remember: true }", 0)]
+    public void KeepingSomethingPrivateOnDiskIsAWarning(string step, int warnings)
     {
         var load = ConfigYaml.Load("flows:\n  f:\n    nodes:\n      - { id: web, step: http.request, with: { url: \"https://h.example\" } }\n"
-            + "      - { id: s, step: value.save, with: { name: x, value: \"{web.body}\", " + remember + " }, after: [web] }\n");
+            + "      - { id: s, step: " + step + ", after: [web] }\n");
         Assert.Empty(load.Problems);
         Assert.Equal(warnings, ConfigValidator.Validate(load.Config!).Count(p => p.Message.Contains("isn't written to disk", StringComparison.Ordinal)));
     }

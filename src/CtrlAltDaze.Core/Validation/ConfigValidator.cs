@@ -589,13 +589,18 @@ public static partial class ConfigValidator
     {
         foreach (var flow in flows)
         {
-            foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == ProviderCatalog.SaveValueId))
+            foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step is ProviderCatalog.SaveValueId or "flag.set"))
             {
-                if (step.With.TryGetValue("remember", out var keep) && keep is ScalarParam { Text: var on } && bool.TryParse(on.Trim(), out var kept) && kept
-                    && step.With.TryGetValue("value", out var value) && value is ScalarParam { Text: var text }
-                    && StepValues.UsesSensitive(flow, [text], flows: id => flows.FirstOrDefault(f => f.Id == id)))
-                    problems.Add(new(Severity.Warning, $"flows.{flow.Id}.nodes.{step.Id}.with.remember",
-                        "This value may be private, so it isn't written to disk and the step fails. Turn off \"Keep after a restart\".", flow.Id));
+                if (!(step.With.TryGetValue("remember", out var keep) && keep is ScalarParam { Text: var on } && bool.TryParse(on.Trim(), out var kept) && kept))
+                    continue;
+                // The name is written too; a flag's value is only on or off.
+                foreach (var param in step.Step == ProviderCatalog.SaveValueId ? new[] { "name", "value" } : ["name"])
+                {
+                    if (step.With.TryGetValue(param, out var value) && value is ScalarParam { Text: var text }
+                        && StepValues.UsesSensitive(flow, [text], flows: id => flows.FirstOrDefault(f => f.Id == id)))
+                        problems.Add(new(Severity.Warning, $"flows.{flow.Id}.nodes.{step.Id}.with.remember",
+                            $"This {param} may be private, so it isn't written to disk and the step fails. Turn off \"Keep after a restart\".", flow.Id));
+                }
             }
         }
     }

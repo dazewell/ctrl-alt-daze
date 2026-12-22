@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CtrlAltDaze.Runtime.Providers;
 
 namespace CtrlAltDaze.Providers.Basic;
 
@@ -18,6 +19,13 @@ public sealed class KeptFile(string path, Action<string, Exception?>? log = null
 
     private readonly Lock _lock = new();
     private Dictionary<string, Dictionary<string, string>>? _sections;
+
+    /// <summary>The name is written to the file too, so a private one can't be kept either (D-014).</summary>
+    internal static void RefusePrivateName(StepContext context)
+    {
+        if (context.IsPrivate("name"))
+            throw new StepFailedException("This name may be private, so it isn't written to disk. Use another name, or turn off \"Keep after a restart\".");
+    }
 
     /// <summary>What is kept under <paramref name="name"/> (case ignored), or null.</summary>
     internal string? Read(string section, string name)

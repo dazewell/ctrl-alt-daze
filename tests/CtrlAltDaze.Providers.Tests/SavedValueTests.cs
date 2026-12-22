@@ -88,6 +88,20 @@ public sealed class SavedValueTests : IDisposable
         Assert.False(File.Exists(File_));
     }
 
+    [Theory]
+    [InlineData("value.save")]
+    [InlineData("flag.set")]
+    public async Task APrivateNameNeverReachesTheDiskEither(string step)
+    {
+        IStepProvider provider = step == "flag.set" ? new FlagSetProvider(new FlagStore(Kept())) : new SaveValueProvider(new SavedValueStore(Kept()));
+        StepContext Named(string remember) => Steps.Context(step, ("name", "s3cret"), ("value", "true"), ("remember", remember)) with { ReadsPrivate = p => p == "name" };
+
+        var failure = await Assert.ThrowsAsync<StepFailedException>(() => provider.ExecuteAsync(Named("true"), Token));
+        Assert.DoesNotContain("s3cret", failure.Message, StringComparison.Ordinal);
+        await provider.ExecuteAsync(Named("false"), Token);
+        Assert.False(File.Exists(File_));
+    }
+
     [Fact]
     public async Task FlagsAreKeptOnlyWhenTheirStepSaysSo()
     {

@@ -2324,7 +2324,7 @@ User (2026-12-22): approved the v2 plan ("chosen values can be kept after a rest
 sets a name last decides whether it is kept; an Ask's flag and `cad flag` don't say, so they leave it as it is.
 - `KeptFile` (`kept.json` beside the history, or beside a config given on the command line): read on first use, written only when a kept one changes, so idle stays zero. At most 500.
 - **Fail-soft:** not JSON = set aside as `.bad` and started empty; not readable now = never written over; not writable = the value is set and the step fails saying it won't be there after a restart.
-- **Never a private value on disk** (D-014): the step fails, the validator warns. In memory it stays private wherever it is read.
+- **Never a private value or name on disk** (D-014; the name is in the file too): the step fails, the validator warns. In memory it stays private wherever it is read.
 - Rejected: keeping everything (old state surprises after a restart), a declared list of variables (one more thing to set up before the first use), and storing them in the config (it is the user's file, backed up and shared).
 
 ## D-182 · 2026-12-22 · Recipes: YAML in the editor, every one checked by a test

@@ -48,7 +48,10 @@ public sealed class FlagSetProvider(FlagStore flags) : IStepProvider
     {
         cancellationToken.ThrowIfCancellationRequested();
         var name = context.RequiredText("name");
-        var was = flags.Exchange(name, context.Boolean("value", fallback: true), context.Boolean("remember", fallback: false), out var problem);
+        var keep = context.Boolean("remember", fallback: false);
+        if (keep)
+            KeptFile.RefusePrivateName(context);
+        var was = flags.Exchange(name, context.Boolean("value", fallback: true), keep, out var problem);
         context.SetValue(StepReports.Previous, StepReports.YesNo(was));
         if (problem is not null)
             throw new StepFailedException($"Flag \"{name}\" is set, but not for after a restart: {problem}.");
