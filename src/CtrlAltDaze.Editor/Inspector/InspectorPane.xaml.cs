@@ -23,7 +23,29 @@ public sealed partial class InspectorPane : UserControl
         InitializeComponent();
     }
 
-    private void OnGroupLostFocus(object sender, RoutedEventArgs e) => _viewModel?.CommitFolder();
+    /// <summary>"Add a way to start": a shortcut, a schedule, then the events by group. Built once; the events are fixed.</summary>
+    private void OnStartsMenuOpening(object? sender, object e)
+    {
+        if (StartsMenu.Items.Count > 0)
+            return;
+        StartsMenu.Items.Add(Item("A shortcut", () => _viewModel?.AddShortcutCommand.Execute(null)));
+        StartsMenu.Items.Add(Item("A time", () => _viewModel?.AddScheduleCommand.Execute(null)));
+        StartsMenu.Items.Add(new MenuFlyoutSeparator());
+        foreach (var group in InspectorViewModel.EventGroups)
+        {
+            var sub = new MenuFlyoutSubItem { Text = group.Title };
+            foreach (var choice in group.Events)
+                sub.Items.Add(Item(choice.Sentence, () => _viewModel?.AddEvent(choice.Name)));
+            StartsMenu.Items.Add(sub);
+        }
+
+        static MenuFlyoutItem Item(string text, Action add)
+        {
+            var item = new MenuFlyoutItem { Text = text };
+            item.Click += (_, _) => add();
+            return item;
+        }
+    }
 
     /// <summary>The window the file picker belongs to (unpackaged apps must say).</summary>
     public nint WindowHandle { get; set; }
@@ -429,24 +451,36 @@ public sealed partial class InspectorPane : UserControl
 #pragma warning disable CA1822 // XAML event handlers are instance methods
     private void OnValuesOpening(object? sender, object e)
     {
-        if (sender is not MenuFlyout { Target: Button { Tag: ParamFieldViewModel field, Parent: Grid { Children: [TextBox box, ..] } } } menu)
+        if (sender is not MenuFlyout { Target: Button { Tag: ParamFieldViewModel field, Parent: Grid row } } menu)
             return;
-        FillValueMenu(menu, field.ValueGroups, row =>
+        // A text gets the value at its caret; every other control is replaced by it, or gets one more item (D-170).
+        if (!field.InsertsAtCaret || VisibleTextBox(row) is not { } box)
+        {
+            FillValueMenu(menu, field.ValueGroups, field.UseValue);
+            return;
+        }
+        FillValueMenu(menu, field.ValueGroups, choice =>
         {
             if (box.Text != field.Text)
                 field.Text = box.Text;
-            var caret = field.InsertValue(row, box.SelectionStart, box.SelectionLength);
+            var caret = field.InsertValue(choice, box.SelectionStart, box.SelectionLength);
             box.Focus(FocusState.Programmatic);
             box.Select(Math.Min(caret, box.Text.Length), 0);
         });
     }
 
-    /// <summary>"Use a value" on a number setting (T25.3): the same list as Insert value, without devices; a row replaces the number.</summary>
-    private void OnNumberValuesOpening(object? sender, object e)
+    /// <summary>The setting's text box: the only one of the row's controls that is shown.</summary>
+    private static TextBox? VisibleTextBox(DependencyObject parent)
     {
-        if (sender is not MenuFlyout { Target: Button { Tag: ParamFieldViewModel field } } menu)
-            return;
-        FillValueMenu(menu, field.ValueGroups, field.UseValue);
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is UIElement { Visibility: Visibility.Collapsed })
+                continue;
+            if ((child as TextBox ?? VisibleTextBox(child)) is { } found)
+                return found;
+        }
+        return null;
     }
 
     /// <summary>A flow's value (T23.7): the same list, with every step's values, since all have run when it is filled.</summary>

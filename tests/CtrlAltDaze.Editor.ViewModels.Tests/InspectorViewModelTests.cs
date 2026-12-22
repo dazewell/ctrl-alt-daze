@@ -107,11 +107,11 @@ public sealed class InspectorViewModelTests : IDisposable
     }
 
     [Fact]
-    public void DurationsAreEditedInSeconds()
+    public void ATimeIsWrittenTheWayPeopleSayIt()
     {
         _canvas.Select("w1");
 
-        Field("duration").Number = 1.5;
+        Field("duration").Text = "1500 ms";
 
         Assert.Equal(new ScalarParam("1s500ms"), Step("w1").With["duration"]);
     }
@@ -409,51 +409,15 @@ public sealed class InspectorViewModelTests : IDisposable
     public void FlowSettingsEditTheFlow()
     {
         _inspector.FlowName = "Technics";
-        _inspector.TrayFolder = "Audio";
-        _inspector.LineAbove = true;
         _inspector.WhenRunningIndex = 2;
         _inspector.ShowPopup = false;
         _inspector.PickGlyphCommand.Execute(_inspector.GlyphOptions.First(g => g.Code == "E7FC"));
 
         var flow = _canvas.Flow!;
         Assert.Equal("Technics", flow.Name);
-        Assert.Equal("Audio", flow.Tray.Folder);
-        Assert.True(flow.Tray.Separator);
         Assert.Equal(WhenRunning.Restart, flow.WhenRunning);
         Assert.False(flow.Popup);
         Assert.Equal("E7FC", flow.Glyph);
-    }
-
-    [Fact]
-    public void TypingATrayFolderDoesNotRebuildItsListOrRewriteItsText()
-    {
-        var rebuilt = 0;
-        var texts = new List<string>();
-        _inspector.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(InspectorViewModel.Folders))
-                rebuilt++;
-            if (e.PropertyName == nameof(InspectorViewModel.TrayFolder))
-                texts.Add(_inspector.TrayFolder);
-        };
-
-        foreach (var typed in new[] { "M", "My", "My ", "My F", "My Folder" })
-            _inspector.TrayFolder = typed;
-
-        Assert.Equal(0, rebuilt); // an items reset drops the box's focus and selects its text
-        Assert.Equal(["M", "My", "My ", "My F", "My Folder"], texts); // never rewritten under the caret
-        Assert.Equal("My Folder", _canvas.Flow!.Tray.Folder);
-        Assert.DoesNotContain("My Folder", _inspector.Folders); // this flow's own text isn't a choice
-    }
-
-    [Fact]
-    public void ANewlyTypedGroupStaysInTheListAndYamlAfterTheBoxLosesFocus()
-    {
-        _inspector.TrayFolder = "Brand New";
-        _inspector.CommitFolder(); // focus left the box
-        Assert.Contains("Brand New", _inspector.Folders);
-        Assert.Equal("Brand New", _inspector.TrayFolder);
-        Assert.Equal("Brand New", _canvas.Flow!.Tray.Folder);
     }
 
     [Fact]

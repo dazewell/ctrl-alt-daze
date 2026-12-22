@@ -28,7 +28,7 @@ public static class WhenThisRuns
     public static IReadOnlyList<EventChoice> EventChoices { get; } =
         [new(EngineStartTrigger.Name, Event(EngineStartTrigger.Name)), .. TriggerText.Events.Select(n => new EventChoice(n, Event(n)))];
 
-    /// <summary>The "Add events" flyout's groups; an event of a source added later lands in "Other".</summary>
+    /// <summary>The groups of events in the "Add a way to start" menu; an event of a source added later lands in "Other".</summary>
     public static IReadOnlyList<EventGroup> EventGroups { get; } = BuildGroups();
 
     public sealed record EventGroup(string Title, IReadOnlyList<EventChoice> Events);

@@ -236,7 +236,7 @@ public sealed class ValueTextTests
 
         Assert.Equal("On {Connect Technics: Device}", field.Text);
         Assert.True(field.TakesValues);
-        Assert.Equal("Insert a value into " + spec.Title, field.InsertValueName);
+        Assert.Equal("Insert a value into " + spec.Title, field.UseValueName);
 
         var time = field.ValueGroups[^1].Rows.First(r => r.Title == "Time");
         var caret = field.InsertValue(time, field.Text.Length, 0);

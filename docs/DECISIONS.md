@@ -2220,3 +2220,11 @@ sentence that never repeats the value (D-014).
 - **Injection:** a value in JSON written as a request body is escaped as string content; paths and program names never expand `%VAR%` from a value.
 - **Known answers are checked before the run:** an Ask's written answers are read against the setting; only a misfit warns.
 - **Wait** with no time limit of its own lasts as long as it says (up to 24 h); the 1 h default would cut a longer value short.
+
+## D-171 · 2026-12-22 · Panels show what people set; the rest is one line that says what it is
+User (2026-12-22): approved the v2 plan. Supersedes D-169's "no Add… menu", T20.8's tick list of events, and D-087's Group box in the Flow panel.
+**Decision:** the step panel is its settings, then one "More" expander whose second line reads "If it fails: stop the flow · no retries · 10 s"; the
+Flow panel is name, "Starts when", "More". One "Add a way to start" menu replaces four links. Group and "Line above it" live in the Flows list,
+where their effect shows.
+- **Why a sentence, not a "changed" dot:** a folded setting that matters (Only if, Ignore errors) must be readable without opening it.
+- The menu adds one row per pick, so the same event can start a flow twice (two folders); ticking could not. Cost: several events take several picks.

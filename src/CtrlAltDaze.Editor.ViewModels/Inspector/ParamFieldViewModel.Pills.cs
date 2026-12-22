@@ -75,7 +75,13 @@ public sealed partial class ParamFieldViewModel
     public bool HasPills => _pills.Count > 0;
 
     /// <summary>The help line below a setting that takes no values; with values it lives in the pills row instead.</summary>
-    public bool ShowsPlainHelp => HasHelp && !TakesValues;
+    public bool ShowsPlainHelp => HasHelp && !ShowsSlot;
+
+    /// <summary>
+    /// The row under a text that takes values, there from the start so a first value moves nothing (D-141). A number, time, choice or
+    /// on/off shows its pill in the control's own place, and a list as a row of its own, so they need none (D-170).
+    /// </summary>
+    public bool ShowsSlot => TakesValues && !HoldsOneThing && !IsTokenList && !IsChecklist;
 
     /// <summary>The row has something to say: pills, or "Not a value from this flow".</summary>
     public bool ShowsRow => HasPills || HasUnknownValue;
@@ -94,7 +100,7 @@ public sealed partial class ParamFieldViewModel
 
     private void RefreshPills()
     {
-        if (_values is not { } c || !TakesValues)
+        if (_values is not { } c || !TakesValues || IsTokenList || IsChecklist)
         {
             if (_pills.Count > 0)
                 Pills = [];
