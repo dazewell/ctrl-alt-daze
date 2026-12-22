@@ -426,8 +426,11 @@ public sealed class FlowRunner
                     if (error is null && !DryRun)
                         GiveReports(values, written, node, descriptor);
                     GiveValues(values, node.Id, descriptor, context, error is null);
-                    MarkExtractSensitive(values, node);
+                    MarkSensitiveReads(values, written);
                 }
+                if (!DryRun && answer is not null && (values.IsMarkedSensitive(node.Id, Prompts.AnswerValue)
+                    || StepValues.Find(flow, written, descriptor, Prompts.AnswerValue, CalledFlows, _catalog)?.Sensitive == true))
+                    summary = StepValues.Mask(summary, [(context.AnswerText ?? "", "Answer"), (answer, "Answer")]);
                 called = context.Called ?? called;
                 if (attemptResult.EndsFlow)
                 {
@@ -561,25 +564,34 @@ public sealed class FlowRunner
                 ListParam list => list.Items.OfType<ScalarParam>().Select(i => i.Text),
                 _ => (IEnumerable<string>)[],
             };
-            if (texts.SelectMany(StepValues.Parse).Any(r => r.Source == ValueSource.Step && values.IsMarkedSensitive(r.Name, r.Value)))
+            if (ReadsSensitive(values, texts))
                 values.MarkSensitive(written.Id, name);
         }
     }
 
     /// <summary>
-    /// A Get from text's values are Sensitive when something it reads was marked Sensitive in this run (a called flow's output
-    /// filled from a Sensitive input): the static check cannot see that, so the runner marks them (D-144).
+    /// What a Get from text or an Ask gives is Sensitive when something it takes a part of was marked Sensitive in this run (a called
+    /// flow's output filled from a Sensitive input, or such an input itself): the static check cannot see that, so the runner marks it (D-144).
     /// </summary>
-    internal static void MarkExtractSensitive(RunValues values, StepNode node)
+    internal static void MarkSensitiveReads(RunValues values, StepNode node)
     {
-        if (node.Step != ProviderCatalog.ExtractId)
+        var ask = node.Step == ProviderCatalog.PromptAskId;
+        if (!ask && node.Step != ProviderCatalog.ExtractId)
             return;
-        var reads = TextExtract.Sources.Any(p => node.With.TryGetValue(p, out var s) && s is ScalarParam { Text: var text }
-            && StepValues.Parse(text).Any(r => r.Source == ValueSource.Step && values.IsMarkedSensitive(r.Name, r.Value)));
-        if (!reads)
+        var texts = ask ? StepValues.AnswerTexts(node)
+            : TextExtract.Sources.Select(p => node.With.TryGetValue(p, out var s) && s is ScalarParam { Text: var text } ? text : "");
+        if (!ReadsSensitive(values, texts))
             return;
-        values.MarkSensitive(node.Id, "text");
-        values.MarkSensitive(node.Id, "number");
+        foreach (var name in ask ? [Prompts.AnswerValue, Prompts.AnswerTextValue] : new[] { "text", "number" })
+            values.MarkSensitive(node.Id, name);
+    }
+
+    /// <summary>True when one of the texts, as written, names a value or an input this run marked Sensitive.</summary>
+    private static bool ReadsSensitive(RunValues values, IEnumerable<string> texts)
+    {
+        var hidden = values.SensitiveInputs().Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+        return texts.SelectMany(StepValues.Parse).Any(r => r.Source == ValueSource.Step && values.IsMarkedSensitive(r.Name, r.Value)
+            || r.Source == ValueSource.Input && hidden.Contains(r.Name));
     }
 
     private static bool IsOff(StepNode node, string param) =>

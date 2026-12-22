@@ -15,7 +15,7 @@ public class TextExtractSensitiveTests
         var values = new RunValues();
         values.MarkSensitive("call", "answer");
 
-        FlowRunner.MarkExtractSensitive(values, Extract("{call.answer}"));
+        FlowRunner.MarkSensitiveReads(values, Extract("{call.answer}"));
 
         Assert.True(values.IsMarkedSensitive("g", "text"));
         Assert.True(values.IsMarkedSensitive("g", "number"));
@@ -27,7 +27,7 @@ public class TextExtractSensitiveTests
         var values = new RunValues();
         values.MarkSensitive("call", "answer");
 
-        FlowRunner.MarkExtractSensitive(values, Extract("plain", "{call.answer}"));
+        FlowRunner.MarkSensitiveReads(values, Extract("plain", "{call.answer}"));
 
         Assert.True(values.IsMarkedSensitive("g", "text"));
     }
@@ -37,7 +37,7 @@ public class TextExtractSensitiveTests
     {
         var values = new RunValues();
 
-        FlowRunner.MarkExtractSensitive(values, Extract("{call.answer}"));
+        FlowRunner.MarkSensitiveReads(values, Extract("{call.answer}"));
 
         Assert.False(values.IsMarkedSensitive("g", "text"));
     }
