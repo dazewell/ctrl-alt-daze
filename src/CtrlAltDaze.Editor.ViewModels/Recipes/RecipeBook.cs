@@ -1,4 +1,5 @@
 using CtrlAltDaze.Core.Catalog;
+using CtrlAltDaze.Core.Model;
 
 namespace CtrlAltDaze.Editor.ViewModels.Recipes;
 
@@ -176,12 +177,12 @@ public static class RecipeBook
                   - { id: app, step: android.start, with: { device: need-tv, app: com.google.android.youtube.tv }, after: [wake] }
             """) { Needs = [new("tv", LibraryKind.Android, "Android TV")], Keywords = "television youtube netflix" },
         new("wait-internet", "Say when the internet is back",
-            "Checks every ten seconds for up to ten minutes, then tells you either way.",
+            "Checks every minute for up to ten minutes, then tells you either way.",
             """
               wait-internet:
                 name: Wait for the internet
                 nodes:
-                  - { id: net, step: network.internet, retry: { count: 60, delay: 10s }, onFailure: skip }
+                  - { id: net, step: network.internet, retry: { count: 10, delay: 60s }, onFailure: skip }
                   - { id: back, step: notify, with: { text: "The internet is back" }, after: [net] }
                   - { id: still, step: notify, with: { text: "Still no internet after ten minutes" }, after: [{ id: net, when: failure }] }
             """) { Keywords = "network online offline connection" },

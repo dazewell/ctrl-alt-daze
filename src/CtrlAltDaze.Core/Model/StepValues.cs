@@ -569,6 +569,10 @@ public static class StepValues
         return problems;
     }
 
+    /// <summary>What was there before (D-177), given back to a step of the same type: always one of the words that setting takes.</summary>
+    private static bool PutsBack(Flow flow, string stepId, ValueRef r) => r.Source == ValueSource.Step && r.Value == StepReports.Previous
+        && flow.FindNode(r.Name) is StepNode was && flow.FindNode(stepId) is StepNode back && was.Step == back.Step;
+
     /// <summary>
     /// A number, time, choice or on/off setting (T25.3, D-171): a reference with text around it is an error; one whole reference is
     /// checked like a text setting's, must not be a device, and warns when what it gives may not fit (it then fails at run time).
@@ -604,7 +608,7 @@ public static class StepValues
                 if (answers.FirstOrDefault(a => SettingReader.Read(spec, a, out _) is null) is { } misfit)
                     problems.Add(new(Severity.Warning, $"The answer \"{misfit}\" doesn't fit {spec.Title}, which needs {SettingReader.Needs(spec)}. The step fails when it is chosen.", only));
             }
-            else if (kind == ValueKind.Text && why is null)
+            else if (kind == ValueKind.Text && why is null && !PutsBack(flow, stepId, only))
                 problems.Add(new(Severity.Warning, $"{only} is text: the step fails when it runs if it isn't {SettingReader.Needs(spec)}.", only));
         }
         if (only.Fallback is { } fallback && fallback.Trim().Length > 0)

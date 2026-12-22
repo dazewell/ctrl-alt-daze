@@ -147,4 +147,16 @@ public class StepReportsTests
         else
             Assert.Contains(expected, Assert.Single(errors).Message, StringComparison.Ordinal);
     }
+
+    /// <summary>D-177's own use: what was there before goes back into the same kind of step without a warning; anywhere else it is just text.</summary>
+    [Theory]
+    [InlineData("audio.mute, with: { muted: true }", "audio.mute, with: { muted: \"{was.previous}\" }", 0)]
+    [InlineData("audio.mute, with: { muted: true }", "flag.set, with: { name: f, value: \"{was.previous}\" }", 1)]
+    [InlineData("display.topology, with: { mode: extend }", "display.topology, with: { mode: \"{was.previous}\" }", 0)]
+    public void PuttingBackWhatWasThereIsNoProblem(string first, string back, int warnings)
+    {
+        var load = ConfigYaml.Load($"flows:\n  f:\n    nodes:\n      - {{ id: was, step: {first} }}\n      - {{ id: back, step: {back}, after: [was] }}\n");
+        Assert.Empty(load.Problems);
+        Assert.Equal(warnings, ConfigValidator.Validate(load.Config!).Count);
+    }
 }

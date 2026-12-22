@@ -552,4 +552,175 @@ public sealed class FlowCallTests : IDisposable
 
         Assert.Equal((NodeOutcome.Failed, "Repeat must be 1 to 50 times.", 0), (NodeOf(result, "call").Outcome, NodeOf(result, "call").Error, Rounds));
     }
+
+    // ---- For each (T31.4, D-180) ----
+
+    private const string OneYaml = "  one:\n    name: One\n    inputs:\n      item: { kind: text, name: Item, default: none }\n"
+        + "    outputs:\n      said: \"did {$item}\"\n    nodes:\n      - { id: do, step: notify, with: { text: \"{$item}\" } }\n";
+
+    private readonly List<string> _did = [];
+
+    /// <summary>Caller "top" runs "one" for each of <paramref name="items"/> (YAML list); <paramref name="fails"/> says which don't work, by item and how often it was tried.</summary>
+    private void DefineEach(string items, Func<string, int, bool>? fails = null, string with = "", string extra = "onFailure: skip")
+    {
+        _provider.On("do", (c, _) =>
+        {
+            var text = ((ScalarParam)c.Node.With["text"]).Text;
+            int tried;
+            lock (_did)
+            {
+                _did.Add(text);
+                tried = _did.Count(d => d == text);
+            }
+            return fails?.Invoke(text, tried) == true ? FakeProvider.Fail("no " + text) : Task.CompletedTask;
+        });
+        Define(FlowYaml("top", "Top",
+            Call("call", "one", extra, $", forEach: {items}, inputs: {{ item: \"{{@item}}\" }}{with}"),
+            "{ id: report, step: notify, with: { text: \"{call.itemsWorked}/{call.itemsFailed}/{call.said}\" }, after: [{ id: call, when: always }] }") + OneYaml);
+        _provider.On("report", (c, _) =>
+        {
+            _report = ((ScalarParam)c.Node.With["text"]).Text;
+            return Task.CompletedTask;
+        });
+    }
+
+    private string? _report; // a message is one line, so the lines of a list are joined by spaces there
+
+    [Fact]
+    public async Task ForEachRunsTheFlowOncePerItemInOrderAndGivesLists()
+    {
+        DefineEach("[a, ' b ', '', \"{{ask.answer}\"]");
+
+        var result = await Run("top");
+
+        Assert.Equal(["a", "b", "{ask.answer}"], _did); // what looks like a value in an item is only text
+        var call = NodeOf(result, "call");
+        Assert.Equal((NodeOutcome.Succeeded, "Ran for 3 items"), (call.Outcome, call.Summary));
+        Assert.Equal("a b {ask.answer}//did a did b did {ask.answer}", _report);
+    }
+
+    [Fact]
+    public async Task ForEachDoesEveryItemThenFailsNamingTheOnesThatDidnt()
+    {
+        DefineEach("[a, b, c]", (item, _) => item != "b");
+
+        var result = await Run("top");
+
+        Assert.Equal(["a", "b", "c"], _did);
+        var call = NodeOf(result, "call");
+        Assert.Equal((NodeOutcome.Failed, "1 of 3 worked"), (call.Outcome, call.Summary));
+        Assert.Equal("2 of 3 didn't work. a: One didn't finish: no a c: One didn't finish: no c", call.Error);
+        Assert.StartsWith("b/a c/", _report, StringComparison.Ordinal);
+        Assert.Equal(FlowOutcome.Failed, call.Called!.Outcome); // opens a run that explains the error
+    }
+
+    [Theory]
+    [InlineData("fails", "a,b", NodeOutcome.Failed, "Stopped at b: One didn't finish: no b")]
+    [InlineData("works", "a", NodeOutcome.Succeeded, null)]
+    public async Task ForEachCanStopBeforeTheEnd(string stopAt, string did, NodeOutcome outcome, string? error)
+    {
+        DefineEach("[a, b, c]", (item, _) => item == "b", $", stopAt: {stopAt}");
+
+        var call = NodeOf(await Run("top"), "call");
+
+        Assert.Equal(did, string.Join(',', _did));
+        Assert.Equal((outcome, error), (call.Outcome, call.Error));
+    }
+
+    [Fact]
+    public async Task TheFirstThatWorksIsEnoughAndNoneIsAFailure()
+    {
+        DefineEach("[a, b, c]", (item, _) => item == "a", ", stopAt: works");
+        Assert.Equal((NodeOutcome.Succeeded, "Worked with b"), (NodeOf(await Run("top"), "call").Outcome, NodeOf(await Run("top"), "call").Summary));
+
+        DefineEach("[a, b]", (_, _) => true, ", stopAt: works");
+        Assert.StartsWith("None of the 2 worked. a: ", NodeOf(await Run("top"), "call").Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TryAgainOnlyDoesTheItemsThatDidntWork()
+    {
+        DefineEach("[a, b, c]", (item, tried) => item == "b" && tried == 1, extra: "retry: { count: 2, delay: 0s }");
+
+        var result = await Run("top");
+
+        Assert.Equal(["a", "b", "c", "b"], _did);
+        Assert.Equal((NodeOutcome.Succeeded, "Ran for 3 items"), (NodeOf(result, "call").Outcome, NodeOf(result, "call").Summary));
+        Assert.Equal("a b c//did a did b did c", _report); // in the list's order, each once
+    }
+
+    [Theory]
+    [InlineData("", 0, "Nothing in the list")]
+    [InlineData("x\r\n\r\n  y \nz", 3, "Ran for 3 items")]
+    public async Task AValueGivesOneItemPerLine(string value, int count, string summary)
+    {
+        DefineEach("[\"{$list}\"]");
+        _flows["top"] = _flows["top"] with { Inputs = new([KeyValuePair.Create("list", new FlowInput(null, "List", value))]) };
+
+        var call = NodeOf(await Run("top"), "call");
+
+        Assert.Equal((NodeOutcome.Succeeded, summary, count), (call.Outcome, call.Summary, _did.Count));
+    }
+
+    [Fact]
+    public async Task ALongerListThanFiftyRunsNothing()
+    {
+        DefineEach("[\"{$list}\"]", extra: "onFailure: skip, retry: { count: 2, delay: 0s }");
+        _flows["top"] = _flows["top"] with { Inputs = new([KeyValuePair.Create("list", new FlowInput(null, "List", string.Join('\n', Enumerable.Range(1, 51))))]) };
+
+        var call = NodeOf(await Run("top"), "call");
+
+        Assert.Equal((NodeOutcome.Failed, "For each takes at most 50 items; this list has 51."), (call.Outcome, call.Error));
+        Assert.Empty(_did);
+    }
+
+    [Fact]
+    public async Task APrivateListIsNeverNamed()
+    {
+        DefineEach("[\"{$list}\"]", (item, _) => item == "s3cret");
+        _flows["top"] = _flows["top"] with { Inputs = new([KeyValuePair.Create("list", new FlowInput(null, "List", ""))]) };
+
+        var result = await Bound(_runner.RunAsync(_flows["top"], Library.Empty, [], TestContext.Current.CancellationToken,
+            inputs: new Dictionary<string, string> { ["list"] = "fine1\ns3cret" })); // text from outside may be a secret
+
+        var call = NodeOf(result, "call");
+        Assert.StartsWith("1 of 2 didn't work. item 2: ", call.Error, StringComparison.Ordinal);
+        Assert.Equal(["fine1", "s3cret"], _did);
+        Assert.All(result.Nodes.Concat(call.Called!.Nodes), n => Assert.DoesNotContain("s3cret", $"{n.Error}{n.Summary}{string.Join(' ', (n.Used ?? []).Concat(n.Values ?? []).Select(u => u.Text))}", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhatDidntWorkCanBeTheListOfTheNextForEach()
+    {
+        DefineEach("[a b, c, d e]", (item, tried) => item != "c" && tried == 1, extra: "onFailure: ignore");
+        _flows["top"] = _flows["top"] with
+        {
+            Nodes = [.. _flows["top"].Nodes, _flows["top"].Nodes.OfType<StepNode>().First() with
+            {
+                Id = "again", After = [new Edge("call", EdgeWhen.Success)],
+                With = new([KeyValuePair.Create("flow", (ParamValue)"one"), KeyValuePair.Create("forEach", (ParamValue)new ListParam([(ParamValue)"{call.itemsFailed}"])),
+                    KeyValuePair.Create("inputs", (ParamValue)new MapParam(new([KeyValuePair.Create("item", (ParamValue)"{@item}")])))]),
+            }],
+        };
+
+        var again = NodeOf(await Run("top"), "again");
+
+        Assert.Equal((NodeOutcome.Succeeded, "Ran for 2 items"), (again.Outcome, again.Summary));
+        Assert.Equal(["a b", "c", "d e", "a b", "d e"], _did);
+    }
+
+    [Fact]
+    public async Task CancelBetweenItemsStartsNoFurtherItem()
+    {
+        DefineEach("[a, b, c]", with: ", pause: 1m");
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        var run = Run("top", cancel.Token);
+        await _provider.Started("do");
+        await cancel.CancelAsync();
+
+        var result = await run;
+        Assert.Equal((NodeOutcome.Cancelled, 1), (NodeOf(result, "call").Outcome, _did.Count));
+        Assert.Equal(FlowOutcome.Cancelled, result.Outcome);
+    }
 }
