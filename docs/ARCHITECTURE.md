@@ -306,6 +306,7 @@ D-043. `scripts/pack.ps1` → one folder (editor self-contained + AOT `CtrlAltDa
   2.x is out; `IUpdateClient.MajorOffer` names what was held (Ask only), `FindMajorAsync` is the user's yes. A major package on disk without a yes is
   never `PendingVersion`, so the engine's start doesn't apply it. The daily check runs `cad update --json`; its `majorOffer` becomes the tray item
   "Version 2.0.0 is out…" (`CtrlAltDaze.Editor.exe --about`: opens or raises the editor on About and checks). Only About installs it (confirm, backup, download, apply).
+  CI rehearses hold, offer and apply with real packages (`scripts/tests/update-rehearsal.ps1`; CI only).
 
 ## IPC
 
