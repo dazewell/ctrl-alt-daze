@@ -111,7 +111,7 @@ public sealed partial class FlowCanvas
     /// edge's chip only moves (made once, or again when its text or colour changed), an edge not drawn loses its chip,
     /// so hover and selection restyle lines without recreating chips (T21.6).
     /// </summary>
-    private static void Draw(EdgePaths paths, IEnumerable<(CanvasEdgeViewModel Edge, CtrlAltDaze.Core.Layout.EdgeCurve Curve)> edges,
+    private void Draw(EdgePaths paths, IEnumerable<(CanvasEdgeViewModel Edge, CtrlAltDaze.Core.Layout.EdgeCurve Curve)> edges,
         XamlCanvas chips, Dictionary<(string, string), Border> keep)
     {
         var curves = paths.All.ToDictionary(p => p, _ => new PathGeometry());
@@ -152,14 +152,17 @@ public sealed partial class FlowCanvas
             var key = (edge.From, edge.To);
             var look = (text, edge.Style == EdgeStyle.IfFails);
             drawn.Add(key);
+            // Cut to the room between the steps; pointed at or picked, a line says all of it, over whatever is there (D-184).
+            var whole = edge.IsSelected || edge.IsHovered;
+            var room = whole ? double.PositiveInfinity : _viewModel?.Scene.ChipRoom(edge.From, edge.To, c) ?? EdgeLabels.MaxWidth;
             if (keep.TryGetValue(key, out var chip) && chip.Tag is ValueTuple<string, bool> was && was == look)
             {
-                PlaceChip(chip, c.Midpoint); // a kept chip only moves: no new element per frame or per hover
+                PlaceChip(chip, c.Midpoint, room); // a kept chip only moves: no new element per frame or per hover
                 continue;
             }
             if (chip is not null)
                 chips.Children.Remove(chip);
-            chips.Children.Add(keep[key] = Chip(text, c.Midpoint, look.Item2));
+            chips.Children.Add(keep[key] = Chip(text, c.Midpoint, room, look.Item2));
             keep[key].Tag = look;
         }
         foreach (var gone in keep.Keys.Where(k => !drawn.Contains(k)).ToList())
@@ -254,7 +257,17 @@ public sealed partial class FlowCanvas
         return position.X >= left - 4 && position.X <= left + EdgeControlsWidth + 4 && position.Y >= top - 4 && position.Y <= top + EdgeControlsHeight + EdgeControlsLift + 4;
     }
 
-    private static Border Chip(string text, CorePoint at, bool critical)
+    private const double ChipFontSize = 11;
+
+    /// <summary>The width <see cref="Chip"/> gives <paramref name="text"/> uncut, in the user's text size.</summary>
+    private static double ChipWidth(string text)
+    {
+        var words = new TextBlock { Text = text, FontSize = ChipFontSize };
+        words.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        return words.DesiredSize.Width + 18; // padding 8 and border 1 on each side
+    }
+
+    private static Border Chip(string text, CorePoint at, double room, bool critical)
     {
         var chip = new Border
         {
@@ -263,15 +276,22 @@ public sealed partial class FlowCanvas
             BorderThickness = new Thickness(1),
             Background = Theme.Brush("SolidBackgroundFillColorTertiaryBrush"), // opaque: the edge runs under it
             BorderBrush = Theme.Brush(critical ? "SystemFillColorCriticalBrush" : Theme.OutlineKey),
-            Child = new TextBlock { Text = text, FontSize = 11, Foreground = Theme.Brush(critical ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush") },
+            Child = new TextBlock { Text = text, FontSize = ChipFontSize, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Theme.Brush(critical ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush") },
         };
+        chip.MaxWidth = room;
         chip.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-        PlaceChip(chip, at);
+        PlaceChip(chip, at, room);
         return chip;
     }
 
-    private static void PlaceChip(Border chip, CorePoint at)
+    private static void PlaceChip(Border chip, CorePoint at, double room)
     {
+        if (chip.MaxWidth != room)
+        {
+            chip.MaxWidth = room;
+            chip.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        }
+        XamlCanvas.SetZIndex(chip, double.IsInfinity(room) ? 1 : 0);
         XamlCanvas.SetLeft(chip, at.X - chip.DesiredSize.Width / 2);
         XamlCanvas.SetTop(chip, at.Y - chip.DesiredSize.Height / 2);
     }

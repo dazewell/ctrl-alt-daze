@@ -52,12 +52,7 @@ public sealed partial class CanvasEdgeViewModel : ObservableObject
     public string? Label { get; private set; }
 
     /// <summary>Text on the midpoint chip; null = no chip.</summary>
-    public string? Chip => Style switch
-    {
-        EdgeStyle.IfFails => "If it fails",
-        EdgeStyle.Always => "Whatever happens",
-        _ => Label,
-    };
+    public string? Chip => SceneEdge.ChipOf(Style, Label);
 
     [ObservableProperty]
     public partial bool IsSelected { get; internal set; }

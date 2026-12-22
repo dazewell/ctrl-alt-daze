@@ -1719,22 +1719,11 @@ public sealed partial class ShellWindow : Window
     private void ShowStepDefaultsEmpty() =>
         StepDefaultsEmpty.Visibility = ViewModel.Settings.StepDefaults.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>The "Add a step type…" menu: types without an entry, by area as the palette groups them.</summary>
+    /// <summary>"Add a step type…": a search through the types without an entry (D-184).</summary>
     private void OnAddDefaultOpening(object sender, object e)
     {
-        var menu = (MenuFlyout)sender;
-        menu.Items.Clear();
-        foreach (var area in ViewModel.Settings.StepDefaults.Addable.GroupBy(i => i.Area))
-        {
-            var sub = new MenuFlyoutSubItem { Text = area.Key };
-            foreach (var item in area)
-            {
-                var entry = new MenuFlyoutItem { Text = item.Title, Tag = item.Step };
-                entry.Click += (s, _) => ViewModel.Settings.StepDefaults.Add((string)((MenuFlyoutItem)s).Tag);
-                sub.Items.Add(entry);
-            }
-            menu.Items.Add(sub);
-        }
+        var defaults = ViewModel.Settings.StepDefaults;
+        StepSearch.Fill((Flyout)sender, "Search step types", text => StepPaletteViewModel.Search(text, defaults.Addable), item => defaults.Add(item.Step));
     }
 
     private static StepDefaultRow RowOf(object sender) => (StepDefaultRow)((FrameworkElement)sender).Tag;

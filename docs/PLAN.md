@@ -1008,3 +1008,4 @@ the final v1 release with the breaking-release marking (M30) is out.** Reviews: 
   warning and Cancel. Proof: mute for a chosen time, then restore.
 - [x] T31.4 (D-180..D-182, branch `claude/project-thread-ilwbt1`; live check done 2026-12-22 on ZenBoo) Run a flow once per item of a list; recipes; chosen values survive a restart. Proof: close every program in a list.
 - [x] T31.5 v2 leaves a v1 config as it is and keeps a copy of it on first start (D-183, branch `claude/project-thread-6642s3`). Live pass done 2026-12-22 on ZenBoo (scratch config; not seen: a real first start over v1, a flow run in the v2 engine). Release only when the user says so (D-043).
+- [x] T31.6 (D-184, branch `claude/project-thread-tmxlx0`) Lines make room for their words; step search in every "new step" menu. Not seen on a real screen yet.

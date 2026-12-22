@@ -124,6 +124,7 @@ public sealed partial class FlowCanvas : UserControl
                 _viewModel.OriginShifted -= OnOriginShifted;
                 _viewModel.Rearranged -= OnRearranged;
                 _viewModel.Motion = null;
+                _viewModel.MeasureChip = null;
                 if (_motionFrames || _animated.Count > 0)
                     FinishMotion();
             }
@@ -136,6 +137,7 @@ public sealed partial class FlowCanvas : UserControl
             _views.Clear();
             if (_viewModel is null)
                 return;
+            _viewModel.MeasureChip = ChipWidth; // lays the flow out again, so before anything listens
             _viewModel.PropertyChanged += OnViewModelChanged;
             _viewModel.Nodes.CollectionChanged += OnNodesChanged;
             _viewModel.Noted += OnNoted;

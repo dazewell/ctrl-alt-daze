@@ -32,6 +32,16 @@ public sealed record SceneEdge(EdgeRoute Route, EdgeCurve Curve, EdgeStyle Style
     /// <summary>The answers the line is for (D-173), as its chip says them; null = no words of its own.</summary>
     public string? Label { get; init; }
 
+    /// <summary>Text on the line's chip; null = no chip.</summary>
+    public string? Chip => ChipOf(Style, Label);
+
+    internal static string? ChipOf(EdgeStyle style, string? label) => style switch
+    {
+        EdgeStyle.IfFails => "If it fails",
+        EdgeStyle.Always => "Whatever happens",
+        _ => label,
+    };
+
     public string From => Route.From;
 
     public string To => Route.To;
@@ -391,4 +401,9 @@ public sealed partial class CanvasScene
         _glideCurves.TryGetValue((from, to), out var glide) ? glide
         : _live.TryGetValue((from, to), out var live) ? live
         : Drag?.StaticCurve(from, to) ?? FindEdge(from, to)?.Curve ?? default;
+
+    /// <summary>How wide the chip of a line drawn with <paramref name="curve"/> may be where the boxes are shown now (D-184).</summary>
+    public double ChipRoom(string from, string to, EdgeCurve curve) => EdgeLabels.Fit(curve.Midpoint,
+        _items.Where(i => i.HasPorts).Select(i => ShownBounds(i.Id)),
+        _edges.Where(e => e.Chip is not null && (e.From != from || e.To != to)).Select(e => ShownCurve(e.From, e.To).Midpoint));
 }

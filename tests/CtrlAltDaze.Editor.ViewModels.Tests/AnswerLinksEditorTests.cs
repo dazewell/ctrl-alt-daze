@@ -233,4 +233,36 @@ public sealed class AnswerLinksEditorTests : IDisposable
 
         Assert.Equal(ConnectionViewModel.Conditions, _inspector.Connections.Single().Options);
     }
+
+    /// <summary>D-184, the case it came from: an Ask with a step per answer and one for "Any other answer".</summary>
+    [Fact]
+    public void TheWordsOnALineFitBetweenTheSteps()
+    {
+        _canvas.MeasureChip = text => text == AnswerWords.Other ? 130 : 60;
+
+        var (ask, timer) = (_canvas.Find("ask")!, _canvas.Find("timer")!);
+        Assert.Equal(AnswerWords.Other, Line("ask", "timer").Chip);
+        Assert.Equal(130 + 2 * EdgeLabels.Stub, timer.X - (ask.X + ask.Width));
+        Assert.All(_canvas.Edges.Where(e => e.From == "ask"), e => Assert.True(_canvas.Scene.ChipRoom(e.From, e.To, e.Curve) >= 130));
+    }
+
+    [Fact]
+    public void AStepMovedCloserCutsTheWords()
+    {
+        _canvas.MeasureChip = _ => 130;
+        _canvas.MoveBy(["timer"], -80, 0);
+
+        var line = Line("ask", "timer");
+        Assert.InRange(_canvas.Scene.ChipRoom("ask", "timer", line.Curve), EdgeLabels.MinWidth, 129);
+    }
+
+    [Fact]
+    public void TheStepSearchCanLookThroughSomeStepTypesOnly()
+    {
+        var some = StepPaletteViewModel.All.Where(i => i.Step is "display.off" or "audio.setVolume" or "android.setVolume").ToList();
+
+        Assert.Equal(some, StepPaletteViewModel.Search(" ", some));
+        Assert.Equal(["android.setVolume"], StepPaletteViewModel.Search("android volume", some).Select(i => i.Step));
+        Assert.Empty(StepPaletteViewModel.Search("wait", some));
+    }
 }

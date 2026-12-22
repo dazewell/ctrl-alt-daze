@@ -615,7 +615,7 @@
                                                     AutomationProperties.Name="Add defaults for a step type"
                                                     IsEnabled="{x:Bind ViewModel.Settings.CanEdit, Mode=OneWay}">
                                         <DropDownButton.Flyout>
-                                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnAddDefaultOpening" />
+                                            <Flyout Placement="BottomEdgeAlignedRight" Opening="OnAddDefaultOpening" />
                                         </DropDownButton.Flyout>
                                     </DropDownButton>
                                 </Grid>

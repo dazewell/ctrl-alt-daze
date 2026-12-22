@@ -61,12 +61,21 @@ public sealed partial class StepPaletteViewModel : ObservableObject
     public static IReadOnlyList<PaletteItem> Search(string? query)
     {
         var words = Words(query);
-        if (words.Length == 0)
-            return Entries;
-        return [.. Found(words).OrderBy(item => item.Title.StartsWith(words[0], StringComparison.OrdinalIgnoreCase) ? 0
+        return words.Length == 0 ? Entries : Ranked(Found(words), words);
+    }
+
+    /// <summary>The same search through some of the step types only, each by its own name (Settings › Step defaults).</summary>
+    public static IReadOnlyList<PaletteItem> Search(string? query, IEnumerable<PaletteItem> among)
+    {
+        ArgumentNullException.ThrowIfNull(among);
+        var words = Words(query);
+        return words.Length == 0 ? [.. among] : Ranked(among.Where(i => words.All(w => Matches(i, w))), words);
+    }
+
+    private static IReadOnlyList<PaletteItem> Ranked(IEnumerable<PaletteItem> found, string[] words) =>
+        [.. found.OrderBy(item => item.Title.StartsWith(words[0], StringComparison.OrdinalIgnoreCase) ? 0
                 : words.All(w => item.Title.Contains(w, StringComparison.OrdinalIgnoreCase)) ? 1 : 2)
             .ThenBy(item => item.Title.Equals(words[0], StringComparison.OrdinalIgnoreCase) ? 0 : 1)];
-    }
 
     private static string[] Words(string? query) => (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
