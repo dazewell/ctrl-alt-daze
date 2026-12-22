@@ -595,19 +595,24 @@ public sealed class FlowRunner
     }
 
     /// <summary>
-    /// What a Get from text or an Ask gives is Sensitive when something it takes a part of was marked Sensitive in this run (a called
+    /// What a Get from text, a Make text, an Ask or a check gives is Sensitive when something it takes a part of was marked Sensitive in this run (a called
     /// flow's output filled from a Sensitive input, or such an input itself): the static check cannot see that, so the runner marks it (D-144).
     /// </summary>
     internal static void MarkSensitiveReads(RunValues values, StepNode node)
     {
-        var ask = node.Step == ProviderCatalog.PromptAskId;
-        if (!ask && node.Step != ProviderCatalog.ExtractId)
+        IEnumerable<string> From(IEnumerable<string> settings) =>
+            settings.Select(p => node.With.TryGetValue(p, out var s) && s is ScalarParam { Text: var text } ? text : "");
+        (IEnumerable<string> Texts, string[] Gives)? derived = node.Step switch
+        {
+            ProviderCatalog.PromptAskId => (StepValues.AnswerTexts(node), [Prompts.AnswerValue, Prompts.AnswerTextValue]),
+            ProviderCatalog.ExtractId => (From(TextExtract.Sources), ["text", "number"]),
+            ProviderCatalog.MakeTextId => (From([StepValues.MakeTextParam]), ["text"]),
+            _ when ProviderCatalog.Checks.Contains(node.Step) => (From(node.With.Select(w => w.Key)), ["result"]), // a check's result names what it checked
+            _ => null,
+        };
+        if (derived is not { } from || !ReadsSensitive(values, from.Texts))
             return;
-        var texts = ask ? StepValues.AnswerTexts(node)
-            : TextExtract.Sources.Select(p => node.With.TryGetValue(p, out var s) && s is ScalarParam { Text: var text } ? text : "");
-        if (!ReadsSensitive(values, texts))
-            return;
-        foreach (var name in ask ? [Prompts.AnswerValue, Prompts.AnswerTextValue] : new[] { "text", "number" })
+        foreach (var name in from.Gives)
             values.MarkSensitive(node.Id, name);
     }
 
