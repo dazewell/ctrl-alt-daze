@@ -400,6 +400,11 @@ public sealed class FlowInputsEditorTests : IDisposable
         _canvas.Select("call");
         Field("wait").IsOn = false;
         Assert.Equal("Doesn't wait", _canvas.Nodes.Single(n => n.Id == "call").Summary);
+        foreach (var (after, says) in new[] { ("90", "After 1h30m"), ("2 hours", "After 2h"), ("0", "Doesn't wait"), ("cancel", "Stops its timer"), ("", "Doesn't wait") })
+        {
+            Field("after").Text = after;
+            Assert.Equal(says, _canvas.Nodes.Single(n => n.Id == "call").Summary);
+        }
 
         Field("wait").IsOn = true;
         CallInput("output").Device = CallInput("output").Devices.Single(d => d.Key == "$mine");

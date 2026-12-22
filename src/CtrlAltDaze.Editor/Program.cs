@@ -46,6 +46,7 @@ public static partial class Program
         {
             // The rename (T29.2, D-152): the old folders are copied before anything reads the new ones.
             Core.OldSetup.CopyFolders();
+            Core.SetupVersion.KeepEarlier(); // before the first save (D-183)
         }
         var probe = Array.IndexOf(args, "--memory-probe");
         if (probe >= 0)

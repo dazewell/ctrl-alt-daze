@@ -150,7 +150,8 @@ Editor: Settings › "Backup and restore" card (`Editor/BackupCard`, `BackupCard
 config only) with Restore/Delete per row. Restore is refused while a flow draft is open. The running engine is not restarted: its hot reload judges each flow (D-021).
 `Core/Backup/AutoBackup` (D-104): setting in `%LOCALAPPDATA%\CtrlAltDaze\backups\auto-backup.txt` (`enabled=`, `keep=`; default on, 10), folder `backups\auto`; taken by `cad update` before a download
 and by the editor after a save when the newest auto backup (by file name) is over 24 h old; never throws. A backup holds config.yaml byte for byte; editor.json and history are opt-in; no credentials,
-shortcuts or autostart. Not built: restoring editor.json from the card ("Editor layout" tick; `EditorSettingsStore` can't reload it) and a per-flow restore.
+shortcuts or autostart. `Core/SetupVersion` (D-183) is apart from this: on the first start of a new major version a plain copy of config.yaml goes to `%APPDATA%\CtrlAltDaze\backups\before-v2.yaml`,
+listed first under "Earlier saves". Not built: restoring editor.json from the card ("Editor layout" tick; `EditorSettingsStore` can't reload it) and a per-flow restore.
 
 ## Runtime
 

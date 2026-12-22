@@ -190,7 +190,12 @@ public sealed partial class BackupCardViewModel : ObservableObject
         foreach (var file in all.Take(ListLimit))
             Backups.Add(RowOf(file));
         EarlierSaves.Clear();
-        foreach (var path in SafeList(() => _files.ListFiles(_earlierFolder)).Where(p => EarlierStamp(p) is not null)
+        var earlier = SafeList(() => _files.ListFiles(_earlierFolder));
+        // The config from before a breaking version (D-183) comes first: it is the one to go back to, and it is never pruned.
+        foreach (var (path, version) in earlier.Select(p => (p, Core.SetupVersion.VersionOf(System.IO.Path.GetFileName(p)))).OrderByDescending(p => p.Item2))
+            if (version is { } v)
+                EarlierSaves.Add(new BackupRowViewModel($"Before version {v}", $"As it was when version {v} first started", path, IsEarlier: true));
+        foreach (var path in earlier.Where(p => EarlierStamp(p) is not null)
                      .OrderByDescending(p => System.IO.Path.GetFileName(p), StringComparer.Ordinal).Take(ListLimit))
             EarlierSaves.Add(new BackupRowViewModel("Earlier save", EarlierStamp(path)!, path, IsEarlier: true));
         AutomaticText = all.Count == 0 ? "No backups in the automatic folder yet."

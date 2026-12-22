@@ -106,7 +106,7 @@
 
         <StackPanel Visibility="{x:Bind ViewModel.HasEarlierSaves, Mode=OneWay}" Spacing="4">
             <TextBlock Text="Earlier saves" Style="{StaticResource SettingsSection}" />
-            <TextBlock Text="Saved the first time you change something after the editor opens. They hold flows and settings only." Style="{StaticResource SettingsCardDescription}" Margin="1,0,0,4" />
+            <TextBlock Text="Saved the first time you change something after the editor opens, and when a new major version first starts. They hold flows and settings only." Style="{StaticResource SettingsCardDescription}" Margin="1,0,0,4" />
             <ItemsControl ItemsSource="{x:Bind ViewModel.EarlierSaves}" TabFocusNavigation="Local" motion:Motion.AnimateItems="True">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
