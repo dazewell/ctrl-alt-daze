@@ -69,8 +69,8 @@ internal sealed class RecipeDialog
             foreach (var recipe in _viewModel.Recipes)
             {
                 var words = new StackPanel { Margin = new Thickness(0, 8, 0, 8) };
-                words.Children.Add(new TextBlock { Text = recipe.Title, TextWrapping = TextWrapping.Wrap, Style = Style("BodyStrongTextBlockStyle") });
-                words.Children.Add(new TextBlock { Text = recipe.Help, TextWrapping = TextWrapping.Wrap, Style = Style("CaptionTextBlockStyle") });
+                words.Children.Add(new TextBlock { Text = recipe.Title, TextWrapping = TextWrapping.Wrap, Style = StyleOf("BodyStrongTextBlockStyle") });
+                words.Children.Add(new TextBlock { Text = recipe.Help, TextWrapping = TextWrapping.Wrap, Style = StyleOf("CaptionTextBlockStyle") });
                 var row = new ListViewItem { Content = words, Tag = recipe, HorizontalContentAlignment = HorizontalAlignment.Stretch };
                 AutomationProperties.SetName(row, recipe.ToString());
                 _list.Items.Add(row);
@@ -99,5 +99,5 @@ internal sealed class RecipeDialog
         _dialog.IsPrimaryButtonEnabled = _viewModel.CanAdd;
     }
 
-    private static Style Style(string key) => (Style)Application.Current.Resources[key];
+    private static Style StyleOf(string key) => (Style)Application.Current.Resources[key];
 }

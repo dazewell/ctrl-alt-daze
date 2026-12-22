@@ -1,5 +1,6 @@
 using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Core.Validation;
+using CtrlAltDaze.Core.Yaml;
 using CtrlAltDaze.Editor.ViewModels.Canvas;
 using CtrlAltDaze.Editor.ViewModels.Config;
 using CtrlAltDaze.Editor.ViewModels.Inspector;
@@ -405,5 +406,105 @@ public sealed class FlowInputsEditorTests : IDisposable
         Assert.Equal("My output", _canvas.Nodes.Single(n => n.Id == "call").Summary);
         CallInput("output").Device = CallInput("output").Devices[0];
         Assert.Equal("Its defaults", _canvas.Nodes.Single(n => n.Id == "call").Summary);
+    }
+
+    // ---- For each (T31.4, D-180) ----
+
+    private void OpenCloseAll()
+    {
+        var more = ConfigYaml.Load("""
+        flows:
+          close-all:
+            name: Close all
+            nodes:
+              - { id: ask, step: prompt.ask, with: { mode: choose, question: Which?, choices: [Work, Games] } }
+              - { id: each, step: flow.run, with: { flow: close-one }, after: [ask] }
+              - { id: dev, step: flow.run, with: { flow: make-default } }
+          close-one:
+            name: Close one
+            inputs:
+              how: { kind: audio, name: Say it on, default: sony }
+              program: { kind: text, name: Program, default: notepad }
+            nodes:
+              - { id: x, step: process.close, with: { program: "{$program}" } }
+        """);
+        Assert.Empty(more.Problems);
+        _session.Update(c => c with { Flows = [.. c.Flows, .. more.Config!.Flows] });
+        Open("close-all");
+    }
+
+    private bool Shown(string name) => _inspector.ShownFields.Any(f => f.Name == name);
+
+    private string? Passed(string step, string input) =>
+        Step(step).With.TryGetValue("inputs", out var v) && v is MapParam map && map.Entries.TryGetValue(input, out var text) ? ((ScalarParam)text).Text : null;
+
+    [Fact]
+    public void TurningForEachOnPassesTheItemAndOffTakesItBackAsOneUndoStep()
+    {
+        OpenCloseAll();
+        _canvas.Select("each");
+        Assert.False(Shown("stopAt"));
+
+        Field("forEach").Text = "spotify\ndiscord\nsteam";
+
+        Assert.Equal(("{@item}", null), (Passed("each", "program"), Passed("each", "how"))); // a text input before a device
+        Assert.Equal("For each: spotify, discord and 1 more", _canvas.Nodes.Single(n => n.Id == "each").Summary);
+        Assert.True(Shown("stopAt"));
+
+        Field("forEach").Text = "";
+        Assert.Null(Passed("each", "program"));
+        Assert.False(FlowEach.IsOn(Step("each")));
+        _canvas.Undo();
+        Assert.Equal("{@item}", Passed("each", "program"));
+        _canvas.Undo();
+        Assert.Equal((false, null), (FlowEach.IsOn(Step("each")), Passed("each", "program")));
+    }
+
+    [Fact]
+    public void ADeviceInputOffersTheItemOnlyWithForEach()
+    {
+        OpenCloseAll();
+        _canvas.Select("dev");
+        Assert.DoesNotContain(CallInput("output").Devices, d => d.Key == FlowEach.ItemRef);
+
+        Field("forEach").Text = "sony\ntechnics";
+
+        Assert.Equal("The item", CallInput("output").Device?.Title); // the first free input got it
+        CallInput("output").Device = CallInput("output").Devices.Single(d => d.Key == "sony");
+        CallInput("bluetooth").Device = CallInput("bluetooth").Devices.Single(d => d.Key == FlowEach.ItemRef);
+        Assert.Equal(("sony", "{@item}"), (Passed("dev", "output"), Passed("dev", "bluetooth")));
+        Assert.DoesNotContain(_session.Problems, p => p.Severity == Severity.Error);
+    }
+
+    [Fact]
+    public void ATextInputCanInsertTheItemAndEarlierValues()
+    {
+        OpenCloseAll();
+        _canvas.Select("each");
+        Assert.DoesNotContain(CallInput("program").ValueGroups.SelectMany(g => g.Rows), c => c.Stored == FlowEach.ItemRef);
+        Field("forEach").Text = "a";
+
+        var input = CallInput("program");
+        Assert.Equal(FlowEach.ItemRef, input.ValueGroups[0].Rows.Single().Stored);
+        input.Text = "Say now";
+        input.InsertValue(input.ValueGroups[0].Rows.Single(), 4, 3);
+        Assert.Equal("Say {@item}", Passed("each", "program"));
+        input.InsertValue(input.ValueGroups.SelectMany(g => g.Rows).First(c => c.Stored.StartsWith("{ask.", StringComparison.Ordinal)), 0, 4);
+        Assert.StartsWith("{ask.", Passed("each", "program"), StringComparison.Ordinal);
+        Assert.EndsWith("{@item}", Passed("each", "program"), StringComparison.Ordinal);
+        Assert.DoesNotContain("{ask.", CallInput("program").Text, StringComparison.Ordinal); // the box shows names, not ids
+    }
+
+    [Fact]
+    public void AnotherFlowGetsTheItemInItsOwnInput()
+    {
+        OpenCloseAll();
+        _canvas.Select("each");
+        Field("forEach").Text = "sony";
+        Assert.Equal("{@item}", Passed("each", "program"));
+
+        Field("flow").Device = Field("flow").Devices.Single(d => d.Key == "make-default");
+
+        Assert.Equal((null, "{@item}"), (Passed("each", "program"), Passed("each", "output")));
     }
 }

@@ -915,7 +915,7 @@ Self-contained: nothing resident is added, no scheduler semantics change, every 
 - [ ] T26.8 Gate (Sonnet, S).
 
 ## M27 Start faster, share, look inside (G-80, G-81, G-93, G-85, G-83, G-87, G-61, G-90, G-96)
-- [ ] T27.1 Recipes (Sonnet, M). New flow › "From a recipe": 20+ recipes as YAML in `Editor.ViewModels`, a form for the devices each
+- [x] T27.1 (built as T31.4, D-182) Recipes (Sonnet, M). New flow › "From a recipe": 20+ recipes as YAML in `Editor.ViewModels`, a form for the devices each
   needs, search. Done when: a test loads every recipe against the live catalog and validates it with stand-in devices; screenshots
   light/dark/high contrast/225 %; later gates add recipes for their features.
 - [ ] T27.2 Share one flow (Opus, L; design section in the PR first). `.dcflow` export / import with Library mapping, called flows
@@ -947,7 +947,7 @@ A yes becomes a superseding D-entry in that row's PR. Reasons for and against: G
 - [ ] T28.7 Theme: `pc.theme` Dark / Light (Sonnet, S). Reverses REVIEW §3 "Windows toggles: examples instead".
 - [ ] T28.8 Keep awake: `pc.keepAwake` (Sonnet, S-M). New engine-held state between flows.
 - [ ] T28.9 Monitor brightness and input over DDC/CI (Opus, M; spike first). REVIEW §3 had brightness as "spike, low".
-- [ ] T28.10 Flags that survive a restart (Sonnet, S). D-029's revisit note.
+- [x] T28.10 (built as T31.4, D-181) Flags that survive a restart (Sonnet, S). D-029's revisit note.
 - [ ] T28.11 MQTT: remote start, publish, state (Opus, L; spike on idle = zero first). New; the only resident network connection.
 - [x] T28.13 Send Telegram message: built as `telegram.send` with the editor's "Set up Telegram" guide (D-158; branch claude/telegram-messaging-feature-d11008). User asked 2026-11-25. Reverses G-32 / REVIEW §3 for Telegram.
 - [ ] T28.12 Signed installer, then winget (yours: cost and an identity check; the workflow change is Sonnet, S).
@@ -1006,5 +1006,5 @@ the final v1 release with the breaking-release marking (M30) is out.** Reviews: 
   and text inputs that ask with answers of their own (D-176). Not seen on a real screen yet.
 - [x] T31.3 (D-177..D-179, branch `claude/project-thread-cvf57z`; live check open) Steps report what they set and what was there before; events name their device, network, file or flow; any flow can start after a delay with a
   warning and Cancel. Proof: mute for a chosen time, then restore.
-- [ ] T31.4 Run a flow once per item of a list; recipes; chosen values survive a restart. Proof: close every program in a list.
+- [x] T31.4 (D-180..D-182, branch `claude/project-thread-ilwbt1`; live check open, and the recipe window was never seen on a screen) Run a flow once per item of a list; recipes; chosen values survive a restart. Proof: close every program in a list.
 - [ ] T31.5 v2 leaves a v1 config as it is, or backs it up, on first start. Live pass on the user's PC; release only when the user says so (D-043).

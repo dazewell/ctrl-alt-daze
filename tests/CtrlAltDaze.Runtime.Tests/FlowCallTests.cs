@@ -415,6 +415,8 @@ public sealed class FlowCallTests : IDisposable
     {
         public HashSet<string> Busy { get; } = [];
 
+        public Library Library { get; set; } = Library.Empty;
+
         public HashSet<string> NeverValid { get; } = [];
 
         public List<(string FlowId, string Trigger, IReadOnlyList<string> Chain)> Started { get; } = [];
@@ -425,7 +427,7 @@ public sealed class FlowCallTests : IDisposable
                 return new(null, Library.Empty, flowId, $"{flowId} didn't start. It needs fixing.");
             if (!test._flows.TryGetValue(flowId, out var flow))
                 return new(null, Library.Empty, flowId, $"{flowId} isn't there anymore. Pick another flow.");
-            return flow.Enabled ? new(flow, Library.Empty, flow.Name, null)
+            return flow.Enabled ? new(flow, Library, flow.Name, null)
                 : new(null, Library.Empty, flow.Name, $"{flow.Name} is turned off, so it didn't run. Turn it on in Flows.");
         }
 
@@ -722,5 +724,73 @@ public sealed class FlowCallTests : IDisposable
         var result = await run;
         Assert.Equal((NodeOutcome.Cancelled, 1), (NodeOf(result, "call").Outcome, _did.Count));
         Assert.Equal(FlowOutcome.Cancelled, result.Outcome);
+    }
+
+    /// <summary>The use case T31.4 was built for: every program in the list gets closed, and the message names the ones that didn't.</summary>
+    [Fact]
+    public async Task CloseEveryProgramInAList()
+    {
+        Define("""
+              close-programs:
+                nodes:
+                  - { id: each, step: flow.run, with: { flow: close-one, forEach: [Spotify, Discord, Steam], inputs: { program: "{@item}" } }, onFailure: skip }
+                  - { id: failed, step: notify, with: { text: "Still open: {each.itemsFailed}" }, after: [{ id: each, when: failure }] }
+              close-one:
+                inputs:
+                  program: { kind: text, name: Program, default: "" }
+                nodes:
+                  - { id: close, step: process.close, with: { program: "{$program}" } }
+            """);
+        List<string> closed = [];
+        string? said = null;
+        static string Text(StepContext c, string name) => ((ScalarParam)c.Node.With[name]).Text;
+        _provider.On("close", (c, _) =>
+            {
+                closed.Add(Text(c, "program"));
+                return Text(c, "program") == "Discord" ? FakeProvider.Fail("still open") : Task.CompletedTask;
+            })
+            .On("failed", (c, _) =>
+            {
+                said = Text(c, "text");
+                return Task.CompletedTask;
+            });
+        var runner = new FlowRunner([_provider, new RenamedProvider(_provider, "process.close"), new FlowProvider(_starter)], _time)
+            { Flows = _starter };
+
+        var result = await Bound(runner.RunAsync(_flows["close-programs"], Library.Empty, TestContext.Current.CancellationToken));
+
+        Assert.Equal(["Spotify", "Discord", "Steam"], closed);
+        Assert.Equal("Still open: Discord", said);
+        Assert.Equal(FlowOutcome.Succeeded, result.Outcome);
+    }
+
+    [Fact]
+    public async Task ADeviceItemIsFoundByNameOrKeyAndOneThatIsntThereFailsAlone()
+    {
+        _starter.Library = ConfigYaml.Load("library:\n  bluetooth:\n    buds: { address: \"00:11:22:33:44:55\", name: My buds }\n    sony: { address: \"00:11:22:33:44:66\", name: Sony }\n").Config!.Library;
+        Define(FlowYaml("top", "Top", Call("call", "con", "onFailure: skip", ", forEach: [my buds, gone, sony], inputs: { dev: \"{@item}\" }"))
+            + "  con:\n    inputs:\n      dev: { kind: bluetooth, name: Device, default: buds }\n    nodes:\n      - { id: bt, step: bluetooth.connect, with: { device: $dev } }\n");
+        List<string> devices = [];
+        _provider.On("bt", (c, _) =>
+        {
+            devices.Add(((ScalarParam)c.Node.With["device"]).Text);
+            return Task.CompletedTask;
+        });
+        var runner = new FlowRunner([new RenamedProvider(_provider, "bluetooth.connect"), new FlowProvider(_starter)], _time) { Flows = _starter };
+
+        var call = NodeOf(await Bound(runner.RunAsync(_flows["top"], _starter.Library, TestContext.Current.CancellationToken)), "call");
+
+        Assert.Equal(["buds", "sony"], devices);
+        Assert.Equal("2 of 3 worked", call.Summary);
+        Assert.StartsWith("1 of 3 didn't work. gone: ", call.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADryRunOfAForEachDoesNothingAndDoesntFail()
+    {
+        DefineEach("[a, b]");
+        var result = await Bound(EngineController.CreateDryRunner(_time).RunAsync(_flows["top"], Library.Empty, TestContext.Current.CancellationToken));
+        Assert.Equal(FlowOutcome.Succeeded, result.Outcome);
+        Assert.Empty(_did);
     }
 }

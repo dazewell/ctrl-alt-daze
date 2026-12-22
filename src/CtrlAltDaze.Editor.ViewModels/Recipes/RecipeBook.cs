@@ -25,8 +25,7 @@ public static class RecipeBook
                 inputs:
                   program: { kind: text, name: Program, default: "" }
                 nodes:
-                  - { id: open, step: process.check, with: { program: "{$program}" }, onFailure: skip }
-                  - { id: close, step: process.close, with: { program: "{$program}" }, after: [open] }
+                  - { id: close, step: process.close, with: { program: "{$program}" } }
             """) { Keywords = "quit exit apps kill for each" },
         new("open-set", "Open a set of pages and folders",
             "Opens everything on the list, one after the other. Put your own web pages, files and folders in the step's For each.",
