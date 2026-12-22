@@ -59,6 +59,29 @@ public sealed record StepContext(Flow Flow, StepNode Node, ProviderDescriptor De
 
     public bool WantsLong(string name) => WantsLongValue?.Invoke(name) ?? false;
 
+    /// <summary>Whether a setting, as written, was filled from something private (D-014, D-181): a Sensitive value, or a text given from outside.</summary>
+    public Func<string, bool>? ReadsPrivate { get; init; }
+
+    public bool IsPrivate(string param) => ReadsPrivate?.Invoke(param) ?? false;
+
+    private readonly HashSet<string> _private = new(StringComparer.Ordinal);
+
+    /// <summary>What this attempt gives as <paramref name="name"/> is private although its type doesn't say so (a saved value that was).</summary>
+    public void MarkPrivate(string name)
+    {
+        lock (_values)
+            _private.Add(name);
+    }
+
+    public IReadOnlyList<string> PrivateValues
+    {
+        get
+        {
+            lock (_values)
+                return [.. _private];
+        }
+    }
+
     /// <summary>
     /// What earlier steps gave, as environment variables for a script (<c>DAZE_BT_DEVICE</c>; DESIGN §4.8): values reach a script
     /// only this way, never pasted into its text. Set only for <c>script.powershell</c>.

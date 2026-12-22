@@ -56,7 +56,7 @@ public sealed record ParamSuggest(SuggestSource Source, string Kind)
     public ValueList<string> Values { get; init; } = [];
 
     /// <summary>Config kinds (<see cref="SuggestSource.Config"/>).</summary>
-    public const string Flags = "flags", AndroidSequences = "androidSequences", Flows = "flows";
+    public const string Flags = "flags", AndroidSequences = "androidSequences", Flows = "flows", SavedValues = "savedValues";
 
     /// <summary>A <see cref="SuggestSource.Devices"/> kind that needs the step's Android device: the apps installed on it (D-092).</summary>
     public const string AndroidApps = "androidApps";
@@ -168,6 +168,9 @@ public sealed record ShownWhen(string Param, ValueList<string> Values)
 {
     /// <summary>Turned around: while it is none of them.</summary>
     public bool Not { get; init; }
+
+    /// <summary>Another setting that makes it matter just as well (the wait between rounds: Repeat or For each).</summary>
+    public ShownWhen? Or { get; init; }
 }
 
 /// <summary>How a value is written into a setting that takes values (DESIGN §4.8): so a device name stays data, never syntax.</summary>

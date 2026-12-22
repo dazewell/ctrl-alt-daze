@@ -261,7 +261,7 @@ Status: accepted
 - Revisit if: per-session engines are ever wanted (then per-session pipe, history and log paths too).
 
 ## D-029 · 2026-11-01 · Flags live in engine memory; `notify` shows a tray notification until M5
-Status: accepted
+Status: accepted; amended by D-181 (a flag can be kept after a restart)
 - Decision: `FlagStore` is an in-memory, case-insensitive map shared by all flows; unset = off; an engine
   restart clears it. `notify` hands its text to `INotifier`; the engine shows it as a tray balloon (NIF_INFO)
   until the run pop-up (M5) takes over.
@@ -2305,3 +2305,32 @@ User (2026-12-22): approved the v2 plan ("any flow can start after a delay, with
 - **The PC slept past it:** skipped with a message (like D-168). Rejected: starting on wake (a flow that sleeps or shuts down the PC would do it to someone who just sat down).
 - In memory only: exiting the engine forgets it. Rejected for now: a delay on triggers (a one-step flow with After does it).
 - Found on the way: a flow started without waiting got its text inputs' defaults, not what was passed. The runner now fills them and `FlowCalls.Start` passes them on.
+
+## D-180 · 2026-12-22 · For each: Run flow runs once per item of a list, `{@item}` is the item
+User (2026-12-22): approved the v2 plan (stage 4, "repeat for each item"). Proof: close every program in a list.
+**Decision:** settings on `flow.run`, not a new kind of step or link: `forEach` (a list; an entry that is a value gives one item per line of it) and `stopAt`
+(`never`, `fails`, `works`). `{@item}` exists only in that step's inputs: anywhere in a text input, or as the whole of a device input (a Library key or unique name).
+- **One after the other**, each a nested call with the step's own time limit, at most 50 like Repeat (D-151); a longer list, or one cut because the run keeps no more of it, fails before anything runs. Empty at run time = done, "Nothing in the list".
+- **Try again** only does the items that didn't work. Default: do them all, then fail naming up to three that didn't.
+- **Gives lists**: each output of the called flow, plus `itemsWorked` and `itemsFailed`, one line per item, so another For each can take them.
+- An item is plain text: `{ask.answer}` typed in an item's value is never read as a value again. Items of a list that may be private are called "item 3" (D-014).
+- Not with Repeat, and not without waiting. The editor passes the item to the first free input when For each is turned on, and takes it back when it is turned off; YAML gets no implicit item (a warning says when no input uses it).
+- Rejected: a loop step or a link back (runs must stay a graph without loops); items at the same time (most steps share a device or the screen; revisit when a real flow needs it).
+- Found on the way: putting `previous` back into the same type of step warned "is text"; it always fits, so it no longer does.
+
+## D-181 · 2026-12-22 · Saved values, and "Keep after a restart" per value, off by default
+User (2026-12-22): approved the v2 plan ("chosen values can be kept after a restart"). Amends D-029: a flag may now outlive the engine.
+**Decision:** `value.save` and `value.saved` (a text by name, shared by all flows) next to the flags, and one setting, `remember`, on `value.save` and `flag.set`. The step that
+sets a name last decides whether it is kept; an Ask's flag and `cad flag` don't say, so they leave it as it is.
+- `KeptFile` (`kept.json` beside the history, or `<config>.kept.json` beside a config given on the command line): read on first use, written only when a kept one changes, so idle stays zero. At most 500.
+- **Fail-soft:** not JSON = set aside as `.bad` and started empty; not readable now = never written over; not writable = the value is set and the step fails saying it won't be there after a restart.
+- **Never a private value or name on disk** (D-014; the name is in the file too): the step fails, the validator warns. In memory it stays private wherever it is read.
+- Rejected: keeping everything (old state surprises after a restart), a declared list of variables (one more thing to set up before the first use), and storing them in the config (it is the user's file, backed up and shared).
+
+## D-182 · 2026-12-22 · Recipes: YAML in the editor, every one checked by a test
+User (2026-12-22): approved the v2 plan (stage 4, recipes). Builds T27.1.
+**Decision:** `Recipes/RecipeBook` holds 20 flows as config YAML with `need-<key>` where a device goes. New flow › From a recipe has a search box and a box per device; "Choose later" leaves the
+setting empty, and the flow says what is missing. Ids and names that exist get a number. Added as one undo step, which lasts while its flow opens and until something is edited.
+- A test loads and validates each against the live step catalog with no warning allowed, so a renamed step can't leave a dead recipe behind.
+- **Safe to add blind:** one that starts by itself only shows a message, none takes a hotkey, and one with a power action asks first.
+- Rejected: files beside the app or online (a second thing to version), and recipes as steps ("a flow someone else owns" can't be edited).

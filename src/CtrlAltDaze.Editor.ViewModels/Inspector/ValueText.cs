@@ -101,6 +101,10 @@ public static class ValueText
         return result.ToString();
     }
 
+    /// <summary>The item of a For each (D-180), for the inputs of the step that has it.</summary>
+    public static ValueGroup ItemGroup { get; } = new("For each", FromRun,
+        [new(StepValues.RunTitle(StepValues.RunItem)!, "A different one each time the flow runs", FlowEach.ItemRef, $"{{{RunLabel}: {StepValues.RunTitle(StepValues.RunItem)}}}")]);
+
     /// <summary>Puts <paramref name="token"/> in <paramref name="text"/> in place of the selection; the caret goes after it.</summary>
     public static string Insert(string text, int selectionStart, int selectionLength, string token, out int caret)
     {
@@ -330,8 +334,9 @@ public static class ValueText
             if (_idOf.TryGetValue(label, out var id) && _flow.FindNode(id) is StepNode step)
             {
                 var d = _catalog.FirstOrDefault(x => x.Id == step.Step);
-                return d is null ? null
-                    : StepValues.Of(_flow, step, d, _flows, _catalog).FirstOrDefault(v => v.Title == title) is { } v ? new(ValueSource.Step, id, v.Name, null, 0, 0) : null;
+                if (d is not null && StepValues.Of(_flow, step, d, _flows, _catalog).FirstOrDefault(v => v.Title == title) is { } v)
+                    return new(ValueSource.Step, id, v.Name, null, 0, 0);
+                // Else a step may only be called "This run" or "Input": those still name theirs.
             }
             if (label == RunLabel)
                 return StepValues.RunNames.FirstOrDefault(n => StepValues.RunTitle(n) == title) is { } run

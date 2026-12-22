@@ -44,10 +44,19 @@ public sealed record ProviderDescriptor(string Id, string Title, string Glyph, T
     public bool Shows(ParamSpec spec, ValueDictionary<ParamValue> with)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        if (spec.When is not { } when || with.ContainsKey(spec.Name) || FindParam(when.Param) is not { } decides)
+        return spec.When is not { } when || with.ContainsKey(spec.Name) || Matters(when, with);
+    }
+
+    private bool Matters(ShownWhen when, ValueDictionary<ParamValue> with)
+    {
+        if (when.Or is { } or && Matters(or, with))
+            return true;
+        if (FindParam(when.Param) is not { } decides)
             return true;
         if (!Shows(decides, with))
             return false;
+        if (with.TryGetValue(decides.Name, out var list) && list is ListParam { Items.Count: > 0 }) // a list counts as set, never as one of the words
+            return when.Not;
         var now = with.TryGetValue(decides.Name, out var value) && value is ScalarParam scalar ? scalar.Text.Trim() : decides.Default ?? "";
         return StepValues.Parse(now).Count > 0 || when.Values.Contains(now, StringComparer.OrdinalIgnoreCase) != when.Not;
     }

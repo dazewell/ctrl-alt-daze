@@ -389,6 +389,11 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
     {
         if (step.With.TryGetValue("wait", out var wait) && wait is ScalarParam { Text: var text } && bool.TryParse(text.Trim(), out var waits) && !waits)
             return "Doesn't wait";
+        if (FlowEach.Written(step) is { Count: > 0 } items) // D-180: what it runs for says more than which input gets it
+        {
+            var shown = items.Take(2).Select(i => StepValues.Describe(OwnerOf(step, config) ?? called, i, marks: false));
+            return $"For each: {string.Join(", ", shown)}{(items.Count > 2 ? $" and {items.Count - 2} more" : "")}";
+        }
         var names = FlowInputs.Given(step)
             .Where(e => called.Inputs.ContainsKey(e.Key))
             .Select(e => FlowInputs.NameIn(new ScalarParam(e.Value)) is { } own

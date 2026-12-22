@@ -83,8 +83,10 @@ public static partial class FlowOutputs
                         problems.Add(new(Severity.Error, $"This flow has no input called \"{r.Name}\".", r));
                     continue;
                 case ValueSource.Run:
-                    if (StepValues.RunTitle(r.Name) is null)
-                        problems.Add(new(Severity.Error, $"There's no run value called \"{r.Name}\" ({string.Join(", ", StepValues.RunNames)}).", r));
+                    if (FlowEach.IsItem(r))
+                        problems.Add(new(Severity.Error, StepValues.NoItem, r));
+                    else if (StepValues.RunTitle(r.Name) is null)
+                        problems.Add(new(Severity.Error, $"There's no run value called \"{r.Name}\" ({string.Join(", ", StepValues.RunNames.Where(n => n != StepValues.RunItem))}).", r));
                     continue;
             }
             if (flow.FindNode(r.Name) is not StepNode producer)

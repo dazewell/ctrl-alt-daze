@@ -515,6 +515,21 @@ public sealed partial class InspectorPane : UserControl
         });
     }
 
+    /// <summary>A text input of Run flow: the values this step may use, and the item of its For each (D-180).</summary>
+    private void OnCallInputValuesOpening(object? sender, object e)
+    {
+        if (sender is not MenuFlyout { Target: Button { Tag: CallInputViewModel input, Parent: Grid { Children: [TextBox box, ..] } } } menu)
+            return;
+        if (box.Text != input.Text)
+            input.Text = box.Text;
+        FillValueMenu(menu, input.ValueGroups, row =>
+        {
+            var caret = input.InsertValue(row, box.SelectionStart, box.SelectionLength);
+            box.Focus(FocusState.Programmatic);
+            box.Select(Math.Min(caret, box.Text.Length), 0);
+        });
+    }
+
     private static void FillValueMenu(MenuFlyout menu, IReadOnlyList<ValueGroup> groups, Action<ValueChoice> pick)
     {
         menu.Items.Clear();

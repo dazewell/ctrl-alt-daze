@@ -60,7 +60,7 @@ public static class StepValues
     public const string DeviceName = "device";
 
     public const string RunFlow = "flow", RunTrigger = "trigger", RunTime = "time", RunDate = "date", RunEvent = "event",
-        RunDevice = "device", RunNetwork = "network", RunFile = "file", RunFileName = "fileName", RunEndedFlow = "endedFlow";
+        RunDevice = "device", RunNetwork = "network", RunFile = "file", RunFileName = "fileName", RunEndedFlow = "endedFlow", RunItem = "item";
 
     /// <summary>A filled setting is cut here, with "…" (DESIGN §4.4).</summary>
     public const int MaxFilledLength = 4000;
@@ -73,7 +73,7 @@ public static class StepValues
     };
 
     /// <summary>The run values in the order the editor lists them.</summary>
-    public static readonly IReadOnlyList<string> RunNames = [RunFlow, RunTrigger, RunDevice, RunNetwork, RunFile, RunFileName, RunEndedFlow, RunEvent, RunTime, RunDate];
+    public static readonly IReadOnlyList<string> RunNames = [RunFlow, RunTrigger, RunDevice, RunNetwork, RunFile, RunFileName, RunEndedFlow, RunEvent, RunTime, RunDate, RunItem];
 
     /// <summary>"Flow name" for <c>@flow</c>; null for an unknown name.</summary>
     public static string? RunTitle(string name) => name switch
@@ -88,6 +88,7 @@ public static class StepValues
         RunEvent => "What the event was about",
         RunTime => "Time",
         RunDate => "Date",
+        RunItem => "Item", // only in the inputs of a Run flow with For each (D-180)
         _ => null,
     };
 
@@ -148,13 +149,16 @@ public static class StepValues
     {
         if (FlowOutputs.Waits(step))
         {
+            // For each (D-180) also says which items worked; an output of the called flow with the same name wins.
+            ValueSpec[] each = !FlowEach.IsOn(step) ? [] : depth < MaxDepth && FlowEach.Written(step).Any(t => UsesSensitive(flow, t, flows, catalog, depth + 1))
+                ? [.. FlowEach.Values.Select(v => v with { Sensitive = true })] : [.. FlowEach.Values];
             if (flows is null || ConfigValidator.CalledFlow(step) is not { } target || flows(target) is not { } called)
-                return [Error];
+                return [.. each, Error];
             return [.. called.Outputs.Select(o => new ValueSpec(o.Key, ValueKind.Text, FlowOutputs.Title(o.Key))
             {
                 Help = $"What {called.Name} gives back",
                 Sensitive = depth < MaxDepth && UsesSensitive(called, o.Value, flows, catalog, depth + 1),
-            }), Error];
+            }), .. each.Where(v => !called.Outputs.ContainsKey(v.Name)), Error];
         }
         // Steps that say back what their settings held: Make text and Get from text give it, a check's result sentence names it
         // (D-137, D-140, D-144, D-171). When one of those settings uses a Sensitive value, so is what they give.
@@ -188,6 +192,14 @@ public static class StepValues
     /// <summary>A plain number as <c>value.check</c> reads it: invariant culture (<c>3.5</c>), no NaN or infinity; the caller trims first (D-137).</summary>
     public static bool TryNumber(string text, out double number) =>
         double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out number) && double.IsFinite(number);
+
+    /// <summary>Whether one of <paramref name="texts"/> names a Sensitive value of a step in <paramref name="flow"/>.</summary>
+    public static bool UsesSensitive(Flow flow, IEnumerable<string> texts, IReadOnlyList<ProviderDescriptor>? catalog = null, Func<string, Flow?>? flows = null)
+    {
+        ArgumentNullException.ThrowIfNull(flow);
+        ArgumentNullException.ThrowIfNull(texts);
+        return texts.Any(t => UsesSensitive(flow, t, flows, catalog ?? ProviderCatalog.All, 0));
+    }
 
     /// <summary>Whether <paramref name="text"/> names a Sensitive value of a step in <paramref name="flow"/>.</summary>
     private static bool UsesSensitive(Flow flow, string text, Func<string, Flow?>? flows, IReadOnlyList<ProviderDescriptor> catalog, int depth) =>
@@ -534,6 +546,11 @@ public static class StepValues
         var textKind = spec.Kind is ParamKind.Text or ParamKind.MultilineText or ParamKind.FilePath or ParamKind.FolderPath;
         foreach (var r in refs)
         {
+            if (FlowEach.IsItem(r) && !(spec.Name == FlowInputs.Param && flow.FindNode(stepId) is StepNode call && FlowEach.IsOn(call)))
+            {
+                problems.Add(new(takes ? Severity.Error : Severity.Warning, NoItem, r));
+                continue;
+            }
             var why = Check(flow, stepId, r, catalog, defaults, flows, out var warning);
             if (takes)
             {
@@ -552,6 +569,11 @@ public static class StepValues
         return problems;
     }
 
+    /// <summary>What was there before (D-177), given back to a word or on/off setting of the same type of step: always one it takes.</summary>
+    private static bool PutsBack(Flow flow, string stepId, ParamSpec spec, ValueRef r) => spec.Kind is ParamKind.Boolean or ParamKind.Choice
+        && r.Source == ValueSource.Step && r.Value == StepReports.Previous
+        && flow.FindNode(r.Name) is StepNode was && flow.FindNode(stepId) is StepNode back && was.Step == back.Step;
+
     /// <summary>
     /// A number, time, choice or on/off setting (T25.3, D-171): a reference with text around it is an error; one whole reference is
     /// checked like a text setting's, must not be a device, and warns when what it gives may not fit (it then fails at run time).
@@ -569,6 +591,11 @@ public static class StepValues
             return problems;
         }
         var only = refs[0];
+        if (FlowEach.IsItem(only))
+        {
+            problems.Add(new(Severity.Error, NoItem, only));
+            return problems;
+        }
         var why = Check(flow, stepId, only, catalog, defaults, flows, out var warning);
         if (why is not null)
             problems.Add(new(warning ? Severity.Warning : Severity.Error, why, only));
@@ -582,7 +609,7 @@ public static class StepValues
                 if (answers.FirstOrDefault(a => SettingReader.Read(spec, a, out _) is null) is { } misfit)
                     problems.Add(new(Severity.Warning, $"The answer \"{misfit}\" doesn't fit {spec.Title}, which needs {SettingReader.Needs(spec)}. The step fails when it is chosen.", only));
             }
-            else if (kind == ValueKind.Text && why is null)
+            else if (kind == ValueKind.Text && why is null && !PutsBack(flow, stepId, spec, only))
                 problems.Add(new(Severity.Warning, $"{only} is text: the step fails when it runs if it isn't {SettingReader.Needs(spec)}.", only));
         }
         if (only.Fallback is { } fallback && fallback.Trim().Length > 0)
@@ -594,6 +621,9 @@ public static class StepValues
         }
         return problems;
     }
+
+    /// <summary>The item named where there is none (D-180).</summary>
+    public const string NoItem = "{@item} only works in the inputs of a Run flow step that has For each. Pass it to the flow in an input, and use that input there.";
 
     private static ValueKind KindOf(Flow flow, ValueRef r, IReadOnlyList<ProviderDescriptor> catalog, Func<string, Flow?>? flows) => r.Source switch
     {
@@ -628,7 +658,7 @@ public static class StepValues
                 return flow.Inputs.ContainsKey(r.Name) ? null : $"This flow has no input called \"{r.Name}\".";
             case ValueSource.Run:
                 return RunTitle(r.Name) is not null ? null
-                    : $"There's no run value called \"{r.Name}\" ({string.Join(", ", RunNames)}).";
+                    : $"There's no run value called \"{r.Name}\" ({string.Join(", ", RunNames.Where(n => n != RunItem))}).";
         }
         if (flow.FindNode(r.Name) is not StepNode producer)
         {
@@ -911,13 +941,16 @@ public static class StepValues
     }
 
     /// <summary>
-    /// The values a Get from text's text reads (D-144): the runner keeps these up to 64 KB, not 1,000 characters. Only
-    /// the step's <c>text</c>; a value that is also used elsewhere is just as long there.
+    /// The values a Get from text's text or a For each's list reads (D-144, D-180): the runner keeps these up to 64 KB, not 1,000 characters.
+    /// Of a Get from text only its <c>text</c>; a value that is also used elsewhere is just as long there.
     /// </summary>
     public static IReadOnlySet<(string Step, string Value)> LongValues(Flow flow)
     {
         ArgumentNullException.ThrowIfNull(flow);
         var longer = new HashSet<(string Step, string Value)>();
+        // A list cut in the middle would end in half an item (D-180).
+        foreach (var r in flow.Nodes.OfType<StepNode>().SelectMany(FlowEach.Written).SelectMany(Parse).Where(r => r.Source == ValueSource.Step))
+            longer.Add((r.Name, r.Value));
         foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == ProviderCatalog.ExtractId))
         {
             if (step.With.TryGetValue("text", out var setting) && setting is ScalarParam { Text: var text })
@@ -1081,7 +1114,7 @@ public static class StepValues
     {
         if (item is not ScalarParam { Text: var text })
             return [item];
-        var filled = FillText(flow, text, values, library, singleLine: false, spec.Fill);
+        var filled = FillText(flow, text, values, library, singleLine: false, spec.Fill, spec.LongText ? TextExtract.MaxFilled : MaxFilledLength);
         return Splits(spec) && WholeRef(text) is not null
             ? filled.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(ParamValue (line) => new ScalarParam(line))
             : [new ScalarParam(filled)];

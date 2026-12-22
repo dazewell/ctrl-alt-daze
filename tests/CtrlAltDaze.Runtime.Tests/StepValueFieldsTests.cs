@@ -184,6 +184,35 @@ public sealed class StepValueFieldsTests : IDisposable
         Assert.True(Assert.Single(result.Nodes.Single(x => x.NodeId == "note").Used!).Hidden); // runtime-sensitive Make text
     }
 
+    /// <summary>D-181: what a run marks private stays private through Make text and checks, so Save value sees it, in the value and in the name.</summary>
+    [Theory]
+    [InlineData("s3cret", true)]
+    [InlineData("", false)]
+    public async Task PrivacyFoundInTheRunFollowsTheTextsMadeFromIt(string saved, bool isPrivate)
+    {
+        var loaded = Load("{ id: got, step: value.saved, with: { name: key } }",
+            "{ id: mk, step: text.make, after: [got], with: { text: \"key {got.value}\" } }",
+            "{ id: again, step: text.make, after: [mk], with: { text: \"[{mk.text}]\" } }",
+            "{ id: check, step: value.check, after: [again], with: { value: \"{again.text}\", is: isNotEmpty } }",
+            "{ id: plain, step: text.make, after: [check], with: { text: hello } }",
+            "{ id: keep, step: value.save, after: [plain], with: { name: \"{check.result}\", value: \"{again.text}\" } }",
+            "{ id: open, step: value.save, after: [keep], with: { name: x, value: \"{plain.text}\" } }");
+        Dictionary<string, (bool Name, bool Value)> seen = [];
+        var runner = new FlowRunner([new Recorder("value.saved", c =>
+            {
+                c.SetValue("value", saved);
+                if (saved.Length > 0)
+                    c.MarkPrivate("value");
+            }),
+            new Recorder("text.make", c => c.SetValue("text", ((ScalarParam)c.Node.With["text"]).Text)), new Recorder("value.check", c => c.SetValue("result", "It is so")),
+            new Recorder("value.save", c => seen[c.Node.Id] = (c.IsPrivate("name"), c.IsPrivate("value")))], _time);
+
+        await Run(runner, loaded);
+
+        Assert.Equal((isPrivate, isPrivate), seen["keep"]);
+        Assert.Equal((false, false), seen["open"]);
+    }
+
     private static (ShownValue[]? Values, ShownValue[]? Used) Shown(Flow flow, string stepId, RunValues values, Library library, StepNode filled, Configuration? config = null)
     {
         Func<string, Flow?>? flows = config is null ? null : id => config.Flows.FirstOrDefault(f => f.Id == id);
