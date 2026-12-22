@@ -41,6 +41,8 @@
                 <!-- No RepositionThemeTransition: it animated a dropped step from where it was before the drop, so the
                      drop visibly jumped (D-120); layout moves glide again with their lines in T21.8. -->
                 <Canvas x:Name="NodeLayer" />
+                <!-- The words of the lines pointed at or picked, whole, over the steps they may reach (D-184). -->
+                <Canvas x:Name="WholeChipLayer" IsHitTestVisible="False" />
                 <!-- "+"/"×" at the hovered or selected edge's midpoint (UX §5.3). -->
                 <Canvas>
                     <StackPanel x:Name="EdgeControls" Visibility="Collapsed" Orientation="Horizontal" Spacing="8">
