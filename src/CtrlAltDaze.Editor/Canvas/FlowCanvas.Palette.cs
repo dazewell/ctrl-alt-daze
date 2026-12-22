@@ -155,7 +155,7 @@ public sealed partial class FlowCanvas
         if (_viewModel is null)
             return;
         var position = e.GetPosition(Host);
-        if (_viewModel.HitTest(C(position)) is null && _viewModel.HitTestEdge(C(position)) is null)
+        if (_viewModel.HitTest(C(position)) is null && EdgeAt(C(position)) is null)
         {
             _viewModel.ClearSelection();
             ShowQuickAdd(position, null, null);

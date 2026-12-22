@@ -90,7 +90,7 @@ public sealed partial class FlowCanvas
         foreach (var path in LivePaths.All)
             path.Data = null;
         foreach (var chip in _liveChips.Values)
-            Detach(chip);
+            chip.Remove();
         _liveChips.Clear();
     }
 
@@ -99,7 +99,7 @@ public sealed partial class FlowCanvas
     {
         ClearLiveEdges();
         foreach (var chip in _chips.Values)
-            Detach(chip);
+            chip.Remove();
         _chips.Clear();
         _drawnEdgeVersion = -1;
     }
@@ -114,7 +114,7 @@ public sealed partial class FlowCanvas
     /// so hover and selection restyle lines without recreating chips (T21.6).
     /// </summary>
     private void Draw(EdgePaths paths, IEnumerable<(CanvasEdgeViewModel Edge, CtrlAltDaze.Core.Layout.EdgeCurve Curve)> edges,
-        XamlCanvas chips, Dictionary<(string, string), Border> keep)
+        XamlCanvas chips, Dictionary<(string, string), EdgeChip> keep)
     {
         var curves = paths.All.ToDictionary(p => p, _ => new PathGeometry());
         var drawn = new HashSet<(string, string)>();
@@ -158,24 +158,16 @@ public sealed partial class FlowCanvas
             var whole = edge.IsSelected || edge.IsHovered;
             var room = whole ? double.PositiveInfinity : _viewModel?.Scene.ChipRoom(edge.From, edge.To, c) ?? EdgeLabels.MaxWidth;
             var layer = whole ? WholeChipLayer : chips;
-            if (keep.TryGetValue(key, out var chip) && chip.Tag is ValueTuple<string, bool> was && was == look)
+            if (!keep.TryGetValue(key, out var chip) || chip.Look != look)
             {
-                if (!ReferenceEquals(chip.Parent, layer))
-                {
-                    Detach(chip);
-                    layer.Children.Add(chip);
-                }
-                PlaceChip(chip, c.Midpoint, room); // a kept chip only moves: no new element per frame or per hover
-                continue;
+                chip?.Remove();
+                keep[key] = chip = new EdgeChip(text, look.Item2);
             }
-            if (chip is not null)
-                Detach(chip);
-            layer.Children.Add(keep[key] = Chip(text, c.Midpoint, room, look.Item2));
-            keep[key].Tag = look;
+            chip.Show(layer, c.Midpoint, room); // a kept chip only moves: no new element per frame or per hover
         }
         foreach (var gone in keep.Keys.Where(k => !drawn.Contains(k)).ToList())
         {
-            Detach(keep[gone]);
+            keep[gone].Remove();
             keep.Remove(gone);
         }
         paths.Selected.Stroke = paths.SelectedArrows.Fill = Theme.Selection;
@@ -250,7 +242,7 @@ public sealed partial class FlowCanvas
         if (EdgeControls.Visibility == Visibility.Visible && _controlsEdge is { } shown && OverEdgeControls(position))
             edge = shown;
         else
-            edge = _viewModel.HitTest(C(position)) is null ? _viewModel.HitTestEdge(C(position)) : null;
+            edge = _viewModel.HitTest(C(position)) is null ? EdgeAt(C(position)) : null;
         if (ReferenceEquals(edge, _viewModel.HoveredEdge))
             return;
         _viewModel.HoveredEdge = edge;
@@ -265,8 +257,6 @@ public sealed partial class FlowCanvas
         return position.X >= left - 4 && position.X <= left + EdgeControlsWidth + 4 && position.Y >= top - 4 && position.Y <= top + EdgeControlsHeight + EdgeControlsLift + 4;
     }
 
-    private static void Detach(Border chip) => (chip.Parent as XamlCanvas)?.Children.Remove(chip);
-
     private const double ChipFontSize = 11;
 
     /// <summary>The width <see cref="Chip"/> gives <paramref name="text"/> uncut, in the user's text size.</summary>
@@ -277,32 +267,66 @@ public sealed partial class FlowCanvas
         return words.DesiredSize.Width + 18; // padding 8 and border 1 on each side
     }
 
-    private static Border Chip(string text, CorePoint at, double room, bool critical)
+    /// <summary>
+    /// A line's words, centred by an invisible frame of a fixed size: centring by the chip's own measured size left it
+    /// beside its line after a drop, as that size is only right once the chip has been laid out.
+    /// </summary>
+    private sealed class EdgeChip
     {
-        var chip = new Border
+        private const double FrameWidth = 1200, FrameHeight = 60;
+
+        private readonly Border _chip;
+        private readonly Grid _frame = new() { Width = FrameWidth, Height = FrameHeight };
+        private CorePoint _at;
+
+        public EdgeChip(string text, bool critical)
         {
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(8, 1, 8, 2),
-            BorderThickness = new Thickness(1),
-            Background = Theme.Brush("SolidBackgroundFillColorTertiaryBrush"), // opaque: the edge runs under it
-            BorderBrush = Theme.Brush(critical ? "SystemFillColorCriticalBrush" : Theme.OutlineKey),
-            Child = new TextBlock { Text = text, FontSize = ChipFontSize, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Theme.Brush(critical ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush") },
-        };
-        chip.MaxWidth = room;
-        chip.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-        PlaceChip(chip, at, room);
-        return chip;
+            Look = (text, critical);
+            _chip = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(8, 1, 8, 2),
+                BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = Theme.Brush("SolidBackgroundFillColorTertiaryBrush"), // opaque: the edge runs under it
+                BorderBrush = Theme.Brush(critical ? "SystemFillColorCriticalBrush" : Theme.OutlineKey),
+                Child = new TextBlock { Text = text, FontSize = ChipFontSize, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Theme.Brush(critical ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush") },
+            };
+            _frame.Children.Add(_chip);
+        }
+
+        public (string Text, bool Critical) Look { get; }
+
+        public void Show(XamlCanvas layer, CorePoint at, double room)
+        {
+            if (!ReferenceEquals(_frame.Parent, layer))
+            {
+                Remove();
+                layer.Children.Add(_frame);
+            }
+            _at = at;
+            _chip.MaxWidth = Math.Min(room, FrameWidth);
+            XamlCanvas.SetLeft(_frame, at.X - FrameWidth / 2);
+            XamlCanvas.SetTop(_frame, at.Y - FrameHeight / 2);
+        }
+
+        public void Remove() => (_frame.Parent as XamlCanvas)?.Children.Remove(_frame);
+
+        public bool Contains(CorePoint p) => Math.Abs(p.X - _at.X) <= _chip.ActualWidth / 2 && Math.Abs(p.Y - _at.Y) <= _chip.ActualHeight / 2;
     }
 
-    private static void PlaceChip(Border chip, CorePoint at, double room)
+    /// <summary>The line at <paramref name="p"/>: near its curve, else the one whose words are there.</summary>
+    private CanvasEdgeViewModel? EdgeAt(CorePoint p, double band = 12)
     {
-        if (chip.MaxWidth != room)
+        if (_viewModel?.HitTestEdge(p, band) is { } near)
+            return near;
+        foreach (var (key, chip) in _chips)
         {
-            chip.MaxWidth = room;
-            chip.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (chip.Contains(p))
+                return _viewModel?.Edges.FirstOrDefault(e => e.From == key.Item1 && e.To == key.Item2);
         }
-        XamlCanvas.SetLeft(chip, at.X - chip.DesiredSize.Width / 2);
-        XamlCanvas.SetTop(chip, at.Y - chip.DesiredSize.Height / 2);
+        return null;
     }
 
     private static Windows.Foundation.Point P(CorePoint p) => new(p.X, p.Y);

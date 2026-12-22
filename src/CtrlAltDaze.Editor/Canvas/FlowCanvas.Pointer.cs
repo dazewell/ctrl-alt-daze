@@ -93,7 +93,7 @@ public sealed partial class FlowCanvas
             _dragged = _views.GetValueOrDefault(node.Id);
             _gesture = Gesture.Press;
         }
-        else if ((props.IsLeftButtonPressed || touch) && _viewModel.HitTestEdge(C(point.Position), touch ? 20 : 12) is { } edge)
+        else if ((props.IsLeftButtonPressed || touch) && EdgeAt(C(point.Position), touch ? 20 : 12) is { } edge)
         {
             _viewModel.SelectEdge(edge, additive: CtrlDown()); // UX §5.8 #2; Del removes it, right-click has its menu
             e.Handled = true;

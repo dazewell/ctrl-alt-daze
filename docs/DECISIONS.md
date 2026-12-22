@@ -2353,5 +2353,6 @@ wrap them, or ellipsis or something else" (their "Any other answer" and "Turn of
 - **Labels** (answers, "If it fails", "Whatever happens"): left to right, the gap between two columns grows to its longest label + 20 DIP of line on each side, label at most 180 DIP
   (`EdgeLabels`, `LayoutOptions.LabelWidth`; the canvas measures the words in the user's text size). Only that gap grows.
 - Where the arrangement can't make room (steps placed by hand, the other shapes) a label ends in "…" at the next step or label; hovering or picking its line shows it whole. Steps placed by hand never move for it.
-- **Step search:** `StepSearch` (the canvas's "Add a step" box) also opens from "A new step…" in the "If it fails, run…" and answer menus, and from Settings › "Add a step type…", in place of menus inside menus.
+- **Step search:** `StepSearch` (the canvas's "Add a step" box) also opens from "A new step…" in the "If it fails, run…" and answer menus, and from Settings › "Add a step type…", in place of menus inside menus. Its list is inside the flyout: an AutoSuggestBox's own list ran off the bottom of the screen and Esc closed only that list (seen on ZenBoo).
+- The words are part of the line: pointing at or clicking them is pointing at the line.
 - Rejected: wrapping the words on two lines (labels of three answers would touch in Compact spacing) and ellipsis alone (at a 64 gap about six letters are left).

@@ -49,7 +49,7 @@ public sealed partial class FlowCanvas
             NodeMenu(position).ShowAt(Host, position);
             e.Handled = true;
         }
-        else if (_viewModel.HitTestEdge(C(position), touch ? 20 : 12) is { } edge)
+        else if (EdgeAt(C(position), touch ? 20 : 12) is { } edge)
         {
             if (!edge.IsSelected)
                 _viewModel.SelectEdge(edge); // the accent shows which edge the menu is for
