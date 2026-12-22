@@ -53,6 +53,13 @@ public sealed class TrayMenuTests
     }
 
     [Fact]
+    public void AMajorUpdateThatWaitsIsNamedAboveOpenOnlyWithAnEditorToInstallItFrom()
+    {
+        Assert.Equal(["Version 2.0.0 is out…", .. Tail], Render(TrayMenu.Build(ConfigSnapshot.Empty, State() with { MajorOffer = "2.0.0" })));
+        Assert.DoesNotContain("Version 2.0.0 is out…", Render(TrayMenu.Build(ConfigSnapshot.Empty, State(editor: false) with { MajorOffer = "2.0.0" })));
+    }
+
+    [Fact]
     public void ASetPowerTimerAddsItsCancelItemAboveTheFixedItems()
     {
         var menu = TrayMenu.Build(Snapshot(Flow("b")), State() with { CancelPowerTimer = "Cancel sleep at 01:30" });

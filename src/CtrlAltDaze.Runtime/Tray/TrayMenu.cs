@@ -25,6 +25,9 @@ public enum TrayCommand
 
     /// <summary>Clears the Control power timer (D-168).</summary>
     CancelPowerTimer,
+
+    /// <summary>Opens About, where a major update is installed (D-170).</summary>
+    ShowUpdate,
     Exit,
 }
 
@@ -36,8 +39,9 @@ public sealed record TrayCommandItem(TrayCommand Command, string Text, bool Chec
 /// <param name="Paused">Shortcuts are paused.</param>
 /// <param name="EditorAvailable">CtrlAltDaze.Editor.exe sits next to the engine.</param>
 /// <param name="CancelPowerTimer">"Cancel sleep at 01:30" while a Control power timer is set (D-168); null hides the item.</param>
+/// <param name="MajorOffer">The version of a major update waiting for the user's yes (D-170); null hides the item.</param>
 public sealed record TrayState(IReadOnlySet<string> Running, Func<string, string?> Shortcut, bool Paused, bool EditorAvailable,
-    string? CancelPowerTimer = null);
+    string? CancelPowerTimer = null, string? MajorOffer = null);
 
 /// <summary>How the user reached the tray icon (UX §5.6).</summary>
 public enum TrayGesture
@@ -52,7 +56,7 @@ public enum TrayGesture
 /// <summary>
 /// The tray menu as data (UX §5.6), so its rules are tested without Win32: flows in file order, folders as submenus
 /// at their first flow's place, "line above it" separators, the running bullet, a never-valid flow greyed
-/// "Name (needs fixing)"; then "Cancel sleep at 01:30" while a power timer is set (D-168); then Open Ctrl Alt Daze · Pause shortcuts · Exit. Hidden: turned-off flows and flows with
+/// "Name (needs fixing)"; then "Cancel sleep at 01:30" while a power timer is set (D-168); then "Version 2.0.0 is out…" while a major update waits (D-170); then Open Ctrl Alt Daze · Pause shortcuts · Exit. Hidden: turned-off flows and flows with
 /// <c>tray.show: false</c>. A flow whose file version is broken but whose last valid version still runs (D-021)
 /// shows normally.
 /// </summary>
@@ -97,6 +101,8 @@ public static class TrayMenu
             top.Add(new TrayCommandItem(TrayCommand.CancelPowerTimer, cancel));
             top.Add(TraySeparator.Instance);
         }
+        if (state.MajorOffer is { Length: > 0 } offer && state.EditorAvailable)
+            top.Add(new TrayCommandItem(TrayCommand.ShowUpdate, $"Version {offer} is out…"));
         top.Add(new TrayCommandItem(TrayCommand.OpenEditor, $"Open {AppInfo.ProductName}", Enabled: state.EditorAvailable));
         top.Add(new TrayCommandItem(TrayCommand.PauseShortcuts, "Pause shortcuts", Checked: state.Paused));
         top.Add(TraySeparator.Instance);

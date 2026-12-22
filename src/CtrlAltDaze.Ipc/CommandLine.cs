@@ -19,11 +19,14 @@ public sealed record CommandLine(string Command, IReadOnlyList<string> Words, bo
     public bool Editor { get; init; }
     public bool History { get; init; }
 
-    /// <summary>list, status, history, devices, check, flag, pause: print one JSON document instead of sentences (T27.8).</summary>
+    /// <summary>list, status, history, devices, check, flag, pause, update: print one JSON document instead of sentences (T27.8).</summary>
     public bool Json { get; init; }
 
     /// <summary>update: <c>stable</c> or <c>rc</c> (lower-case), the channel to switch to first (D-108).</summary>
     public string? Channel { get; init; }
+
+    /// <summary>update: <c>ask</c>, <c>auto</c> or <c>off</c> (lower-case), what to do about major updates from now on (D-170).</summary>
+    public string? Major { get; init; }
 
     /// <summary>run: the flow's inputs given as <c>name=value</c> words after the flow (T24.9); null when none.</summary>
     public IReadOnlyDictionary<string, string>? Inputs { get; init; }
@@ -64,7 +67,7 @@ public sealed record CommandLine(string Command, IReadOnlyList<string> Words, bo
         ["autostart"] = new(0, 1, "autostart takes on or off."),
         ["devices"] = new(1, 1, "devices needs one kind: audio, bluetooth, displays, adb, services, credentials, wifi or gamepads.", "--json"),
         ["capture-display-layout"] = new(1, 1, "capture-display-layout needs a name for the layout."),
-        ["update"] = new(0, 0, "update takes no arguments but --channel stable|rc.", "--channel"),
+        ["update"] = new(0, 0, "update takes no arguments but --channel stable|rc, --major ask|auto|off and --json.", "--channel", "--major", "--json"),
         ["backup"] = new(0, 1, "backup takes at most one file.", "--config", "--editor", "--history"),
         ["restore"] = new(1, 1, "restore needs one backup file.", "--config", "--merge", "--replace", "--yes", "--dry-run", "--editor"),
         ["shortcut"] = new(1, 1, "shortcut needs one flow.", "--remove"),
@@ -81,7 +84,7 @@ public sealed record CommandLine(string Command, IReadOnlyList<string> Words, bo
         var words = new List<string>();
         bool wait = false, dryRun = false, remove = false;
         int? limit = null;
-        string? config = null, channel = null;
+        string? config = null, channel = null, major = null;
         bool merge = false, replace = false, yes = false, editor = false, history = false, json = false;
         for (var i = 0; i < rest.Count; i++)
         {
@@ -133,6 +136,12 @@ public sealed record CommandLine(string Command, IReadOnlyList<string> Words, bo
                     channel = rest[i + 1].ToLowerInvariant();
                     i++;
                     break;
+                case "--major":
+                    if (major is not null || i + 1 >= rest.Count || rest[i + 1].ToLowerInvariant() is not ("ask" or "auto" or "off"))
+                        throw new CommandLineException("--major needs ask, auto or off.");
+                    major = rest[i + 1].ToLowerInvariant();
+                    i++;
+                    break;
                 case "--limit":
                     if (limit is not null || i + 1 >= rest.Count
                         || !int.TryParse(rest[++i], NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < 1)
@@ -148,7 +157,7 @@ public sealed record CommandLine(string Command, IReadOnlyList<string> Words, bo
         return new CommandLine(command, words, wait, dryRun, limit)
         {
             Inputs = command == "run" && words.Count > 1 ? ParseInputs(words.Skip(1)) : null,
-            Remove = remove, Config = config, Merge = merge, Replace = replace, Yes = yes, Editor = editor, History = history, Channel = channel, Json = json,
+            Remove = remove, Config = config, Merge = merge, Replace = replace, Yes = yes, Editor = editor, History = history, Channel = channel, Major = major, Json = json,
         };
     }
 

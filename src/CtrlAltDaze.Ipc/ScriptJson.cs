@@ -127,6 +127,30 @@ public static class ScriptJson
     /// <summary><c>pause</c>.</summary>
     public static string Pause(bool paused) => Write(w => w.WriteBoolean("paused", paused));
 
+    /// <summary><c>update</c>. <paramref name="pending"/>: downloaded, installs at the next start. <paramref name="majorOffer"/>: a major update that waits for the user's yes (D-170).</summary>
+    public static string Update(string? version, string? pending, string? majorOffer) => Write(w =>
+    {
+        w.WriteString("version", version);
+        w.WriteString("pending", pending);
+        w.WriteString("majorOffer", majorOffer);
+    });
+
+    /// <summary>The <c>majorOffer</c> of an <see cref="Update"/> document; null for none and for anything else (the engine reads its own <c>cad</c>'s output).</summary>
+    public static string? MajorOfferOf(string? json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json ?? "");
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("majorOffer", out var offer) && offer.ValueKind == JsonValueKind.String
+                ? offer.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static string Outcome(FlowOutcome outcome) => outcome switch
     {
         FlowOutcome.Succeeded => "succeeded",

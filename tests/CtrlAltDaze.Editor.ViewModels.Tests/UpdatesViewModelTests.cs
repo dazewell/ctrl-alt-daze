@@ -13,6 +13,16 @@ public sealed class UpdatesViewModelTests
         public string? Newer { get; set; }
         public Exception? FindFails { get; set; }
         public UpdateChannel Channel { get; set; }
+        public MajorUpdates Major { get; set; }
+        public string? MajorOut { get; set; }
+        public string? MajorOffer => Major == MajorUpdates.Ask ? MajorOut : null;
+        public bool MajorAccepted { get; private set; }
+
+        public Task<string?> FindMajorAsync(CancellationToken cancellationToken)
+        {
+            MajorAccepted = MajorOut is not null;
+            return FindFails is { } e ? Task.FromException<string?>(e) : Task.FromResult(MajorOut);
+        }
         public bool Applied { get; private set; }
         public Exception? ApplyFails { get; init; }
 
@@ -22,7 +32,7 @@ public sealed class UpdatesViewModelTests
         public Task DownloadAsync(Action<int>? progress, CancellationToken cancellationToken)
         {
             progress?.Invoke(50);
-            PendingVersion = Newer;
+            PendingVersion = MajorAccepted ? MajorOut : Newer;
             return Task.CompletedTask;
         }
 
@@ -227,6 +237,104 @@ public sealed class UpdatesViewModelTests
         Assert.Equal(0, updates.ChannelIndex);
         Assert.Equal(UpdateChannel.Stable, client.Channel);
         Assert.StartsWith("Couldn't save the update channel", updates.Status, StringComparison.Ordinal);
+    }
+
+    // ---- major updates (D-170) ----
+
+    [Fact]
+    public async Task AMajorUpdateIsOfferedOnItsOwnAndInstallNeverTakesIt()
+    {
+        var client = new FakeUpdates { Newer = "0.18.0", MajorOut = "1.0.0" };
+        var updates = new UpdatesViewModel(client, a => a());
+        Assert.False(updates.HasMajorOffer);
+
+        await updates.CheckAsync();
+        Assert.Equal("1.0.0", updates.MajorVersion);
+        Assert.Equal("Version 1.0.0 is out", updates.MajorTitle);
+        Assert.EndsWith("/releases/tag/v1.0.0", updates.MajorPage.AbsoluteUri, StringComparison.Ordinal);
+        Assert.Contains("0.18.0 is available", updates.Status, StringComparison.Ordinal);
+
+        Assert.True(await updates.RestartAsync());
+        Assert.Equal("0.18.0", client.PendingVersion);
+    }
+
+    [Fact]
+    public async Task InstallingAMajorUpdateBacksUpFirstThenDownloadsAndApplies()
+    {
+        var client = new FakeUpdates { MajorOut = "1.0.0" };
+        string? pendingAtBackup = "not run";
+        var updates = new UpdatesViewModel(client, a => a(), backUp: () => { pendingAtBackup = client.PendingVersion; return Task.CompletedTask; });
+        Assert.False(await updates.InstallMajorAsync()); // nothing offered yet
+
+        await updates.CheckAsync();
+        Assert.True(await updates.InstallMajorAsync());
+        Assert.Null(pendingAtBackup);
+        Assert.Equal("1.0.0", client.PendingVersion);
+        Assert.True(client.Applied);
+    }
+
+    [Fact]
+    public async Task ANewerMajorUpdateThanTheOneConfirmedIsNamedFirst()
+    {
+        var client = new FakeUpdates { MajorOut = "1.0.0" };
+        var updates = new UpdatesViewModel(client, a => a());
+        await updates.CheckAsync();
+
+        client.MajorOut = "1.0.1";
+        Assert.False(await updates.InstallMajorAsync());
+        Assert.Equal("1.0.1", updates.MajorVersion);
+        Assert.False(client.Applied);
+        Assert.True(await updates.InstallMajorAsync());
+
+        client.MajorOut = null;
+        Assert.False(await updates.InstallMajorAsync());
+        Assert.False(updates.HasMajorOffer);
+        Assert.Contains("no longer available", updates.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFailedMajorInstallSaysWhyAndKeepsTheOffer()
+    {
+        var client = new FakeUpdates { MajorOut = "1.0.0", ApplyFails = new InvalidOperationException("Update.exe is missing.") };
+        var updates = new UpdatesViewModel(client, a => a());
+        await updates.CheckAsync();
+        Assert.False(await updates.InstallMajorAsync());
+        Assert.StartsWith("Couldn't install version 1.0.0: Update.exe is missing.", updates.Status, StringComparison.Ordinal);
+        Assert.True(updates.HasMajorOffer);
+        Assert.False(updates.CanRestart);
+        Assert.True(updates.CanCheck);
+    }
+
+    [Fact]
+    public async Task ChoosingNotToBeOfferedSavesItAndHidesTheOffer()
+    {
+        var path = TempChannelFile();
+        new UpdateChannelStore(path).Save(UpdateChannel.ReleaseCandidates);
+        var client = new FakeUpdates { MajorOut = "1.0.0" };
+        var updates = new UpdatesViewModel(client, a => a(), new UpdateChannelStore(path));
+        Assert.Equal(0, updates.MajorIndex);
+        await updates.CheckAsync();
+
+        updates.MajorIndex = 2;
+
+        Assert.False(updates.HasMajorOffer);
+        Assert.Equal(MajorUpdates.Skip, client.Major);
+        Assert.Equal(MajorUpdates.Skip, new UpdateChannelStore(path).LoadMajor());
+        Assert.Equal(UpdateChannel.ReleaseCandidates, new UpdateChannelStore(path).Load());
+        Assert.Equal(2, new UpdatesViewModel(new FakeUpdates(), a => a(), new UpdateChannelStore(path)).MajorIndex);
+    }
+
+    [Fact]
+    public void AnUnsavableMajorChoiceIsPutBackAndSaysWhy()
+    {
+        var blocker = Path.Combine(Directory.CreateTempSubdirectory("dc-chan").FullName, "x");
+        File.WriteAllText(blocker, "");
+        var client = new FakeUpdates();
+        var updates = new UpdatesViewModel(client, a => a(), new UpdateChannelStore(Path.Combine(blocker, "update-channel.txt")));
+        updates.MajorIndex = 1;
+        Assert.Equal(0, updates.MajorIndex);
+        Assert.Equal(MajorUpdates.Ask, client.Major);
+        Assert.StartsWith("Couldn't save the choice for major updates", updates.Status, StringComparison.Ordinal);
     }
 
     [Fact]

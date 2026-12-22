@@ -58,7 +58,7 @@
                         <FontIcon Glyph="&#xE713;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="About" Tag="About">
+                <NavigationViewItem x:Name="AboutItem" Content="About" Tag="About">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE946;" />
                     </NavigationViewItem.Icon>
@@ -812,6 +812,25 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE7BA;" Style="{StaticResource SettingsCardIcon}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Major updates" />
+                                        <TextBlock Text="{x:Bind ViewModel.Updates.MajorNote}" Style="{StaticResource SettingsCardDescription}" />
+                                    </StackPanel>
+                                    <ComboBox Grid.Column="2" MinWidth="180" AutomationProperties.Name="Major updates"
+                                              SelectedIndex="{x:Bind ViewModel.Updates.MajorIndex, Mode=TwoWay}">
+                                        <!-- MajorUpdates' order -->
+                                        <x:String>Ask me first</x:String>
+                                        <x:String>Install automatically</x:String>
+                                        <x:String>Don't offer them</x:String>
+                                    </ComboBox>
+                                </Grid>
+                                <Grid Style="{StaticResource SettingsCard}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
                                     <FontIcon Glyph="&#xE895;" Style="{StaticResource SettingsCardIcon}" />
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock Text="Automatic updates" />
@@ -824,6 +843,25 @@
                                                 IsEnabled="{x:Bind ViewModel.Updates.CanCheck, Mode=OneWay}" />
                                         <Button Content="Install" Click="OnRestartForUpdate" Style="{StaticResource PrimaryButton}"
                                                 IsEnabled="{x:Bind ViewModel.Updates.CanRestart, Mode=OneWay}" />
+                                    </StackPanel>
+                                </Grid>
+                                <!-- A major update waits for its own yes (D-170) -->
+                                <Grid Style="{StaticResource SettingsCard}" Visibility="{x:Bind ViewModel.Updates.HasMajorOffer, Mode=OneWay}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE896;" Style="{StaticResource SettingsCardIcon}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind ViewModel.Updates.MajorTitle, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
+                                        <TextBlock Text="Your flows may need setting up again. It installs only if you choose it; until then you stay on the version you have."
+                                                   Style="{StaticResource SettingsCardDescription}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <HyperlinkButton Content="What changes" NavigateUri="{x:Bind ViewModel.Updates.MajorPage, Mode=OneWay}" />
+                                        <Button Content="Install…" Click="OnInstallMajorUpdate" AutomationProperties.Name="Install the major update"
+                                                IsEnabled="{x:Bind ViewModel.Updates.CanCheck, Mode=OneWay}" />
                                     </StackPanel>
                                 </Grid>
 

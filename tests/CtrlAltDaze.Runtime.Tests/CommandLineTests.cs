@@ -141,6 +141,17 @@ public class CommandLineTests
     public void UpdateTakesAChannel(string given, string expected) =>
         Assert.Equal(expected, Parse("update", "--channel", given).Channel);
 
+    [Theory]
+    [InlineData("ask", "ask")]
+    [InlineData("AUTO", "auto")]
+    [InlineData("off", "off")]
+    public void UpdateTakesAChoiceForMajorUpdates(string given, string expected)
+    {
+        var line = Parse("update", "--major", given, "--channel", "rc", "--json");
+        Assert.Equal((expected, "rc", true), (line.Major, line.Channel, line.Json));
+        Assert.Null(Parse("update").Major);
+    }
+
     [Fact]
     public void UpdateWithoutAChannelLeavesItUnset() => Assert.Null(Parse("update").Channel);
 
@@ -151,6 +162,10 @@ public class CommandLineTests
     [InlineData("update", "--channel", "rc", "--channel", "stable")]
     [InlineData("update", "rc")]
     [InlineData("run", "tv", "--channel", "rc")]
+    [InlineData("update", "--major")]
+    [InlineData("update", "--major", "stay")]
+    [InlineData("update", "--major", "ask", "--major", "off")]
+    [InlineData("run", "tv", "--major", "ask")]
     public void BadChannelUseIsAUsageError(params string[] args) =>
         Assert.Throws<CommandLineException>(() => Parse(args));
 }

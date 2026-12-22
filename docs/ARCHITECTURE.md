@@ -299,8 +299,13 @@ D-043. `scripts/pack.ps1` → one folder (editor self-contained + AOT `CtrlAltDa
   the old Run value (inside `DazeControlApp` only) and turns ours on if it was on; `ShortcutPlaces.OldTargets` makes
   the start's icon repair re-point the old app's desktop shortcuts at our stub; after a repair without error the
   engine starts the old `DazeControlApp\Update.exe uninstall --silent` (not awaited; again next start while it exists).
-- `cad update [--channel stable|rc]`: sets (when given) and prints the channel, then find + download, never apply; exit 0 / 1. Editor: `UpdatesViewModel` (About › Updates card: "Updates to follow" drop-down + status + Check).
+- `cad update [--channel stable|rc] [--major ask|auto|off] [--json]`: sets (when given) and prints the choices, then find + download, never apply; exit 0 / 1. Editor: `UpdatesViewModel` (About › Updates card: "Updates to follow" drop-down + status + Check).
 - Update channel (D-108): `Core/Updates/UpdateChannelStore`, `%LOCALAPPDATA%\CtrlAltDaze\update-channel.txt` (`channel=stable|rc`, default and any unreadable content = Stable; per user, not in config.yaml or a backup). The engine's daily `cad update`, `cad update` and the editor all read it; the editor re-reads nothing: its drop-down writes it at once and sets `IUpdateClient.Channel`. Velopack orders by semver (`0.52.0-rc.1` < `0.52.0`) and `AllowVersionDowngrade` stays off, so going RC → Stable keeps the installed RC until a newer stable ships (`UpdateChannelTests` runs the real `UpdateManager` over a fake feed). A download already waiting still installs after a switch.
+- Major updates (D-170): a higher first number than the installed one = breaking. `Core/Updates/MajorGate` wraps Velopack's `IUpdateSource` and cuts
+  the feed to the installed major version unless the choice (`major=ask|auto|off` in the same file; missing or unreadable = ask) is auto, so 1.x updates keep coming while
+  2.x is out; `IUpdateClient.MajorOffer` names what was held (Ask only), `FindMajorAsync` is the user's yes. A major package on disk without a yes is
+  never `PendingVersion`, so the engine's start doesn't apply it. The daily check runs `cad update --json`; its `majorOffer` becomes the tray item
+  "Version 2.0.0 is out…" (`CtrlAltDaze.Editor.exe --about`: opens or raises the editor on About and checks). Only About installs it (confirm, backup, download, apply).
 
 ## IPC
 

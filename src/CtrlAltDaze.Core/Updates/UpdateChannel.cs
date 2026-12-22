@@ -26,8 +26,9 @@ public static class UpdateChannels
 }
 
 /// <summary>
-/// The per-user channel (D-108): one line, <c>channel=stable</c>, in <c>%LOCALAPPDATA%\CtrlAltDaze\update-channel.txt</c>. Not in
-/// config.yaml, so a restore, a hot reload or a copied config never changes what this PC follows. Anything unreadable is Stable.
+/// The per-user update choices: <c>channel=stable</c> (D-108) and <c>major=ask</c> (D-170), a line each, in
+/// <c>%LOCALAPPDATA%\CtrlAltDaze\update-channel.txt</c>. Not in
+/// config.yaml, so a restore, a hot reload or a copied config never changes what this PC follows. Anything unreadable is Stable and Ask.
 /// </summary>
 public sealed class UpdateChannelStore(string filePath, IBackupFiles? files = null)
 {
@@ -38,25 +39,43 @@ public sealed class UpdateChannelStore(string filePath, IBackupFiles? files = nu
 
     public string FilePath { get; } = filePath;
 
-    public static UpdateChannel Parse(string? text)
+    public static UpdateChannel Parse(string? text) => Find(text, "channel", UpdateChannels.FromWord) ?? UpdateChannel.Stable;
+
+    public static MajorUpdates ParseMajor(string? text) => Find(text, "major", MajorUpdatesWords.FromWord) ?? MajorUpdates.Ask;
+
+    private static T? Find<T>(string? text, string key, Func<string?, T?> fromWord) where T : struct
     {
         foreach (var line in (text ?? "").Split('\n'))
         {
             var i = line.IndexOf('=', StringComparison.Ordinal);
-            if (i > 0 && line[..i].Trim().Equals("channel", StringComparison.OrdinalIgnoreCase) && UpdateChannels.FromWord(line[(i + 1)..]) is { } channel)
-                return channel;
+            if (i > 0 && line[..i].Trim().Equals(key, StringComparison.OrdinalIgnoreCase) && fromWord(line[(i + 1)..]) is { } value)
+                return value;
         }
-        return UpdateChannel.Stable;
+        return null;
     }
 
-    public static string ToText(UpdateChannel channel) => $"channel={channel.Word()}\n";
+    public static string ToText(UpdateChannel channel, MajorUpdates major) => $"channel={channel.Word()}\nmajor={major.Word()}\n";
 
     public UpdateChannel Load()
     {
-        try { return Parse(_files.TryReadAll(FilePath) is { } bytes ? System.Text.Encoding.UTF8.GetString(bytes) : null); }
+        try { return Parse(ReadText()); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return UpdateChannel.Stable; }
     }
 
+    public MajorUpdates LoadMajor()
+    {
+        try { return ParseMajor(ReadText()); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return MajorUpdates.Ask; }
+    }
+
+    private string? ReadText() => _files.TryReadAll(FilePath) is { } bytes ? System.Text.Encoding.UTF8.GetString(bytes) : null;
+
     /// <exception cref="IOException">Or <see cref="UnauthorizedAccessException"/>: the old choice stays.</exception>
-    public void Save(UpdateChannel channel) => _files.ReplaceAtomic(FilePath, System.Text.Encoding.UTF8.GetBytes(ToText(channel)));
+    public void Save(UpdateChannel channel) => Write(channel, ParseMajor(ReadText()));
+
+    /// <exception cref="IOException">Or <see cref="UnauthorizedAccessException"/>: the old choice stays.</exception>
+    public void SaveMajor(MajorUpdates major) => Write(Parse(ReadText()), major);
+
+    private void Write(UpdateChannel channel, MajorUpdates major) =>
+        _files.ReplaceAtomic(FilePath, System.Text.Encoding.UTF8.GetBytes(ToText(channel, major)));
 }

@@ -16,13 +16,22 @@ public interface IUpdateClient
     /// <summary>Which releases <see cref="FindAsync"/> looks at (D-108). Set it before checking.</summary>
     UpdateChannel Channel { get; set; }
 
-    /// <summary>A downloaded update newer than this copy, if any; it applies the next time the engine starts.</summary>
+    /// <summary>Whether breaking releases are held back (D-170). Set it before checking.</summary>
+    MajorUpdates Major { get; set; }
+
+    /// <summary>A downloaded update newer than this copy, if any; it applies the next time the engine starts. Never a held-back one.</summary>
     string? PendingVersion { get; }
+
+    /// <summary>The newest breaking release the last check held back to be asked about; null when there is none, or on another choice than Ask.</summary>
+    string? MajorOffer { get; }
 
     /// <summary>The newest release if it's newer than this copy, else null. Remembers it for <see cref="DownloadAsync"/>.</summary>
     Task<string?> FindAsync(CancellationToken cancellationToken);
 
-    /// <summary>Downloads what <see cref="FindAsync"/> found; <paramref name="progress"/> gets 0 to 100.</summary>
+    /// <summary>The user said yes: the newest breaking release, whatever <see cref="Major"/> says, else null. Remembers it for <see cref="DownloadAsync"/>.</summary>
+    Task<string?> FindMajorAsync(CancellationToken cancellationToken);
+
+    /// <summary>Downloads what <see cref="FindAsync"/> or <see cref="FindMajorAsync"/> found; <paramref name="progress"/> gets 0 to 100.</summary>
     Task DownloadAsync(Action<int>? progress, CancellationToken cancellationToken);
 
     /// <summary>Starts the updater, which waits for this process to exit, applies the update and starts the engine.</summary>
@@ -41,21 +50,39 @@ public sealed class VelopackUpdateClient : IUpdateClient
     /// <summary>A local feed folder (vpk pack output) in place of GitHub, for testing updates (build skill).</summary>
     public const string SourceOverrideVariable = "CTRLALTDAZE_UPDATE_SOURCE";
 
-    private readonly Func<UpdateChannel, UpdateManager> _factory;
+    /// <summary>The page that says what a release changes.</summary>
+    public static string ReleasePage(string version) => $"{RepoUrl}/releases/tag/v{version}";
+
+    private readonly Func<UpdateChannel, MajorGate, UpdateManager> _factory;
+    private MajorGate _gate;
     private UpdateManager _manager;
     private UpdateChannel _channel;
     private UpdateInfo? _found;
+    private VelopackAsset? _downloaded;
 
-    public VelopackUpdateClient(UpdateChannel channel = UpdateChannel.Stable) : this(channel, CreateManager)
+    public VelopackUpdateClient(UpdateChannel channel = UpdateChannel.Stable, MajorUpdates major = MajorUpdates.Ask) : this(channel, CreateManager, major)
     {
     }
 
-    internal VelopackUpdateClient(UpdateChannel channel, Func<UpdateChannel, UpdateManager> factory)
+    internal VelopackUpdateClient(UpdateChannel channel, Func<UpdateChannel, MajorGate, UpdateManager> factory, MajorUpdates major = MajorUpdates.Ask)
     {
         _factory = factory;
         _channel = channel;
-        _manager = factory(channel);
+        Major = major;
+        (_manager, _gate) = Build(channel);
     }
+
+    private (UpdateManager, MajorGate) Build(UpdateChannel channel)
+    {
+        var gate = new MajorGate();
+        var manager = _factory(channel, gate);
+        gate.CurrentMajor = manager.IsInstalled ? manager.CurrentVersion?.Major : null;
+        return (manager, gate);
+    }
+
+    public MajorUpdates Major { get; set; }
+
+    public string? MajorOffer => Major == MajorUpdates.Ask ? _gate.Newest?.ToString() : null;
 
     public UpdateChannel Channel
     {
@@ -64,10 +91,11 @@ public sealed class VelopackUpdateClient : IUpdateClient
         {
             if (value == _channel)
                 return;
-            _manager = _factory(value);
+            (_manager, _gate) = Build(value);
             _channel = value;
             _found = null;
             _foundBy = null;
+            _downloaded = null;
         }
     }
 
@@ -75,7 +103,12 @@ public sealed class VelopackUpdateClient : IUpdateClient
 
     public string? CurrentVersion => _manager.IsInstalled ? _manager.CurrentVersion?.ToString() : null;
 
-    public string? PendingVersion => _manager.UpdatePendingRestart?.Version.ToString();
+    public string? PendingVersion => Pending?.Version.ToString();
+
+    // A breaking release can be on disk without a yes: downloaded under "Install automatically" before the choice changed,
+    // or its install failed. It then waits for the user, not for the next start.
+    private VelopackAsset? Pending =>
+        _manager.UpdatePendingRestart is { } waiting && (Major == MajorUpdates.Install || !_gate.IsMajor(waiting.Version)) ? waiting : null;
 
     // The manager that found the update downloads it: a channel switch mid-check must not mix an RC found by the old
     // manager with the new one (and a result that arrives after the switch is dropped).
@@ -84,23 +117,42 @@ public sealed class VelopackUpdateClient : IUpdateClient
     public async Task<string?> FindAsync(CancellationToken cancellationToken)
     {
         var manager = _manager;
+        _gate.Open = Major == MajorUpdates.Install;
+        _downloaded = null;
         var found = await manager.CheckForUpdatesAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
         if (!ReferenceEquals(manager, _manager))
             return null;
         var version = found?.TargetFullRelease.Version.ToString();
         // Already downloaded and waiting for a restart: nothing new unless strictly newer (the daily check mustn't fetch it
         // again, and a feed that regressed or a channel switch must not replace the waiting update with an older one).
-        if (found is not null && _manager.UpdatePendingRestart is { } waiting && found.TargetFullRelease.Version <= waiting.Version)
+        if (found is not null && Pending is { } waiting && found.TargetFullRelease.Version <= waiting.Version)
             found = null;
         _found = found;
         _foundBy = found is null ? null : manager;
         return _found is null ? null : version;
     }
 
-    public Task DownloadAsync(Action<int>? progress, CancellationToken cancellationToken) =>
-        _found is null || _foundBy is null
-            ? throw new InvalidOperationException("Nothing found to download.")
-            : _foundBy.DownloadUpdatesAsync(_found, progress, cancellationToken);
+    public async Task<string?> FindMajorAsync(CancellationToken cancellationToken)
+    {
+        var (manager, gate) = (_manager, _gate);
+        gate.Open = true;
+        var found = await manager.CheckForUpdatesAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (!ReferenceEquals(manager, _manager))
+            return null;
+        // One already downloaded is found again: DownloadUpdatesAsync then has nothing to do.
+        _found = found is not null && gate.IsMajor(found.TargetFullRelease.Version) ? found : null;
+        _foundBy = _found is null ? null : manager;
+        return _found?.TargetFullRelease.Version.ToString();
+    }
+
+    public async Task DownloadAsync(Action<int>? progress, CancellationToken cancellationToken)
+    {
+        if (_found is not { } found || _foundBy is not { } manager)
+            throw new InvalidOperationException("Nothing found to download.");
+        await manager.DownloadUpdatesAsync(found, progress, cancellationToken).ConfigureAwait(false);
+        if (ReferenceEquals(manager, _manager))
+            _downloaded = found.TargetFullRelease;
+    }
 
     /// <summary>At engine start: looks again and downloads a release newer than the downloaded one; any failure keeps it.</summary>
     public async Task<string?> RefreshBeforeApplyAsync(CancellationToken cancellationToken)
@@ -119,8 +171,13 @@ public sealed class VelopackUpdateClient : IUpdateClient
     }
 
     // Started from the editor, which doesn't know the engine's args: the updater starts the engine on the default config.
+    // Always a named release: Velopack's "newest on disk" could be a breaking one nobody agreed to.
     public void ApplyAfterExit() =>
-        _manager.WaitExitThenApplyUpdates(_manager.UpdatePendingRestart, silent: true, restart: true, restartArgs: []);
+        _manager.WaitExitThenApplyUpdates(ToApply ?? throw new InvalidOperationException("Nothing downloaded to install."),
+            silent: true, restart: true, restartArgs: []);
+
+    /// <summary>What <see cref="ApplyAfterExit"/> installs: this client's own download, else the one already waiting.</summary>
+    internal VelopackAsset? ToApply => _downloaded ?? Pending;
 
     /// <summary>
     /// At engine start: hands a downloaded update to the updater and returns true, and the caller exits; the updater
@@ -132,18 +189,22 @@ public sealed class VelopackUpdateClient : IUpdateClient
     {
         if (restartedByUpdater)
             return false;
-        var manager = CreateManager(UpdateChannel.Stable);
+        var manager = CreateManager(UpdateChannel.Stable, new MajorGate());
         if (!manager.IsInstalled || manager.UpdatePendingRestart is null)
+            return false;
+        var store = new UpdateChannelStore(channelFile ?? UpdateChannelStore.DefaultPath);
+        var client = new VelopackUpdateClient(store.Load(), store.LoadMajor());
+        // Only a breaking release waits, and the user hasn't agreed to it (D-170): start as usual.
+        if (client.Pending is not { } waiting)
             return false;
         // A newer release may be out since the download (D-109): look once more, briefly, and fetch it. Any failure
         // (offline, slow) keeps the downloaded one.
-        var client = new VelopackUpdateClient(new UpdateChannelStore(channelFile ?? UpdateChannelStore.DefaultPath).Load());
         using (var limit = new CancellationTokenSource(RefreshAtStartLimit))
         {
             try { client.RefreshBeforeApplyAsync(limit.Token).GetAwaiter().GetResult(); }
             catch (Exception e) when (e is not OutOfMemoryException) { }
         }
-        var target = client._manager.UpdatePendingRestart ?? manager.UpdatePendingRestart;
+        var target = client.Pending ?? waiting;
         client._manager.WaitExitThenApplyUpdates(target, silent: true, restart: true, restartArgs: args);
         return true;
     }
@@ -155,7 +216,7 @@ public sealed class VelopackUpdateClient : IUpdateClient
         SemanticVersion.TryParse(candidate, out var a) && SemanticVersion.TryParse(than, out var b) && a > b;
 
     /// <summary>True when this process runs from a Velopack install.</summary>
-    public static bool IsInstalledCopy() => CreateManager(UpdateChannel.Stable).IsInstalled;
+    public static bool IsInstalledCopy() => CreateManager(UpdateChannel.Stable, new MajorGate()).IsInstalled;
 
     /// <summary>Velopack sets it when its updater starts the app; read it before <c>VelopackApp.Run()</c>, which clears it.</summary>
     public static bool RestartedByUpdater() =>
@@ -168,15 +229,15 @@ public sealed class VelopackUpdateClient : IUpdateClient
     /// </summary>
     public const string PackChannel = "x64";
 
-    private static UpdateManager CreateManager(UpdateChannel channel)
+    private static UpdateManager CreateManager(UpdateChannel channel, MajorGate gate)
     {
         // UpdateManager needs the locator VelopackApp.Run() sets; the engine ran it for its hooks, the editor and cad
         // haven't. Not the main exe, so no hook ever reaches them; no auto-apply (only the engine applies, D-043).
         if (!VelopackLocator.IsCurrentSet)
             VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
-        return Environment.GetEnvironmentVariable(SourceOverrideVariable) is { Length: > 0 } feed
-            ? new UpdateManager(feed, new UpdateOptions { ExplicitChannel = PackChannel })
-            : new UpdateManager(new GithubSource(RepoUrl, accessToken: null, prerelease: channel.IncludesPreReleases()),
-                new UpdateOptions { ExplicitChannel = PackChannel });
+        IUpdateSource source = Environment.GetEnvironmentVariable(SourceOverrideVariable) is { Length: > 0 } feed
+            ? new SimpleFileSource(new DirectoryInfo(feed))
+            : new GithubSource(RepoUrl, accessToken: null, prerelease: channel.IncludesPreReleases());
+        return new UpdateManager(gate.Wrap(source), new UpdateOptions { ExplicitChannel = PackChannel });
     }
 }

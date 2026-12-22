@@ -15,18 +15,24 @@ public sealed partial class UpdatesViewModel : ObservableObject
     private bool _checking;
 
     private readonly UpdateChannelStore? _store;
+    private readonly Func<Task>? _backUp;
 
     /// <param name="client">Null outside an install (Debug, a published folder).</param>
     /// <param name="store">The per-user channel file (D-108); null keeps the choice in memory only (tests).</param>
-    public UpdatesViewModel(IUpdateClient? client, Action<Action> post, UpdateChannelStore? store = null)
+    /// <param name="backUp">Saves a copy of the flows before a major update (D-170); never throws.</param>
+    public UpdatesViewModel(IUpdateClient? client, Action<Action> post, UpdateChannelStore? store = null, Func<Task>? backUp = null)
     {
         _client = client is { IsInstalled: true } ? client : null;
         _post = post;
         _store = store;
+        _backUp = backUp;
         if (store is not null)
-            _channelIndex = (int)store.Load();
+            (_channelIndex, _majorIndex) = ((int)store.Load(), (int)store.LoadMajor());
         if (_client is not null)
+        {
             _client.Channel = (UpdateChannel)_channelIndex;
+            _client.Major = (MajorUpdates)_majorIndex;
+        }
         _offered = _client?.PendingVersion;
         Show(_offered is { } pending ? Ready(pending) : Idle());
     }
@@ -61,11 +67,61 @@ public sealed partial class UpdatesViewModel : ObservableObject
             if (_client is null)
                 return;
             _client.Channel = channel;
+            MajorVersion = null; // the next check says what this channel has
             // A download already waiting still installs; otherwise the old "up to date" no longer answers for the new channel.
             if (!CanRestart && !_checking)
                 Show(Idle());
         }
     }
+
+    public string MajorNote { get; } = "A major update, like version 2 after version 1, can change how flows work, so yours may need setting up again.";
+
+    private int _majorIndex;
+
+    /// <summary>0 = Ask me first, 1 = Install automatically, 2 = Don't offer them (<see cref="MajorUpdates"/>'s order, D-170). Saved at once.</summary>
+    public int MajorIndex
+    {
+        get => _majorIndex;
+        set
+        {
+            if (value is < 0 or > 2 || value == _majorIndex)
+                return;
+            var major = (MajorUpdates)value;
+            try
+            {
+                _store?.SaveMajor(major);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                OnPropertyChanged();
+                Show(($"Couldn't save the choice for major updates: {e.Message}", _client is not null, false));
+                return;
+            }
+            _majorIndex = value;
+            OnPropertyChanged();
+            if (_client is null)
+                return;
+            _client.Major = major;
+            MajorVersion = _client.MajorOffer;
+            if (_checking)
+                return;
+            // What was found or downloaded under the old choice may be a major update: only what still installs stays offered.
+            _offered = _client.PendingVersion;
+            Show(_offered is { } pending ? Ready(pending) : Idle());
+        }
+    }
+
+    /// <summary>The major update waiting for a yes, or null (D-170). It has its own card and button; Install never takes it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMajorOffer), nameof(MajorTitle), nameof(MajorPage))]
+    public partial string? MajorVersion { get; private set; }
+
+    public bool HasMajorOffer => MajorVersion is not null;
+
+    public string MajorTitle => $"Version {MajorVersion} is out";
+
+    /// <summary>What the release says it changes.</summary>
+    public Uri MajorPage => new(MajorVersion is { } version ? VelopackUpdateClient.ReleasePage(version) : VelopackUpdateClient.RepoUrl);
 
     /// <summary>The channel's name in the card's status line.</summary>
     public string ChannelLabel => ((UpdateChannel)_channelIndex).Label();
@@ -93,6 +149,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         try
         {
             var found = await _client.FindAsync(CancellationToken.None).ConfigureAwait(false);
+            PostOffer(_client.MajorOffer);
             Post(StateFor(found));
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -182,6 +239,46 @@ public sealed partial class UpdatesViewModel : ObservableObject
             _checking = false;
         }
     }
+
+    /// <summary>
+    /// The major update's own Install, after the user confirmed: finds it again, saves a copy of the flows, downloads and hands it
+    /// to the updater like <see cref="RestartAsync"/>. A newer one than the one shown is named first and waits for the next click.
+    /// </summary>
+    public async Task<bool> InstallMajorAsync()
+    {
+        if (_client is null || MajorVersion is not { } shown || _checking)
+            return false;
+        _checking = true;
+        Show(($"Looking for version {shown}…", false, false));
+        try
+        {
+            var found = await _client.FindMajorAsync(CancellationToken.None).ConfigureAwait(false);
+            if (found != shown)
+            {
+                PostOffer(found);
+                Post((found is null ? $"Version {shown} is no longer available."
+                    : $"Version {found} is out now, not {shown}. Install now installs version {found}.", true, _offered is not null));
+                return false;
+            }
+            if (_backUp is not null)
+                await _backUp().ConfigureAwait(false);
+            Post(($"Downloading version {found}…", false, false));
+            await _client.DownloadAsync(percent => Post(($"Downloading version {found}… {percent} %", false, false)), CancellationToken.None).ConfigureAwait(false);
+            _client.ApplyAfterExit();
+            return true;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Post(($"Couldn't install version {shown}: {e.Message}", true, _offered is not null));
+            return false;
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    private void PostOffer(string? version) => _post(() => MajorVersion = version);
 
     private (string, bool, bool) Idle() => _client is null
         ? ("This copy isn't installed, so it doesn't update.", false, false)

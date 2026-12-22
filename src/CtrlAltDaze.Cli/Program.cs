@@ -49,8 +49,11 @@ public static class Program
                                             --dry-run shows what would change; --yes applies it (--replace is the default)
           check <check> [name=value...] [--json]
                                             read one fact now, like: check network.wifi network=Home (0 = yes, 1 = no)
-          update [--channel stable|rc]      download a newer version (release candidates with rc); it installs at the next start
-        --json (list, status, history, devices, check, flag, pause): one JSON document on stdout instead of sentences, for scripts.
+          update [--channel stable|rc] [--major ask|auto|off] [--json]
+                                            download a newer version (release candidates with rc); it installs at the next start.
+                                            --major: major updates can change how flows work; ask (the default) waits for you to
+                                            install one in About, auto installs it like any other, off doesn't offer it
+        --json (list, status, history, devices, check, flag, pause, update): one JSON document on stdout instead of sentences, for scripts.
           Fields are only ever added. Errors still go to stderr with the exit codes below.
         Exit codes: 0 ok, 1 failed, 2 usage (restore: also refused without --yes; run: an input the flow doesn't have or a Library key that isn't there), 3 the engine isn't running.
         """;
@@ -163,7 +166,7 @@ public static class Program
             case "restore":
                 return Commands(line).Restore(line.Word!, line.Merge ? RestoreMode.AddMissing : RestoreMode.Replace, line.Yes, line.DryRun, line.Editor);
             case "update":
-                return await UpdateAsync(line.Channel).ConfigureAwait(false);
+                return await UpdateAsync(line).ConfigureAwait(false);
             case "check":
                 return await CheckAsync(line.Words, line.Json).ConfigureAwait(false);
             default:
@@ -211,24 +214,40 @@ public static class Program
     }
 
     /// <summary>Checks GitHub Releases and downloads a newer release; the engine applies it at its next start (D-043).</summary>
-    private static async Task<int> UpdateAsync(string? channelWord)
+    private static async Task<int> UpdateAsync(CommandLine line)
     {
         try
         {
             // --channel sets the per-user choice the editor and the engine's daily check share (D-108).
             var store = new UpdateChannelStore(UpdateChannelStore.DefaultPath);
-            if (UpdateChannels.FromWord(channelWord) is { } chosen)
+            try
             {
-                try { store.Save(chosen); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    Console.Error.WriteLine($"Couldn't save the update channel: {e.Message}");
-                    return Failed;
-                }
+                if (UpdateChannels.FromWord(line.Channel) is { } chosen)
+                    store.Save(chosen);
+                if (MajorUpdatesWords.FromWord(line.Major) is { } choice)
+                    store.SaveMajor(choice);
             }
-            var channel = store.Load();
-            Console.Out.WriteLine($"Update channel: {channel.Label()}.");
-            var updates = new VelopackUpdateClient(channel);
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Couldn't save the update settings: {e.Message}");
+                return Failed;
+            }
+            void Say(string sentence)
+            {
+                if (!line.Json)
+                    Console.Out.WriteLine(sentence);
+            }
+            var (channel, major) = (store.Load(), store.LoadMajor());
+            Say($"Update channel: {channel.Label()}. Major updates: {major.Label()}.");
+            var updates = new VelopackUpdateClient(channel, major);
+            int Done()
+            {
+                if (updates.MajorOffer is { } offer)
+                    Say($"Version {offer} is out. It's a major update that can change how flows work, so it waits for you: install it in About, or stay on the version you have. What changes: {VelopackUpdateClient.ReleasePage(offer)}");
+                if (line.Json)
+                    Console.Out.WriteLine(ScriptJson.Update(updates.CurrentVersion, updates.PendingVersion, updates.MajorOffer));
+                return Ok;
+            }
             if (!updates.IsInstalled)
             {
                 Console.Error.WriteLine("This copy isn't installed, so it doesn't update. Install it with Setup.exe from GitHub Releases.");
@@ -236,15 +255,15 @@ public static class Program
             }
             if (await updates.FindAsync(CancellationToken.None).ConfigureAwait(false) is not { } found)
             {
-                Console.Out.WriteLine(updates.PendingVersion is { } pending
+                Say(updates.PendingVersion is { } pending
                     ? $"Version {pending} is downloaded and installs the next time {AppInfo.ProductName} starts."
                     : $"Up to date ({updates.CurrentVersion}).");
-                return Ok;
+                return Done();
             }
-            TakeBeforeUpdateBackup();
+            TakeBeforeUpdateBackup(Say);
             await updates.DownloadAsync(null, CancellationToken.None).ConfigureAwait(false);
-            Console.Out.WriteLine($"Downloaded version {found}; it installs the next time {AppInfo.ProductName} starts.");
-            return Ok;
+            Say($"Downloaded version {found}; it installs the next time {AppInfo.ProductName} starts.");
+            return Done();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -255,7 +274,7 @@ public static class Program
     }
 
     /// <summary>A copy of the config before a new version is fetched (D-103). Fail-soft: the update goes on whatever happens here.</summary>
-    private static void TakeBeforeUpdateBackup()
+    private static void TakeBeforeUpdateBackup(Action<string> say)
     {
         try
         {
@@ -264,7 +283,7 @@ public static class Program
             var service = new BackupService(files, TimeProvider.System, typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "?", Environment.MachineName);
             var auto = new AutoBackup(service, files, TimeProvider.System, paths.Config, paths.AutoFolder, m => Console.Error.WriteLine(m));
             if (auto.Run(BackupService.BeforeUpdate, gated: false) == AutoBackupOutcome.Created)
-                Console.Out.WriteLine("Saved a backup of your flows first.");
+                say("Saved a backup of your flows first.");
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

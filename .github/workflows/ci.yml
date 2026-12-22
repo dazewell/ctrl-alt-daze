@@ -19,6 +19,9 @@ jobs:
       - name: PR script tests
         shell: pwsh
         run: ./scripts/tests/pr-lib.tests.ps1
+      - name: Release script self-test
+        shell: pwsh
+        run: ./scripts/cut-release.ps1 -SelfTest
       - name: Build
         run: dotnet build CtrlAltDaze.slnx -c Release -nologo
       - name: Test

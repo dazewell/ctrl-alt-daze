@@ -46,14 +46,19 @@ public partial class App : Application
     internal static void LogLine(string message) => Log(message);
 
     /// <summary>A second start of the editor (any thread).</summary>
-    public void BringToFront() => _window?.DispatcherQueue.TryEnqueue(() => _window?.BringToFront());
+    public void BringToFront(bool about) => _window?.DispatcherQueue.TryEnqueue(() =>
+    {
+        _window?.BringToFront();
+        if (about)
+            _window?.ShowAbout();
+    });
 
     /// <summary>Null when Velopack can't tell (fail-soft): the Updates card then says this copy doesn't update.</summary>
-    private static Core.Updates.VelopackUpdateClient? CreateUpdateClient(Core.Updates.UpdateChannel channel)
+    private static Core.Updates.VelopackUpdateClient? CreateUpdateClient(Core.Updates.UpdateChannelStore choices)
     {
         try
         {
-            return new Core.Updates.VelopackUpdateClient(channel);
+            return new Core.Updates.VelopackUpdateClient(choices.Load(), choices.LoadMajor());
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -96,7 +101,7 @@ public partial class App : Application
         var channelStore = new Core.Updates.UpdateChannelStore(Program.ConfigPath is { } scratch
             ? Path.Combine(Path.GetDirectoryName(scratch)!, "update-channel.txt")
             : Core.Updates.UpdateChannelStore.DefaultPath);
-        var shell = new ShellViewModel(session, _engine, Post, LogsFolder, CreateUpdateClient(channelStore.Load()), settings,
+        var shell = new ShellViewModel(session, _engine, Post, LogsFolder, CreateUpdateClient(channelStore), settings,
             CreateBackupCard(session, store, settings, Post), channelStore);
         _window = new ShellWindow(shell);
         _window.Closed += (_, _) =>

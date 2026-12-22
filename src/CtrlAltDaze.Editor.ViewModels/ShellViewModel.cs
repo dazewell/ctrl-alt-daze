@@ -35,7 +35,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Desktop = new Engine.DesktopShortcutStore(engine, session.Path);
         Flows = new FlowsPageViewModel(session, engine, post, Desktop, settings: editorSettings);
         Settings = new SettingsPageViewModel(session, engine, post, logsFolder);
-        Updates = new UpdatesViewModel(updates, post, updateChannel);
+        Updates = new UpdatesViewModel(updates, post, updateChannel, backup is null ? null : backup.BackUpBeforeUpdateAsync);
         Library = new LibraryPage.LibraryPageViewModel(session, engine, post);
         Runs = new Runs.RunsPageViewModel(session, engine, post);
         Library.FlowRequested += OnLibraryFlowRequested;
