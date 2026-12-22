@@ -35,10 +35,10 @@ public sealed class WhenThisRunsTests
     }
 
     [Fact]
-    public void EventSentencesAndTheOnlyCondition()
+    public void EventSentencesAndTheirConditions()
     {
         Assert.Equal("When the PC is unlocked", WhenThisRuns.Sentence(new EventTrigger("session.unlock")));
-        Assert.Equal("When the PC is unlocked, only on battery", WhenThisRuns.Sentence(new EventTrigger("session.unlock") { Only = "onBattery" }));
+        Assert.Equal("When the PC is unlocked, only if on battery", WhenThisRuns.Sentence(new EventTrigger("session.unlock") { OnlyIf = [ConditionsEditorTests.OnBattery] }));
         Assert.Equal("When Ctrl Alt Daze starts", WhenThisRuns.Sentence(new EngineStartTrigger()));
     }
 
@@ -106,8 +106,8 @@ public sealed class WhenThisRunsTests
         Assert.Equal("When a cable is unplugged", WhenThisRuns.Sentence(new EventTrigger("network.disconnected") { Via = NetworkVia.Cable }));
         Assert.Equal("When Wi-Fi connects", WhenThisRuns.Sentence(new EventTrigger("network.connected") { Via = NetworkVia.WiFi }));
         Assert.Equal("When Wi-Fi 'Home' connects", WhenThisRuns.Sentence(new EventTrigger("network.connected") { Ssid = "Home" }));
-        Assert.Equal("When Wi-Fi 'Home' disconnects, only on battery",
-            WhenThisRuns.Sentence(new EventTrigger("network.disconnected") { Via = NetworkVia.WiFi, Ssid = "Home", Only = "onBattery" }));
+        Assert.Equal("When Wi-Fi 'Home' disconnects, only if on battery",
+            WhenThisRuns.Sentence(new EventTrigger("network.disconnected") { Via = NetworkVia.WiFi, Ssid = "Home", OnlyIf = [ConditionsEditorTests.OnBattery] }));
     }
 
     [Fact]
@@ -126,18 +126,18 @@ public sealed class WhenThisRunsTests
     [Fact]
     public void ConnectionEditsKeepTheFiltersConsistent()
     {
-        Trigger t = new EventTrigger("network.connected") { Only = "onAC" };
+        Trigger t = new EventTrigger("network.connected") { OnlyIf = [ConditionsEditorTests.OnBattery] };
         t = WhenThisRuns.WithConnection(t, WhenThisRuns.WiFiConnection);
         t = WhenThisRuns.WithNetworkName(t, "  Home ");
-        Assert.Equal(new EventTrigger("network.connected") { Only = "onAC", Via = NetworkVia.WiFi, Ssid = "Home" }, t);
+        Assert.Equal(new EventTrigger("network.connected") { OnlyIf = [ConditionsEditorTests.OnBattery], Via = NetworkVia.WiFi, Ssid = "Home" }, t);
 
         t = WhenThisRuns.WithEvent(t, "network.disconnected"); // the other network event keeps the choice
-        Assert.Equal(new EventTrigger("network.disconnected") { Only = "onAC", Via = NetworkVia.WiFi, Ssid = "Home" }, t);
+        Assert.Equal(new EventTrigger("network.disconnected") { OnlyIf = [ConditionsEditorTests.OnBattery], Via = NetworkVia.WiFi, Ssid = "Home" }, t);
 
-        Assert.Equal(new EventTrigger("network.disconnected") { Only = "onAC", Via = NetworkVia.Cable }, WhenThisRuns.WithConnection(t, WhenThisRuns.CableConnection));
-        Assert.Equal(new EventTrigger("network.disconnected") { Only = "onAC" }, WhenThisRuns.WithConnection(t, WhenThisRuns.AnyConnection));
-        Assert.Equal(new EventTrigger("network.disconnected") { Only = "onAC", Via = NetworkVia.WiFi }, WhenThisRuns.WithNetworkName(t, " "));
-        Assert.Equal(new EventTrigger("session.unlock") { Only = "onAC" }, WhenThisRuns.WithEvent(t, "session.unlock")); // filters don't follow out
+        Assert.Equal(new EventTrigger("network.disconnected") { OnlyIf = [ConditionsEditorTests.OnBattery], Via = NetworkVia.Cable }, WhenThisRuns.WithConnection(t, WhenThisRuns.CableConnection));
+        Assert.Equal(new EventTrigger("network.disconnected") { OnlyIf = [ConditionsEditorTests.OnBattery] }, WhenThisRuns.WithConnection(t, WhenThisRuns.AnyConnection));
+        Assert.Equal(new EventTrigger("network.disconnected") { OnlyIf = [ConditionsEditorTests.OnBattery], Via = NetworkVia.WiFi }, WhenThisRuns.WithNetworkName(t, " "));
+        Assert.Equal(new EventTrigger("session.unlock") { OnlyIf = [ConditionsEditorTests.OnBattery] }, WhenThisRuns.WithEvent(t, "session.unlock")); // filters don't follow out
         Assert.Equal(WhenThisRuns.WiFiConnection, WhenThisRuns.ConnectionIndex(new EventTrigger("network.connected") { Ssid = "Home" }));
 
         var unlock = new EventTrigger("session.unlock");
@@ -188,9 +188,9 @@ public sealed class WhenThisRunsTests
         Assert.Equal(IfMissed.Skip, every.IfMissed);
         Assert.Equal(TimeSpan.FromMinutes(3), every.Grace);
         var ev = Assert.IsType<EventTrigger>(WhenThisRuns.ChangeKind(every, WhenThisRuns.EventKind, Now));
-        Assert.Null(ev.Only);
-        var back = Assert.IsType<AtTrigger>(WhenThisRuns.ChangeKind(ev with { Only = "onAC" }, WhenThisRuns.AtKind, Now));
-        Assert.Null(back.Only);
+        Assert.Empty(ev.OnlyIf);
+        var back = Assert.IsType<AtTrigger>(WhenThisRuns.ChangeKind(ev with { OnlyIf = [ConditionsEditorTests.OnBattery] }, WhenThisRuns.AtKind, Now));
+        Assert.Equal([ConditionsEditorTests.OnBattery], back.OnlyIf); // conditions hold for a schedule too
         Assert.Same(at, WhenThisRuns.ChangeKind(at, WhenThisRuns.AtKind, Now));
     }
 
@@ -221,14 +221,10 @@ public sealed class WhenThisRunsTests
     }
 
     [Fact]
-    public void OnlyAppliesToEventsAndGraceToSchedules()
+    public void MissedRunsAreForSchedules()
     {
-        var ev = WhenThisRuns.WithOnly(new EventTrigger("power.resume"), 1);
-        Assert.Equal("onBattery", ev.Only);
-        Assert.Equal("onAC", WhenThisRuns.WithOnly(ev, 2).Only);
-        Assert.Null(WhenThisRuns.WithOnly(ev, 0).Only);
+        var ev = new EventTrigger("power.resume");
         var at = new AtTrigger(new TimeOnly(8, 0), Days.Daily);
-        Assert.Same(at, WhenThisRuns.WithOnly(at, 1));
         Assert.Equal(TimeSpan.FromMinutes(1440), ((AtTrigger)WhenThisRuns.WithGrace(at, 99999)).Grace);
         Assert.Equal(IfMissed.Skip, ((AtTrigger)WhenThisRuns.WithIfMissed(at, IfMissed.Skip)).IfMissed);
         Assert.Same(ev, WhenThisRuns.WithIfMissed(ev, IfMissed.Skip));
@@ -237,12 +233,12 @@ public sealed class WhenThisRunsTests
     [Fact]
     public void EventPickerSwitchesBetweenEngineStartAndNamedEvents()
     {
-        var start = WhenThisRuns.WithEvent(new EventTrigger("session.lock") { Only = "onAC" }, EngineStartTrigger.Name);
+        var start = WhenThisRuns.WithEvent(new EventTrigger("session.lock") { OnlyIf = [ConditionsEditorTests.OnBattery] }, EngineStartTrigger.Name);
         Assert.IsType<EngineStartTrigger>(start);
-        Assert.Equal("onAC", start.Only);
+        Assert.Equal([ConditionsEditorTests.OnBattery], start.OnlyIf);
         var back = Assert.IsType<EventTrigger>(WhenThisRuns.WithEvent(start, "display.changed"));
         Assert.Equal("display.changed", back.Name);
-        Assert.Equal("onAC", back.Only);
+        Assert.Equal([ConditionsEditorTests.OnBattery], back.OnlyIf);
     }
 
     [Fact]

@@ -802,7 +802,9 @@ public sealed class FlowCanvasViewModelTests : IDisposable
         var expected = new[] { "Audio", "Bluetooth", "Displays", "Android", "Programs", "Services", "Files", "Web", "Network", "This PC", "Flow" };
         Assert.Equal(expected, CanvasNodeViewModel.Groups);
         Assert.Equal(expected.Where(g => palette.Groups.Any(p => p.Area == g)), palette.Groups.Select(g => g.Area));
-        Assert.Equal(Core.Catalog.ProviderCatalog.All.Select(d => d.Id).Order(), palette.Groups.SelectMany(g => g.Items).Select(i => i.Step).Order());
+        // D-174: each step type is an entry, or a way of the one entry of its family.
+        Assert.Equal(Core.Catalog.ProviderCatalog.All.Select(d => Core.Catalog.StepFamilies.Of(d.Id)?.Step ?? d.Id).Distinct().Order(),
+            palette.Groups.SelectMany(g => g.Items).Select(i => i.Step).Order());
         Assert.All(Core.Catalog.ProviderCatalog.All, d => Assert.Contains(CanvasNodeViewModel.Group(d.Area), expected));
         foreach (var group in palette.Groups)
         {
@@ -810,7 +812,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
             Assert.Equal(checks.OrderBy(c => c), checks); // no check before a non-check
         }
         Assert.Contains(palette.Groups.Single(g => g.Area == "Programs").Items, i => i.Step == "script.powershell");
-        Assert.Equal("process.check", palette.Groups.Single(g => g.Area == "Programs").Items[^1].Step);
+        Assert.Equal(("value.check", "Check"), (palette.Groups[^1].Items[^1].Step, palette.Groups[^1].Items[^1].Title));
     }
 
     [Fact]
@@ -844,7 +846,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
 
         Assert.Equal("Connect", results[0].Title);
         Assert.Contains(results, r => r.Title == "Disconnect");
-        Assert.Equal(StepPaletteViewModel.All.Count, StepPaletteViewModel.Search("  ").Count);
+        Assert.Equal(StepPaletteViewModel.Entries.Count, StepPaletteViewModel.Search("  ").Count);
     }
     [Fact]
     public void ProblemsListThisFlowsProblemsErrorsFirstAndSelectTheirStep()

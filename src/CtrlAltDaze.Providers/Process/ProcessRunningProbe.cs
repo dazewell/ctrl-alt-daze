@@ -39,7 +39,7 @@ public sealed class ProcessRunningProbe(IProcesses processes) : IFactProbe
         var text = context.Text("program") ?? context.Text("path");
         if (string.IsNullOrWhiteSpace(text))
             throw new StepFailedException("Choose a program.");
-        var name = ProgramName(Environment.ExpandEnvironmentVariables(text));
+        var name = ProgramName(StepParams.Expand(text));
         cancellationToken.ThrowIfCancellationRequested();
         var running = processes.IsRunning(name);
         return Task.FromResult(new FactReading(running, running ? $"{name} is running" : $"{name} isn't running"));

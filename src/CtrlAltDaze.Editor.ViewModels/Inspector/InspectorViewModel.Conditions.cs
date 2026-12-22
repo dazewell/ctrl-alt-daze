@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using CtrlAltDaze.Core.Catalog;
 using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Core.Runs;
+using CtrlAltDaze.Core.Validation;
 
 namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 
@@ -89,6 +90,71 @@ public sealed partial class InspectorViewModel
             return s with { Only = only == inherited ? null : only }; // the default's own choice is "not set"
         });
     }
+
+    /// <summary>The selected step's conditions beside its own <see cref="OnlyIfOptions"/> (D-175).</summary>
+    public ConditionsViewModel StepConditions => _stepConditions ??= new(this);
+
+    /// <summary>The flow's: read before anything starts it by itself (D-150).</summary>
+    public ConditionsViewModel FlowConditions => _flowConditions ??= new(this);
+
+    private ConditionsViewModel? _stepConditions, _flowConditions;
+
+    /// <summary>Each event's, by its place; kept while the rows of "Starts when" are made anew, so a list stays as it is on screen.</summary>
+    private readonly List<ConditionsViewModel> _eventConditions = [];
+
+    /// <summary>"Also when I start it myself": the flow's conditions hold back a start by hand too.</summary>
+    [ObservableProperty]
+    public partial bool FlowOnlyIfByHand { get; set; }
+
+    partial void OnFlowOnlyIfByHandChanged(bool value) => EditFlow(f => f with { OnlyIfByHand = value });
+
+    private IEnumerable<ConditionsViewModel> ConditionLists() => [StepConditions, FlowConditions, .. _eventConditions];
+
+    private void LoadConditions(StepNode? step, Flow? flow)
+    {
+        StepConditions.Load(step?.OnlyIf ?? [], step is null || Flow is not { } around ? null
+            : new($"flows.{FlowId}.nodes.{step.Id}.onlyIf", (around, step.Id), change => EditFlow(f => f with
+            {
+                Nodes = [.. f.Nodes.Select(n => n is StepNode s && s.Id == step.Id ? s with { OnlyIf = change(s.OnlyIf) } : n)],
+            })));
+        FlowConditions.Load(flow?.OnlyIf ?? [], flow is null ? null
+            : new($"flows.{FlowId}.onlyIf", (ConfigValidator.GuardFlow(flow), ""), change => EditFlow(f => change(f.OnlyIf) is var next && next.Count == 0
+                ? f with { OnlyIf = next, OnlyIfByHand = false }
+                : f with { OnlyIf = next })));
+        FlowOnlyIfByHand = flow?.OnlyIfByHand ?? false;
+        if (flow is null)
+            _eventConditions.Clear();
+    }
+
+    /// <summary>The conditions of the event at <paramref name="index"/>.</summary>
+    private ConditionsViewModel EventConditions(Flow flow, int index)
+    {
+        while (_eventConditions.Count <= index)
+            _eventConditions.Add(new(this));
+        _eventConditions[index].Load(flow.Triggers[index].OnlyIf, new($"flows.{FlowId}.triggers[{index}].onlyIf",
+            (ConfigValidator.GuardFlow(flow with { OnlyIf = flow.Triggers[index].OnlyIf }), ""),
+            change => EditTrigger(index, t => t with { OnlyIf = change(t.OnlyIf) })));
+        return _eventConditions[index];
+    }
+
+    /// <summary>Fills a condition's settings and says what is wrong with it.</summary>
+    internal void LoadCheck(ConditionRowViewModel row, ConditionsPlace place)
+    {
+        var path = $"{place.Path}.{row.Check.Id}";
+        LoadFields(row.Fields, row.Check, path + ".with", place.Values);
+        // What no setting on screen says itself.
+        var shown = row.ShownFields.Where(f => f.HasError).Select(f => f.Name).ToHashSet();
+        row.Problem = string.Join(Environment.NewLine, _session.Problems
+            .Where(p => p.Path.StartsWith(path + ".", StringComparison.Ordinal) && !shown.Contains(p.Path[(p.Path.LastIndexOf('.') + 1)..])
+                && !(p.Path == path + ".with" && shown.Count > 0))
+            .Select(p => p.Message));
+    }
+
+    /// <summary>"on battery and Wi-Fi: Home, connected": conditions on one line, named as the open flow and Library name things.</summary>
+    internal string ConditionsText(IReadOnlyList<StepNode> checks) => ConditionText.All(checks, _session.Current, Flow);
+
+    /// <summary>What the file's check says about exactly <paramref name="path"/>, or "".</summary>
+    internal string ProblemAt(string path) => string.Join(Environment.NewLine, _session.Problems.Where(p => p.Path == path).Select(p => p.Message));
 
     [RelayCommand]
     private void ResetOnlyIf() => EditStep(s => s with { Only = null });

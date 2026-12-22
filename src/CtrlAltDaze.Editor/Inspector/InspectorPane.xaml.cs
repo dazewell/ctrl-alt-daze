@@ -23,7 +23,44 @@ public sealed partial class InspectorPane : UserControl
         InitializeComponent();
     }
 
-    private void OnGroupLostFocus(object sender, RoutedEventArgs e) => _viewModel?.CommitFolder();
+    /// <summary>"Add a way to start": a shortcut, a schedule, then the events by group. Built once; the events are fixed.</summary>
+    private void OnStartsMenuOpening(object? sender, object e)
+    {
+        if (StartsMenu.Items.Count > 0)
+            return;
+        StartsMenu.Items.Add(Item("A shortcut", () => _viewModel?.AddShortcutCommand.Execute(null)));
+        StartsMenu.Items.Add(Item("A time", () => _viewModel?.AddScheduleCommand.Execute(null)));
+        StartsMenu.Items.Add(new MenuFlyoutSeparator());
+        foreach (var group in InspectorViewModel.EventGroups)
+        {
+            var sub = new MenuFlyoutSubItem { Text = group.Title };
+            foreach (var choice in group.Events)
+                sub.Items.Add(Item(choice.Sentence, () => _viewModel?.AddEvent(choice.Name)));
+            StartsMenu.Items.Add(sub);
+        }
+
+        static MenuFlyoutItem Item(string text, Action add)
+        {
+            var item = new MenuFlyoutItem { Text = text };
+            item.Click += (_, _) => add();
+            return item;
+        }
+    }
+
+    /// <summary>"Add a condition" (D-175): what to check, for the list the button stands under.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "XAML wires it on the instance")]
+    private void OnConditionMenuOpening(object? sender, object e)
+    {
+        if (sender is not MenuFlyout { Items.Count: 0, Target.Tag: ConditionsViewModel list } menu)
+            return;
+        for (var i = 0; i < ConditionsViewModel.Choices.Count; i++)
+        {
+            var way = i;
+            var item = new MenuFlyoutItem { Text = ConditionsViewModel.Choices[i] };
+            item.Click += (_, _) => list.Add(way);
+            menu.Items.Add(item);
+        }
+    }
 
     /// <summary>The window the file picker belongs to (unpackaged apps must say).</summary>
     public nint WindowHandle { get; set; }
@@ -39,6 +76,7 @@ public sealed partial class InspectorPane : UserControl
                 _viewModel.PropertyChanged -= OnViewModelChanged;
                 _viewModel.InputAdded -= OnInputAdded;
                 _viewModel.OutputAdded -= OnOutputAdded;
+                _viewModel.AnswerAdded -= OnAnswerAdded;
             }
             _viewModel = value;
             if (value is not null)
@@ -46,6 +84,7 @@ public sealed partial class InspectorPane : UserControl
                 value.PropertyChanged += OnViewModelChanged;
                 value.InputAdded += OnInputAdded;
                 value.OutputAdded += OnOutputAdded;
+                value.AnswerAdded += OnAnswerAdded;
             }
             GlyphGrid.ItemsSource = value?.GlyphOptions;
             Bindings.Update();
@@ -429,24 +468,36 @@ public sealed partial class InspectorPane : UserControl
 #pragma warning disable CA1822 // XAML event handlers are instance methods
     private void OnValuesOpening(object? sender, object e)
     {
-        if (sender is not MenuFlyout { Target: Button { Tag: ParamFieldViewModel field, Parent: Grid { Children: [TextBox box, ..] } } } menu)
+        if (sender is not MenuFlyout { Target: Button { Tag: ParamFieldViewModel field, Parent: Grid row } } menu)
             return;
-        FillValueMenu(menu, field.ValueGroups, row =>
+        // A text gets the value at its caret; every other control is replaced by it, or gets one more item (D-171).
+        if (!field.InsertsAtCaret || VisibleTextBox(row) is not { } box)
+        {
+            FillValueMenu(menu, field.ValueGroups, field.UseValue);
+            return;
+        }
+        FillValueMenu(menu, field.ValueGroups, choice =>
         {
             if (box.Text != field.Text)
                 field.Text = box.Text;
-            var caret = field.InsertValue(row, box.SelectionStart, box.SelectionLength);
+            var caret = field.InsertValue(choice, box.SelectionStart, box.SelectionLength);
             box.Focus(FocusState.Programmatic);
             box.Select(Math.Min(caret, box.Text.Length), 0);
         });
     }
 
-    /// <summary>"Use a value" on a number setting (T25.3): the same list as Insert value, without devices; a row replaces the number.</summary>
-    private void OnNumberValuesOpening(object? sender, object e)
+    /// <summary>The setting's text box: the only one of the row's controls that is shown.</summary>
+    private static TextBox? VisibleTextBox(DependencyObject parent)
     {
-        if (sender is not MenuFlyout { Target: Button { Tag: ParamFieldViewModel field } } menu)
-            return;
-        FillValueMenu(menu, field.ValueGroups, field.UseValue);
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is UIElement { Visibility: Visibility.Collapsed })
+                continue;
+            if ((child as TextBox ?? VisibleTextBox(child)) is { } found)
+                return found;
+        }
+        return null;
     }
 
     /// <summary>A flow's value (T23.7): the same list, with every step's values, since all have run when it is filled.</summary>
@@ -619,33 +670,73 @@ public sealed partial class InspectorPane : UserControl
 
     private void OnFallbackMenuOpening(object? sender, object e)
     {
-        FallbackMenu.Items.Clear();
-        if (_viewModel is not { } vm)
-            return;
-        var add = new MenuFlyoutSubItem { Text = "A new step", Icon = new FontIcon { Glyph = "" } };
-        foreach (var area in StepPaletteViewModel.All.GroupBy(i => i.Area))
+        if (_viewModel is { } vm)
+            FillRunMenu(FallbackMenu, step => vm.AddFallback(step), vm.FallbackTargets, target => vm.LinkFallback(target));
+    }
+
+    /// <summary>"When the answer is …, run…" (D-173): the same menu as "If it fails, run…".</summary>
+    private void OnAnswerMenuOpening(object? sender, object e)
+    {
+        if (_viewModel is { } vm && sender is MenuFlyout { Target: Button { Tag: AnswerRowViewModel row } } menu)
+            FillRunMenu(menu, step => vm.AddAnswerStep(row, step), vm.AnswerTargets(row), target => vm.LinkAnswer(row, target));
+    }
+
+    private static void FillRunMenu(MenuFlyout menu, Action<string> addNew, IReadOnlyList<FallbackTarget> targets, Action<string> link)
+    {
+        menu.Items.Clear();
+        var add = new MenuFlyoutSubItem { Text = "A new step", Icon = new FontIcon { Glyph = "\uE710" } };
+        foreach (var area in StepPaletteViewModel.Entries.GroupBy(i => i.Area))
         {
             var group = new MenuFlyoutSubItem { Text = area.Key };
             foreach (var item in area)
             {
                 var menuItem = new MenuFlyoutItem { Text = item.Title, Icon = new FontIcon { Glyph = item.Glyph } };
-                menuItem.Click += (_, _) => vm.AddFallback(item.Step);
+                menuItem.Click += (_, _) => addNew(item.Step);
                 group.Items.Add(menuItem);
             }
             add.Items.Add(group);
         }
-        FallbackMenu.Items.Add(add);
-        if (vm.FallbackTargets.Count == 0)
+        menu.Items.Add(add);
+        if (targets.Count == 0)
             return;
-        FallbackMenu.Items.Add(new MenuFlyoutSeparator());
-        FallbackMenu.Items.Add(new MenuFlyoutItem { Text = "A step in this flow", IsEnabled = false });
-        foreach (var target in vm.FallbackTargets)
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(new MenuFlyoutItem { Text = "A step in this flow", IsEnabled = false });
+        foreach (var target in targets)
         {
             var menuItem = new MenuFlyoutItem { Text = target.Title };
-            menuItem.Click += (_, _) => vm.LinkFallback(target.Id);
-            FallbackMenu.Items.Add(menuItem);
+            menuItem.Click += (_, _) => link(target.Id);
+            menu.Items.Add(menuItem);
         }
     }
+
+    private void OnAnswerValuesOpening(object? sender, object e)
+    {
+        if (_viewModel is { AnswersField: { } field } vm)
+            FillValueMenu(AnswerValuesMenu, field.ValueGroups, vm.AddAnswersFrom);
+    }
+
+    private void OnRemoveAnswer(object sender, RoutedEventArgs e) => WithAnswer(sender, row => _viewModel?.RemoveAnswer(row));
+
+    private void OnMoveAnswerUp(object sender, RoutedEventArgs e) => WithAnswer(sender, row => _viewModel?.MoveAnswer(row, -1));
+
+    private void OnMoveAnswerDown(object sender, RoutedEventArgs e) => WithAnswer(sender, row => _viewModel?.MoveAnswer(row, 1));
+
+    private static void WithAnswer(object sender, Action<AnswerRowViewModel> act)
+    {
+        if (sender is FrameworkElement { Tag: AnswerRowViewModel row })
+            act(row);
+    }
+
+    /// <summary>"Add an answer": its box gets the focus with the text selected, so typing replaces it.</summary>
+    private void OnAnswerAdded(int index) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (AnswersList.ContainerFromIndex(index) is not FrameworkElement row)
+            return;
+        row.UpdateLayout();
+        row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
+        if (FindName(row, $"Answer {index + 1}") is TextBox box && box.Focus(FocusState.Programmatic))
+            box.SelectAll();
+    });
 
     private void OnGlyphClick(object sender, ItemClickEventArgs e)
     {

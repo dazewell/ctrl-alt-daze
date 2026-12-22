@@ -78,7 +78,7 @@ internal sealed class AfterConverter : IYamlTypeConverter
         if (!parser.TryConsume<MappingStart>(out _))
         {
             parser.SkipThisAndNestedEvents();
-            after.Malformed = "Write an id, or { id: …, when: … }.";
+            after.Malformed = "Write an id, { id: …, when: … } or { id: …, answer: … }.";
             return after;
         }
         while (!parser.TryConsume<MappingEnd>(out _))
@@ -90,9 +90,24 @@ internal sealed class AfterConverter : IYamlTypeConverter
                 continue;
             }
             var key = keyScalar.Value;
-            if (key is not ("id" or "when"))
+            if (key is not ("id" or "when" or "answer"))
             {
                 parser.SkipThisAndNestedEvents(); // unknown keys are ignored, like everywhere else (ConfigYaml)
+                continue;
+            }
+            if (key == "answer" && parser.TryConsume<SequenceStart>(out _))
+            {
+                after.Answers = [];
+                while (!parser.TryConsume<SequenceEnd>(out _))
+                {
+                    if (parser.TryConsume<Scalar>(out var one))
+                        after.Answers.Add(one.Value);
+                    else
+                    {
+                        parser.SkipThisAndNestedEvents();
+                        after.Malformed = "answer takes one answer or a list of them.";
+                    }
+                }
                 continue;
             }
             if (!parser.TryConsume<Scalar>(out var value))
@@ -103,6 +118,8 @@ internal sealed class AfterConverter : IYamlTypeConverter
             }
             if (key == "id")
                 after.Id = value.Value;
+            else if (key == "answer")
+                after.Answers = [value.Value];
             else
                 after.When = value.Value;
         }
@@ -112,7 +129,7 @@ internal sealed class AfterConverter : IYamlTypeConverter
     public void WriteYaml(IEmitter emitter, object? value, Type type, ObjectSerializer serializer)
     {
         var after = (AfterDocument)value!;
-        if (after.When is null)
+        if (after.When is null && after.Answers is not { Count: > 0 })
         {
             emitter.Emit(new Scalar(after.Id ?? ""));
             return;
@@ -120,8 +137,21 @@ internal sealed class AfterConverter : IYamlTypeConverter
         emitter.Emit(new MappingStart(null, null, true, MappingStyle.Flow));
         emitter.Emit(new Scalar("id"));
         emitter.Emit(new Scalar(after.Id ?? ""));
-        emitter.Emit(new Scalar("when"));
-        emitter.Emit(new Scalar(after.When));
+        if (after.When is not null)
+        {
+            emitter.Emit(new Scalar("when"));
+            emitter.Emit(new Scalar(after.When));
+        }
+        if (after.Answers is { Count: > 0 } answers)
+        {
+            emitter.Emit(new Scalar("answer"));
+            if (answers.Count > 1)
+                emitter.Emit(new SequenceStart(null, null, true, SequenceStyle.Flow));
+            foreach (var answer in answers)
+                emitter.Emit(new Scalar(null, null, answer, answer.Length == 0 ? ScalarStyle.DoubleQuoted : ScalarStyle.Any, true, true));
+            if (answers.Count > 1)
+                emitter.Emit(new SequenceEnd());
+        }
         emitter.Emit(new MappingEnd());
     }
 }

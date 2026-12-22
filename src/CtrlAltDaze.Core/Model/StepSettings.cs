@@ -37,7 +37,8 @@ public static class StepDefaults
             };
             nodes.Add(filled);
         }
-        return flow with { Nodes = new(nodes) };
+        // Checks of an "Only if" take their type's defaults too (D-175); the steps above have theirs.
+        return FlowChecks.Map(flow with { Nodes = new(nodes) }, s => s.OnFailure is null ? Fill(s, defaults, catalog) : s);
     }
 
     private static StepNode Fill(StepNode step, ValueDictionary<StepDefault> defaults, IReadOnlyList<ProviderDescriptor> catalog)
@@ -46,7 +47,8 @@ public static class StepDefaults
         var descriptor = catalog.FirstOrDefault(d => d.Id == step.Step);
         var resolved = StepSettings.Resolve(step, descriptor, typeDefault);
         // An unknown step type has no timeout to resolve; leave it for the runner to fail with its own message.
-        return descriptor is null && step.Timeout is null && typeDefault?.Timeout is null
+        // Nor has a Wait with no limit of its own: it lasts as long as it says, which may come from a value (D-171).
+        return (descriptor is null || step.Step == ProviderCatalog.WaitId) && step.Timeout is null && typeDefault?.Timeout is null
             ? step with { RetryCount = resolved.RetryCount, RetryDelay = resolved.RetryDelay, OnFailure = resolved.OnFailure, Only = resolved.Only }
             : step with { Timeout = resolved.Timeout, RetryCount = resolved.RetryCount, RetryDelay = resolved.RetryDelay, OnFailure = resolved.OnFailure, Only = resolved.Only };
     }

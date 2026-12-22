@@ -858,7 +858,7 @@ Self-contained: nothing resident is added, no scheduler semantics change, every 
   Files: `Core/Model/Flow.cs`, `Core/Yaml`, `Core/Validation`, `Runtime/Triggers/TriggerService.cs`, `Runtime/FlowLauncher.cs`, the
   one-step path `cad check` uses (`EngineController`), `WhenThisRuns.cs`. Done when: Core + Runtime tests (all checks must hold, a
   slow check times out and lets it start, 100 held-back events add no history rows), samples round-trip, `measure.ps1` idle unchanged.
-- [ ] T25.1b "Only run when…" in the editor (Opus, M; after T25.1). Flow settings get a plain list of checks reusing the check
+- [~] T25.1b (list built in T31.2, D-175; open: the "Held back" line) "Only run when…" in the editor (Opus, M; after T25.1). Flow settings get a plain list of checks reusing the check
   picker and the step settings fields, "Also when I start it" (`onlyIfByHand`), and the "Held back: …" line on the flow card and the
   "When this runs" card (`FlowInfo.HeldBack`); never says node/DAG/OSD. Done when: view-model tests, the list round-trips, UX row seen.
 - [x] T25.2 Get from text `text.extract` (Sonnet, M; solo on the catalog). From a text that takes values: JSON field, pattern (first
@@ -996,4 +996,15 @@ Not checked for the name: trademark registers, Microsoft Store, NuGet (GitHub, w
 ## M30 Breaking releases (user, 2026-12-22; D-170) — before the first v2 PR merges
 - [x] T30.1 Mark a release as breaking (`cut-release.ps1 -Breaking`) and let users hold it back (About › Updates › "Major updates", `cad update --major`,
   tray item). (claude/project-thread-bzgfs2)
-- [ ] T30.2 Cut the final v1 release with T30.1 in it (on the user's word), then v2 PRs may merge.
+- [x] T30.2 Cut the final v1 release with T30.1 in it: v1.12.0 (2026-12-22). v2 PRs may merge.
+
+## M31 v2: shared blocks that work with every step (user, 2026-12-22; D-171..D-176)
+The user approved the whole plan; no config migration ("v2 means all new configs"). One PR (#293, `claude/project-thread-p565cm`); **it merges only after
+the final v1 release with the breaking-release marking (M30) is out.** Reviews: Codex and CodeRabbit in turn.
+- [x] T31.1 Values in any setting, one value button, panels that fold into one line (D-171, D-172).
+- [x] T31.2 A path for each answer (D-173), one Ask and one Check in the steps list (D-174), one "Only if" for steps, flows and events (D-175),
+  and text inputs that ask with answers of their own (D-176). Not seen on a real screen yet.
+- [ ] T31.3 Steps report what they set and what was there before; events name their device, network, file or flow; any flow can start after a delay with a
+  warning and Cancel. Proof: mute for a chosen time, then restore.
+- [ ] T31.4 Run a flow once per item of a list; recipes; chosen values survive a restart. Proof: close every program in a list.
+- [ ] T31.5 v2 leaves a v1 config as it is, or backs it up, on first start. Live pass on the user's PC; release only when the user says so (D-043).

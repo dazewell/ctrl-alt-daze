@@ -23,18 +23,25 @@ public sealed record PaletteGroup(string Area, IReadOnlyList<PaletteItem> Items)
 }
 
 /// <summary>
-/// The left palette: every step type grouped by area, filtered by <see cref="Query"/>. The quick-add flyout uses
-/// <see cref="Search"/> for the same matching.
+/// The left palette: the steps by area, filtered by <see cref="Query"/>. Step types that do one job in several ways are one entry
+/// (<see cref="StepFamilies"/>, D-174); a search also finds each way. The quick-add flyout uses <see cref="Search"/> for the same matching.
 /// </summary>
 public sealed partial class StepPaletteViewModel : ObservableObject
 {
-    /// <summary>Palette order (D-102): the nine groups in their fixed order, catalog order inside, Check steps last in each.</summary>
+    /// <summary>Every step type (D-102): the groups in their fixed order, catalog order inside, Check steps last in each.</summary>
     public static IReadOnlyList<PaletteItem> All { get; } =
     [
         .. ProviderCatalog.All
             .Select(d => new PaletteItem(d.Id, d.Title, FlowItemViewModel.DecodeGlyph(d.Glyph), CanvasNodeViewModel.Group(d.Area), d.Keywords))
             .OrderBy(i => CanvasNodeViewModel.Groups.ToList().IndexOf(i.Area))
             .ThenBy(i => i.IsCheck),
+    ];
+
+    /// <summary>What the list shows: <see cref="All"/> with each family as one entry, where its first way was.</summary>
+    public static IReadOnlyList<PaletteItem> Entries { get; } =
+    [
+        .. All.Where(i => StepFamilies.Of(i.Step) is not { } family || family.Step == i.Step)
+            .Select(i => StepFamilies.Of(i.Step) is { } family ? i with { Title = family.Title, Glyph = FlowItemViewModel.DecodeGlyph(family.Glyph), Keywords = family.Keywords } : i),
     ];
 
     public StepPaletteViewModel() => Filter();
@@ -48,16 +55,33 @@ public sealed partial class StepPaletteViewModel : ObservableObject
     public partial bool IsEmpty { get; private set; }
 
     /// <summary>
-    /// Items whose title, area or step id contain every word of <paramref name="query"/>, best first: a title starting
-    /// with the query, then the rest in catalog order.
+    /// The entries, or for a <paramref name="query"/> everything whose title, area, step id or keywords contain each of its words: titles
+    /// that start with it first, then titles that contain it. "battery" finds Check battery, though the list only has Check.
     /// </summary>
     public static IReadOnlyList<PaletteItem> Search(string? query)
     {
-        var words = (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var words = Words(query);
         if (words.Length == 0)
-            return All;
-        return [.. All.Where(item => words.All(w => Matches(item, w)))
-            .OrderBy(item => item.Title.StartsWith(words[0], StringComparison.OrdinalIgnoreCase) ? 0 : 1)];
+            return Entries;
+        return [.. Found(words).OrderBy(item => item.Title.StartsWith(words[0], StringComparison.OrdinalIgnoreCase) ? 0
+                : words.All(w => item.Title.Contains(w, StringComparison.OrdinalIgnoreCase)) ? 1 : 2)
+            .ThenBy(item => item.Title.Equals(words[0], StringComparison.OrdinalIgnoreCase) ? 0 : 1)];
+    }
+
+    private static string[] Words(string? query) => (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>In list order. A way named like its family ("Set volume" on Android) is left out when the family's entry is there.</summary>
+    private static IEnumerable<PaletteItem> Found(string[] words)
+    {
+        var entries = Entries.Where(e => words.All(w => Matches(e, w))).ToDictionary(e => e.Step);
+        var titles = entries.Keys.Select(StepFamilies.Of).OfType<StepFamily>().SelectMany(f => f.Variants.Where(v => v.Step != f.Step).Select(v => (v.Step, f.Title))).ToHashSet();
+        foreach (var item in All)
+        {
+            if (entries.TryGetValue(item.Step, out var entry))
+                yield return entry;
+            if ((entry is null || entry.Title != item.Title) && !titles.Contains((item.Step, item.Title)) && words.All(w => Matches(item, w)))
+                yield return item;
+        }
     }
 
     private static bool Matches(PaletteItem item, string word) =>
@@ -71,9 +95,9 @@ public sealed partial class StepPaletteViewModel : ObservableObject
 
     private void Filter()
     {
-        var words = Query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var words = Words(Query);
         Groups.Clear();
-        foreach (var group in All.Where(item => words.All(w => Matches(item, w))).GroupBy(item => item.Area))
+        foreach (var group in (words.Length == 0 ? Entries : Found(words)).GroupBy(item => item.Area))
             Groups.Add(new PaletteGroup(group.Key, [.. group]));
         IsEmpty = Groups.Count == 0;
     }

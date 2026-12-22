@@ -33,9 +33,10 @@ public sealed class FlowGuard(FlowRunner runner, Action<string>? log = null, Tim
     /// <summary>Null = start; else why it was held back, in the first unmet check's words (list order), Sensitive masked by the runner.</summary>
     /// <param name="flow">The flow version about to start, with the step defaults applied.</param>
     /// <param name="trigger">What started it ("Every day at 08:00", "Tray"), for the log and the note.</param>
-    public async Task<string?> HeldBackAsync(Flow flow, Library library, string trigger, CancellationToken cancellationToken)
+    /// <param name="eventDetail">What the event brought, for a check on <c>{@event}</c>; empty otherwise.</param>
+    public async Task<string?> HeldBackAsync(Flow flow, Library library, string trigger, CancellationToken cancellationToken, string eventDetail = "")
     {
-        var held = await ReadAsync(flow, library, cancellationToken).ConfigureAwait(false);
+        var held = await ReadAsync(flow, library, trigger, eventDetail, cancellationToken).ConfigureAwait(false);
         if (held is null)
             return null;
         // One log line and one in-memory note per held-back start: no history row, no pop-up (a Wi-Fi blip must not flood Runs).
@@ -44,7 +45,7 @@ public sealed class FlowGuard(FlowRunner runner, Action<string>? log = null, Tim
         return held;
     }
 
-    private async Task<string?> ReadAsync(Flow flow, Library library, CancellationToken cancellationToken)
+    private async Task<string?> ReadAsync(Flow flow, Library library, string trigger, string eventDetail, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(flow);
         if (flow.OnlyIf.Count == 0)
@@ -54,7 +55,7 @@ public sealed class FlowGuard(FlowRunner runner, Action<string>? log = null, Tim
         {
             // The flow's inputs take their defaults: an asked input is asked after the guard, only when the run starts.
             var checks = FlowInputs.Apply(ConfigValidator.GuardFlow(flow), new Dictionary<string, string>());
-            result = await runner.RunAsync(checks, library, cancellationToken).ConfigureAwait(false);
+            result = await runner.RunAsync(checks, library, [], cancellationToken, trigger, eventDetail: eventDetail).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

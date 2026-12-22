@@ -124,7 +124,7 @@ public sealed class ProcessCloseProvider(ICloseTargets targets, TimeProvider tim
     public async Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
     {
         var text = context.RequiredText("program");
-        var name = ProcessRunningProbe.ProgramName(Environment.ExpandEnvironmentVariables(text));
+        var name = ProcessRunningProbe.ProgramName(StepParams.Expand(text));
         var force = context.Text("force") is null ? TimeSpan.FromSeconds(10) : context.Duration("force");
 
         var found = targets.Find(name);

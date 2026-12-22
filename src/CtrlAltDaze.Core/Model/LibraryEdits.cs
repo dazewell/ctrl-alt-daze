@@ -48,13 +48,15 @@ public static class LibraryEdits
             LibraryKind.Display => library with { Displays = [.. library.Displays.Select(d => d.Key == key ? d with { Key = newKey } : d)] },
             _ => library with { Android = [.. library.Android.Select(d => d.Key == key ? d with { Key = newKey } : d)] },
         };
-        var flows = config.Flows.Select(f => Uses(f, config, kind, key)
-            ? f with
+        // Links for an answer of a Pick that offers the item follow its new key (D-173).
+        Flow Answers(Flow f) => f.Nodes.OfType<StepNode>().Where(s => PickResults.IsPick(s) && PickResults.KindOf(s) is { } picked && Refers(kind, picked))
+            .Aggregate(f, (at, pick) => StepAnswers.Rename(at, pick.Id, key, newKey));
+        var flows = config.Flows.Select(Answers).Select(f => Uses(f, config, kind, key)
+            ? FlowChecks.Map(f, s => RenamedPassed(Renamed(s, kind, key, newKey), config, kind, key, newKey)) with
             {
                 Inputs = new(f.Inputs.Select(i => Refers(kind, i.Value.Kind) && i.Value.Default == key
                     ? KeyValuePair.Create(i.Key, i.Value with { Default = newKey })
                     : i)),
-                Nodes = [.. f.Nodes.Select(n => n is StepNode s ? RenamedPassed(Renamed(s, kind, key, newKey), config, kind, key, newKey) : n)],
             }
             : f);
         return (config with { Library = library, Flows = [.. flows] }, RenameRefusal.None);
@@ -95,7 +97,7 @@ public static class LibraryEdits
         ArgumentNullException.ThrowIfNull(flow);
         ArgumentNullException.ThrowIfNull(config);
         return flow.Inputs.Values.Any(i => Refers(kind, i.Kind) && i.Default == key)
-            || flow.Nodes.OfType<StepNode>().Any(s => Names(s, kind, key) is not null || Passed(s, config, kind).Any(e => e.Value == key));
+            || FlowChecks.Steps(flow).Any(s => Names(s, kind, key) is not null || Passed(s, config, kind).Any(e => e.Value == key));
     }
 
     /// <summary>The values a <c>flow.run</c> step passes to inputs of this kind of the flow it calls.</summary>

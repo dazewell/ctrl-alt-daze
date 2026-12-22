@@ -112,7 +112,7 @@ public sealed class FlowGuardTests
         var flow = Load(Check("home")) with { Triggers = [new EventTrigger("session.unlock")] };
         var flows = new Flows(flow);
         using var service = new TriggerService([source], launcher, flows, TimeProvider.System, () => false, log: Log,
-            options: new TriggerOptions(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.FromSeconds(5)))
+            options: new TriggerOptions(TimeSpan.Zero, TimeSpan.Zero))
         { Guard = Guard() };
         service.Apply([flow]);
 
@@ -155,7 +155,7 @@ public sealed class FlowGuardTests
             new Autostart(root + @"\Run", root + @"\Approved"), new EngineInfo("1.2.3", 42, @"C:\x\CtrlAltDaze.exe", "c.yaml"), Log)
         { Guard = Guard() };
 
-        Assert.Null(await controller.TriggerScheduledAsync("auto", "Every day at 08:00"));
+        Assert.Null(await controller.TriggerScheduledAsync("auto", new AtTrigger(new TimeOnly(8, 0), Days.Daily)));
         Assert.NotNull(await controller.TriggerAsync("auto", "Tray")); // a person's start ignores the list unless the flow says so
 
         var refused = await controller.HandleAsync(new PipeRequest { Id = 7, Op = Ops.Run, Flow = "always", Wait = true }, CancellationToken.None);
@@ -165,6 +165,43 @@ public sealed class FlowGuardTests
         Assert.Equal("Held back: Flag \"home\" is off.", listed.Flows!.Single(f => f.Id == "always").HeldBack);
         Assert.Null(listed.Flows!.Single(f => f.Id == "auto").HeldBack); // it ran after being held back
         Assert.Single(history.Recent); // only the tray run
+    }
+
+    /// <summary>D-175: an event's own conditions hold back that event's start only.</summary>
+    [Fact]
+    public async Task AnEventsConditionsCountForThatEventOnly()
+    {
+        const string yaml = """
+            flows:
+              f:
+                triggers:
+                - { at: "08:00", onlyIf: [{ step: flag.check, with: { name: home } }] }
+                - { at: "09:00" }
+                - { on: engine.start }
+                nodes: [{ id: a, step: notify, with: { text: x } }]
+            """;
+        var history = new RunHistory(null);
+        var launcher = new FlowLauncher(new FlowRunner([new FakeProvider()], TimeProvider.System), history);
+        var load = ConfigYaml.Load(yaml);
+        Assert.Empty(load.Problems);
+        var snapshot = ConfigHost.Apply(ConfigSnapshot.Empty, load);
+        var root = @"Software\CtrlAltDaze.Tests\" + Guid.NewGuid().ToString("N");
+        var controller = new EngineController(() => snapshot, launcher, history, EngineController.CreateDryRunner(TimeProvider.System),
+            new Autostart(root + @"\Run", root + @"\Approved"), new EngineInfo("1.2.3", 42, @"C:\x\CtrlAltDaze.exe", "c.yaml"), Log)
+        { Guard = Guard() };
+        var triggers = load.Config!.Flows[0].Triggers;
+
+        Assert.Null(await controller.TriggerScheduledAsync("f", triggers[0]));
+        Assert.Contains(_log, l => l.Contains("Held back: Flag \"home\" is off.", StringComparison.Ordinal));
+        Assert.NotNull(await controller.TriggerScheduledAsync("f", triggers[1]));
+        _flags.State["home"] = "true";
+        Assert.NotNull(await controller.TriggerScheduledAsync("f", triggers[0]));
+
+        var done = new TaskCompletionSource();
+        launcher.RunCompleted += _ => { if (history.Recent.Any(r => r.Trigger == "Event · engine start")) done.TrySetResult(); };
+        controller.TriggerEngineStart([load.Config.Flows[0]]);
+        await done.Task.WaitAsync(FlowRunnerTests.Hung, TestContext.Current.CancellationToken);
+        Assert.Contains(history.Recent, r => r.Trigger == "Event · engine start");
     }
 
     private sealed class Source : ITriggerSource

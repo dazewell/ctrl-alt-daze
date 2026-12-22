@@ -27,6 +27,9 @@ public sealed partial class ParamFieldViewModel : ObservableObject
 
     public ParamSpec Spec { get; }
 
+    /// <summary>Writes <paramref name="value"/> where this field's step is: the selected one, or a condition.</summary>
+    internal void Write(ParamValue? value) => _write(this, value);
+
     public string Name => Spec.Name;
 
     public ParamKind Kind => Spec.Kind;
@@ -42,6 +45,7 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     {
         ParamKind.TextList => "One per line",
         ParamKind.TextMap => "Name: value, one per line",
+        ParamKind.Duration => Spec.Default ?? "Like 30s, 5m or 1h30m",
         ParamKind.Choice when Spec.Default is { } d => Spec.CaptionOf(d),
         _ => Spec.Default ?? (Spec.Required ? "" : "Optional"),
     };
@@ -78,7 +82,10 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     /// <summary>Send Telegram message's bot: a "Set up Telegram" link opens the guide that fills bot and chat (D-158).</summary>
     public bool SetsUpTelegram => Spec.SetsUpTelegram;
 
-    public bool IsMultiline => !IsCallInputs && (Kind is ParamKind.MultilineText or ParamKind.TextMap || Kind is ParamKind.TextList && Spec.Suggest is null);
+    /// <summary>An Ask's written answers: the rows under "Answers" edit them (D-173), not a box of lines.</summary>
+    public bool IsAnswers { get; init; }
+
+    public bool IsMultiline => !IsCallInputs && !IsAnswers && (Kind is ParamKind.MultilineText or ParamKind.TextMap || Kind is ParamKind.TextList && Spec.Suggest is null);
 
     public bool HasExamples => !IsCallInputs && Spec.Examples.Count > 0;
 
@@ -191,6 +198,11 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     /// <summary>The list as the step has it (checklist and tokens).</summary>
     private List<string> _items = [];
 
+    internal IReadOnlyList<string> Items => _items;
+
+    /// <summary>The whole list at once (the answer rows): one undo step.</summary>
+    internal void SetItems(IEnumerable<string> items) => WriteItems([.. items]);
+
     private IReadOnlyList<Ipc.DeviceInfo>? _liveScreens;
 
     /// <summary>Scripts and bodies: monospace, 8 lines (UX §5.4).</summary>
@@ -201,48 +213,68 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     /// <summary>Browse picks a folder, not a file.</summary>
     public bool IsFolder => Kind is ParamKind.FolderPath;
 
-    public bool IsNumber => Kind is ParamKind.WholeNumber or ParamKind.Duration;
+    public bool IsNumber => Kind is ParamKind.WholeNumber;
 
-    /// <summary>A number setting holds one value of an earlier step instead of a number (T25.3); <see cref="Text"/> then shows it.</summary>
+    /// <summary>A time: a short text box that reads what a person writes ("2 hours", "90 min") and shows it as stored (<c>2h</c>).</summary>
+    public bool IsTime => Kind is ParamKind.Duration;
+
+    /// <summary>A number, time, choice or on/off (D-171): it holds a written setting or one whole value, never a mix.</summary>
+    public bool HoldsOneThing => SettingReader.HoldsOneThing(Spec);
+
+    /// <summary>One value of an earlier step stands in for the written setting (T25.3, D-171); its pill takes the control's place.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsNumberBox))]
+    [NotifyPropertyChangedFor(nameof(ShowsNumberBox), nameof(ShowsTimeBox), nameof(ShowsSwitch), nameof(ShowsChoiceBox), nameof(ShowsRow))]
     public partial bool UsesValue { get; private set; }
 
-    /// <summary>The number box; a value in its place leaves the same row height (a pill sits in the row below).</summary>
     public bool ShowsNumberBox => IsNumber && !UsesValue;
 
-    /// <summary>"Use a value" beside a number box: only for whole numbers, with one step selected.</summary>
-    public bool ShowsValueButton => TakesValues && Kind == ParamKind.WholeNumber;
+    public bool ShowsTimeBox => IsTime && !UsesValue;
+
+    public bool ShowsSwitch => IsBoolean && !UsesValue;
+
+    public bool ShowsChoiceBox => IsChoice && !UsesValue;
+
+    /// <summary>The one value button, the same beside every setting that can use a value, with one step selected (D-171).</summary>
+    public bool ShowsValueButton => TakesValues && !IsAnswers;
+
+    /// <summary>A text box: the value goes in at the caret. Other settings are replaced by it, or get it as one more item.</summary>
+    public bool InsertsAtCaret => IsText || IsMultiline || IsFile;
 
     /// <summary>"Use a value for Volume (%)": the button's accessible name.</summary>
-    public string UseValueName => $"Use a value for {Title}";
+    public string UseValueName => InsertsAtCaret ? $"Insert a value into {Title}" : $"Use a value for {Title}";
 
-    /// <summary>Picks a value for a number setting: the box gives way to it. One write, so one undo step.</summary>
+    /// <summary>Uses a value where there is no caret: one more key or screen, else in place of what is there. One write, so one undo step.</summary>
     public void UseValue(ValueChoice choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
-        if (!double.IsNaN(Number))
+        if (IsTokenList || IsChecklist || IsAnswers)
         {
-            var was = _loading;
-            _loading = true;
-            try
-            {
-                Number = double.NaN;
-            }
-            finally
-            {
-                _loading = was;
-            }
+            if (!_items.Contains(choice.Stored))
+                WriteItems([.. _items, choice.Stored]);
+            RebuildScreens();
+            return;
         }
+        Quietly(() => Number = double.NaN);
         Text = choice.Display;
     }
 
-    /// <summary>NumberBox suffix: durations are edited in seconds.</summary>
-    public string Unit => Kind == ParamKind.Duration ? "s" : "";
+    private void Quietly(Action change)
+    {
+        var was = _loading;
+        _loading = true;
+        try
+        {
+            change();
+        }
+        finally
+        {
+            _loading = was;
+        }
+    }
 
     public double Minimum => Spec.Min ?? 0;
 
-    public double Maximum => Spec.Max ?? (Kind == ParamKind.Duration ? 86400 : int.MaxValue);
+    public double Maximum => Spec.Max ?? int.MaxValue;
 
     public bool IsBoolean => Kind is ParamKind.Boolean;
 
@@ -286,7 +318,7 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     [ObservableProperty]
     public partial string Text { get; set; } = "";
 
-    /// <summary>Whole number, or a duration in seconds; NaN = not set.</summary>
+    /// <summary>Whole number; NaN = not set.</summary>
     [ObservableProperty]
     public partial double Number { get; set; } = double.NaN;
 
@@ -333,28 +365,27 @@ public sealed partial class ParamFieldViewModel : ObservableObject
             IsMixed = mixed;
             OnPropertyChanged(nameof(HasMixedCaption));
             var scalar = (value as ScalarParam)?.Text;
+            // One whole value instead of a written setting (T25.3, D-171): its pill takes the control's place.
+            UsesValue = HoldsOneThing && TakesValues && StepValues.WholeRef(scalar) is not null;
             switch (Kind)
             {
+                case var _ when UsesValue:
+                    Number = double.NaN;
+                    Text = ValueText.ToDisplay(_values!.Value.Flow, scalar!.Trim(), _catalog, _flows);
+                    break;
                 case ParamKind.WholeNumber:
-                    // One whole value instead of a number (T25.3): the box is replaced by its pill.
-                    if (!mixed && _values is { } numberContext && StepValues.WholeRef(scalar) is not null)
-                    {
-                        UsesValue = true;
-                        Number = double.NaN;
-                        Text = ValueText.ToDisplay(numberContext.Flow, scalar!.Trim(), _catalog, _flows);
-                        break;
-                    }
-                    UsesValue = false;
                     Text = "";
                     Number = double.TryParse(scalar, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : double.NaN;
                     break;
                 case ParamKind.Duration:
-                    Number = Duration.TryParse(scalar, out var d) ? d.TotalSeconds : double.NaN;
+                    Text = scalar ?? "";
                     break;
                 case ParamKind.Boolean:
+                    Text = "";
                     IsOn = bool.TryParse(scalar ?? Spec.Default, out var b) && b;
                     break;
                 case ParamKind.Choice:
+                    Text = "";
                     SetUnknownChoice(scalar);
                     Choice = scalar ?? Spec.Default;
                     break;
@@ -371,16 +402,16 @@ public sealed partial class ParamFieldViewModel : ObservableObject
                         ListParam list => [.. list.Items.OfType<ScalarParam>().Select(i => i.Text)],
                         _ => scalar is { Length: > 0 } one ? [one] : [],
                     };
-                    Text = string.Join(Environment.NewLine, _items);
+                    Text = Shown(string.Join(Environment.NewLine, _items));
                     RebuildScreens();
                     RebuildTokens();
                     RebuildFlowTokens();
                     break;
                 case ParamKind.TextMap:
-                    Text = value is MapParam map ? string.Join(Environment.NewLine, map.Entries.Select(e => $"{e.Key}: {e.Value}")) : "";
+                    Text = value is MapParam map ? Shown(string.Join(Environment.NewLine, map.Entries.Select(e => $"{e.Key}: {e.Value}"))) : "";
                     break;
                 default:
-                    Text = _values is { } ctx && StepValues.Takes(Spec) ? ValueText.ToDisplay(ctx.Flow, scalar, _catalog, _flows) : scalar ?? "";
+                    Text = Shown(scalar ?? "");
                     break;
             }
             if (mixed && Kind == ParamKind.Choice)
@@ -578,7 +609,14 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     {
         if (!IsChecklist)
             return;
-        var rows = ScreenChoices.Rows(_liveScreens, _items);
+        // A value among the screens (D-171) is a checked row of its own; unchecking it takes it out.
+        var rows = ScreenChoices.Rows(_liveScreens, [.. _items.Where(i => StepValues.WholeRef(i) is null)]);
+        foreach (var item in _items.Where(i => StepValues.WholeRef(i) is not null))
+        {
+            var row = new ScreenCheckViewModel(ItemLabel(item), ScreenChoices.FromStep, item, item, plugged: false, on: false);
+            row.Load(true);
+            rows.Add(row);
+        }
         if (rows.Count == Screens.Count && rows.Zip(Screens).All(p => p.First.Title == p.Second.Title
                 && p.First.Caption == p.Second.Caption && p.First.Value == p.Second.Value))
         {
@@ -603,7 +641,7 @@ public sealed partial class ParamFieldViewModel : ObservableObject
             return;
         Tokens.Clear();
         for (var i = 0; i < _items.Count; i++)
-            Tokens.Add(new KeyTokenViewModel(_items[i], i, _items.Count) { Owner = this });
+            Tokens.Add(new KeyTokenViewModel(ItemLabel(_items[i]), i, _items.Count) { Owner = this });
     }
 
     private (Flow Flow, string StepId)? _values;
@@ -612,10 +650,14 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     private IReadOnlyList<ProviderDescriptor>? _catalog;
 
     /// <summary>Whether the setting takes values here: it is marked so and one step is selected (several steps depend on their own upstream, DESIGN §5.7).</summary>
-    public bool TakesValues => _values is not null && StepValues.Takes(Spec) && !IsMixed;
+    public bool TakesValues => _values is not null && Fills && !IsMixed;
 
-    /// <summary>"Insert a value into Message": the button's accessible name.</summary>
-    public string InsertValueName => $"Insert a value into {Title}";
+    private bool Fills => StepValues.Takes(Spec) || StepValues.TakesItems(Spec);
+
+    /// <summary>A list item as its row shows it: a value by its words ("Answer · Ask"), anything else as written.</summary>
+    private string ItemLabel(string item) =>
+        _values is { } c && Fills && StepValues.WholeRef(item) is { } r && ValueText.Words(c.Flow, r, _catalog, _flows) is { } words
+            ? $"{words.Title} · {words.From}" : item;
 
     /// <summary>Gives the field the flow and step its references are read against; null (several steps) turns Insert value off and shows the text as stored.</summary>
     /// <param name="flows">Finds a called flow, so a waiting call's outputs are values too (T23.7).</param>
@@ -631,15 +673,16 @@ public sealed partial class ParamFieldViewModel : ObservableObject
             OnPropertyChanged(nameof(TakesValues));
             OnPropertyChanged(nameof(ShowsValueButton));
             OnPropertyChanged(nameof(ShowsPlainHelp));
+            OnPropertyChanged(nameof(ShowsSlot));
         }
         RefreshPills();
     }
 
     /// <summary>The groups of the Insert value list; empty when the setting takes no values.</summary>
-    public IReadOnlyList<ValueGroup> ValueGroups => _values is { } c && TakesValues ? NumbersOnly(ValueText.Choices(c.Flow, c.StepId, _catalog, _flows)) : [];
+    public IReadOnlyList<ValueGroup> ValueGroups => _values is { } c && TakesValues ? Fitting(ValueText.Choices(c.Flow, c.StepId, _catalog, _flows)) : [];
 
-    /// <summary>A number setting can't hold a device, so its "Use a value" list leaves them out (and the headers left empty by that).</summary>
-    private IReadOnlyList<ValueGroup> NumbersOnly(IReadOnlyList<ValueGroup> groups) => Kind != ParamKind.WholeNumber
+    /// <summary>A number, time, choice or on/off can't be a device, so its list leaves them out (and the headers left empty by that).</summary>
+    private IReadOnlyList<ValueGroup> Fitting(IReadOnlyList<ValueGroup> groups) => !HoldsOneThing
         ? groups
         : [.. groups.Select(g => g with { Rows = [.. g.Rows.Where(r => r.Kind != ValueKind.Device)] }).Where(g => g.Rows.Count > 0)];
 
@@ -651,7 +694,9 @@ public sealed partial class ParamFieldViewModel : ObservableObject
         return caret;
     }
 
-    private string Stored(string shown) => _values is { } c && StepValues.Takes(Spec) ? ValueText.FromDisplay(c.Flow, shown, _catalog, _flows) : shown;
+    internal string Stored(string shown) => _values is { } c && Fills ? ValueText.FromDisplay(c.Flow, shown, _catalog, _flows) : shown;
+
+    internal string Shown(string stored) => _values is { } c && Fills ? ValueText.ToDisplay(c.Flow, stored, _catalog, _flows) : stored;
 
     partial void OnTextChanged(string value)
     {
@@ -665,15 +710,31 @@ public sealed partial class ParamFieldViewModel : ObservableObject
         }
         if (_loading)
             return;
-        if (Kind == ParamKind.WholeNumber)
+        if (HoldsOneThing)
+        {
             UsesValue = _values is not null && StepValues.WholeRef(Stored(value)) is not null;
+            if (!UsesValue) // the pill was removed: the control is back, on its default
+            {
+                Quietly(() =>
+                {
+                    IsOn = Kind == ParamKind.Boolean ? bool.TryParse(Spec.Default, out var on) && on : IsOn;
+                    Choice = Kind == ParamKind.Choice ? Spec.Default : Choice;
+                });
+            }
+        }
+        // "2 hours" is stored, and shown from now on, as 2h; what can't be read stays as typed, with the problem under it.
+        if (IsTime && !UsesValue && Duration.TryReadLoose(value, out var span) && Duration.Format(span) is var time && time != value)
+        {
+            Quietly(() => Text = time);
+            value = time;
+        }
         Error = FileProblem();
         OnPropertyChanged(nameof(AutomationName));
         _write(this, Kind switch
         {
-            ParamKind.WholeNumber => value.Trim().Length == 0 ? null : Scalar(Stored(value.Trim())),
-            ParamKind.TextList => Lines(value) is { Count: > 0 } lines ? new ListParam([.. lines.Select(l => (ParamValue)l)]) : null,
-            ParamKind.TextMap => Lines(value).Where(l => l.Contains(':', StringComparison.Ordinal)).ToList() is { Count: > 0 } pairs
+            ParamKind.WholeNumber or ParamKind.Boolean or ParamKind.Choice => value.Trim().Length == 0 ? null : Scalar(Stored(value.Trim())),
+            ParamKind.TextList => Lines(Stored(value)) is { Count: > 0 } lines ? new ListParam([.. lines.Select(l => (ParamValue)l)]) : null,
+            ParamKind.TextMap => Lines(Stored(value)).Where(l => l.Contains(':', StringComparison.Ordinal)).ToList() is { Count: > 0 } pairs
                 ? new MapParam(new(pairs.Select(p => new KeyValuePair<string, ParamValue>(p[..p.IndexOf(':', StringComparison.Ordinal)].Trim(),
                     p[(p.IndexOf(':', StringComparison.Ordinal) + 1)..].Trim()))))
                 : null,
@@ -693,9 +754,7 @@ public sealed partial class ParamFieldViewModel : ObservableObject
             return;
         }
         var clamped = Math.Clamp(value, Minimum, Maximum);
-        _write(this, Kind == ParamKind.Duration
-            ? Scalar(Duration.Format(TimeSpan.FromMilliseconds(Math.Round(clamped * 1000))))
-            : Scalar(((long)Math.Round(clamped)).ToString(CultureInfo.InvariantCulture)));
+        _write(this, Scalar(((long)Math.Round(clamped)).ToString(CultureInfo.InvariantCulture)));
     }
 
     partial void OnIsOnChanged(bool value)

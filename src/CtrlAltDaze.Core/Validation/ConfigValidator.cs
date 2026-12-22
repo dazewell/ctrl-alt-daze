@@ -70,33 +70,56 @@ public static partial class ConfigValidator
     }
 
     /// <summary>
-    /// "Only run if" (T25.1, D-150): each entry must be a check step (<see cref="ProviderCatalog.Checks"/>). The checks are
-    /// validated by every step rule above, as a flow of their own with the flow's inputs (that is how the guard runs them), and
-    /// the problems are moved to <c>flows.&lt;id&gt;.onlyIf.&lt;check&gt;</c>. A problem there is a flow error, as for a step:
-    /// a broken guard must not let a flow start unguarded.
+    /// "Only if" of a step, an event and a flow (T25.1, D-150, D-175): each entry must be a check step
+    /// (<see cref="ProviderCatalog.Checks"/>). The checks are validated by every step rule above, in stand-in flows: a step's where the
+    /// step is (<see cref="FlowChecks.Expand"/>), so they may read what it may; an event's and a flow's as a flow of their own with the
+    /// flow's inputs (that is how the guard runs them). The problems move to <c>….onlyIf.&lt;check&gt;</c>. A problem there is a flow
+    /// error, as for a step: a broken guard must not let anything run unguarded.
     /// </summary>
     private static void CheckOnlyIf(Configuration config, IReadOnlyList<ProviderDescriptor> catalog, Func<string, bool>? folderExists, List<Problem> problems)
     {
-        var guarded = config.Flows.Where(f => f.OnlyIf.Count > 0).ToList();
-        if (guarded.Count == 0)
-            return;
-        foreach (var flow in guarded)
+        void Shape(Flow flow, ValueList<StepNode> checks, string path)
         {
-            foreach (var check in flow.OnlyIf.Where(c => !ProviderCatalog.Checks.Contains(c.Step) && catalog.Any(d => d.Id == c.Step)))
-                problems.Add(new(Severity.Error, $"flows.{flow.Id}.onlyIf.{check.Id}.step",
-                    $"\"Only run if\" takes checks only; {catalog.First(d => d.Id == check.Step).Title} changes something.", flow.Id));
+            if (checks.Count > FlowChecks.Max)
+                problems.Add(new(Severity.Error, path, $"At most {FlowChecks.Max} conditions.", flow.Id));
+            foreach (var check in checks.Where(c => !ProviderCatalog.Checks.Contains(c.Step) && catalog.Any(d => d.Id == c.Step)))
+                problems.Add(new(Severity.Error, $"{path}.{check.Id}.step", $"\"Only if\" takes checks only; {catalog.First(d => d.Id == check.Step).Title} changes something.", flow.Id));
         }
-        var checks = guarded.Select(f => GuardFlow(f)).ToList();
-        var found = Validate(config with { Flows = new(checks) }, catalog: catalog, folderExists: folderExists);
-        foreach (var problem in found)
+        // Validates stand-ins (one per flow at most) and moves what is wrong in their checks to where they are written.
+        void Move(IEnumerable<Flow> standIns, Func<Flow, string, string?> pathOf)
         {
-            if (problem.FlowId is not { } id)
-                continue;
-            var nodes = $"flows.{id}.nodes";
-            if (!problem.Path.StartsWith(nodes + ".", StringComparison.Ordinal))
-                continue; // the stand-in flow's own warnings (it has no hotkeys, triggers or outputs) aren't the flow's
-            problems.Add(problem with { Path = $"flows.{id}.onlyIf" + problem.Path[nodes.Length..] });
+            var flows = standIns.ToDictionary(f => f.Id);
+            if (flows.Count == 0)
+                return;
+            // The other flows stay, for a call's outputs, without conditions of their own.
+            var all = config.Flows.Select(f => flows.GetValueOrDefault(f.Id) ?? f with { OnlyIf = [], Triggers = [], Nodes = FlowChecks.Expand(f) == f ? f.Nodes : [.. f.Nodes.Select(n => n is StepNode s ? s with { OnlyIf = [] } : n)] });
+            foreach (var problem in Validate(config with { Flows = [.. all] }, catalog: catalog, folderExists: folderExists))
+            {
+                if (problem.FlowId is not { } id || !flows.TryGetValue(id, out var flow))
+                    continue;
+                var nodes = $"flows.{id}.nodes.";
+                // A stand-in's other warnings (it has no hotkeys, events or outputs) aren't the flow's.
+                if (problem.Path.StartsWith(nodes, StringComparison.Ordinal) && pathOf(flow, problem.Path[nodes.Length..]) is { } path)
+                    problems.Add(problem with { Path = $"flows.{id}.{path}" });
+            }
         }
+
+        foreach (var flow in config.Flows)
+        {
+            Shape(flow, flow.OnlyIf, $"flows.{flow.Id}.onlyIf");
+            foreach (var step in flow.Nodes.OfType<StepNode>())
+                Shape(flow, step.OnlyIf, $"flows.{flow.Id}.nodes.{step.Id}.onlyIf");
+            for (var i = 0; i < flow.Triggers.Count; i++)
+                Shape(flow, flow.Triggers[i].OnlyIf, $"flows.{flow.Id}.triggers[{i}].onlyIf");
+        }
+        Move(config.Flows.Where(f => f.OnlyIf.Count > 0).DistinctBy(f => f.Id).Select(GuardFlow), (_, rest) => "onlyIf." + rest);
+        Move(config.Flows.Where(f => FlowChecks.Expand(f) != f).DistinctBy(f => f.Id).Select(f => FlowChecks.Expand(f) with { OnlyIf = [], Triggers = [] }),
+            (_, rest) => FlowChecks.Split(rest) is { } at ? $"nodes.{at.Step}.onlyIf.{at.Check}" : null);
+        // Every event's checks in one stand-in per flow: "0/if/if1" is the first event's first check.
+        Move(config.Flows.Where(f => f.Triggers.Any(t => t.OnlyIf.Count > 0)).DistinctBy(f => f.Id).Select(f => GuardFlow(f with
+        {
+            OnlyIf = [.. f.Triggers.SelectMany((t, i) => t.OnlyIf.Select(c => c with { Id = FlowChecks.IdIn($"{i}", c.Id) }))],
+        })), (_, rest) => FlowChecks.Split(rest) is { } at ? $"triggers[{at.Step}].onlyIf.{at.Check}" : null);
     }
 
     /// <summary>
@@ -112,6 +135,17 @@ public static partial class ConfigValidator
             Inputs = flow.Inputs,
             Popup = false,
         };
+    }
+
+    /// <summary>What is wrong with a written list of answers (an Ask's, a text input's), or null.</summary>
+    /// <param name="needsTwo">There must be something to choose between.</param>
+    private static string? AnswersProblem(IEnumerable<string> written, bool needsTwo)
+    {
+        var answers = written.ToList();
+        return answers.Count > Prompts.MaxChoices || answers.Count < 2 && needsTwo ? $"Choose needs 2 to {Prompts.MaxChoices} answers."
+            : answers.Any(a => a.Length == 0) ? "An answer can't be empty."
+            : answers.Select(a => StepAnswers.Parse(a).Text).Distinct(StringComparer.OrdinalIgnoreCase).Count() != answers.Count ? "Two answers are the same."
+            : null;
     }
 
     /// <summary>Flows that must not run as written: an error carries their id.</summary>
@@ -226,12 +260,19 @@ public static partial class ConfigValidator
     {
         foreach (var flow in flows)
         {
-            foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == "wait"))
+            foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == ProviderCatalog.WaitId))
             {
+                // Without a limit of its own a wait lasts as long as it says (D-171), up to a day.
+                var limit = step.Timeout ?? (defaults.TryGetValue(step.Step, out var typed) ? typed.Timeout : null);
                 if (step.With.TryGetValue("duration", out var value) && value is ScalarParam { Text: var text }
-                    && Duration.TryParse(text, out var duration) && duration >= ResolvedTimeout(step, defaults))
-                    problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.timeout",
-                        "The step's time limit must be longer than the wait, or it ends the wait early.", flow.Id));
+                    && Duration.TryParse(text, out var duration))
+                {
+                    if (duration >= limit)
+                        problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.timeout",
+                            "The step's time limit must be longer than the wait, or it ends the wait early.", flow.Id));
+                    else if (duration > MaxDuration)
+                        problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.with.duration", "A wait is at most 24 hours.", flow.Id));
+                }
             }
         }
     }
@@ -395,6 +436,8 @@ public static partial class ConfigValidator
                     if (items[i] is not ScalarParam { Text: var text })
                         continue;
                     var path = $"flows.{flow.Id}.nodes.{step.Id}.with.keys";
+                    if (StepValues.Parse(text).Count > 0)
+                        continue; // read when the step runs (D-171)
                     if (!KeyChord.TryParse(text, out var chord))
                         problems.Add(new(Severity.Error, path, $"\"{text.Trim()}\" isn't a key to press. Write it like Ctrl+Shift+M, F11 or Enter.", flow.Id));
                     else if (chord.AsHotkey() is { } hotkey && shortcuts.TryGetValue(hotkey, out var owner))
@@ -417,7 +460,7 @@ public static partial class ConfigValidator
                 if (step.With.TryGetValue("address", out var address) && address is ScalarParam { Text: var text } && text.Trim().Length > 0 && StepValues.Parse(text).Count == 0
                     && !ReachAddress.TryParse(text, out _, out var why))
                     problems.Add(new(Severity.Error, $"{path}.address", why, flow.Id));
-                if (step.With.TryGetValue("status", out var status) && status is ScalarParam { Text: var codes } && ReachAddress.TryStatuses(codes) is null)
+                if (step.With.TryGetValue("status", out var status) && status is ScalarParam { Text: var codes } && StepValues.Parse(codes).Count == 0 && ReachAddress.TryStatuses(codes) is null)
                     problems.Add(new(Severity.Error, $"{path}.status", "Use answer codes like 200, 200-299 or 200-299, 401 (100 to 599).", flow.Id));
                 if (step.With.TryGetValue("timeout", out var wait) && wait is ScalarParam { Text: var span } && Duration.TryParse(span, out var parsed)
                     && (parsed < ReachAddress.MinTimeout || parsed > ReachAddress.MaxTimeout))
@@ -478,7 +521,7 @@ public static partial class ConfigValidator
                 string? Text(string name) => step.With.TryGetValue(name, out var v) && v is ScalarParam s && s.Text.Trim() is { Length: > 0 } t ? t : null;
                 TimeOnly? Time(string name)
                 {
-                    if (Text(name) is not { } text)
+                    if (Text(name) is not { } text || StepValues.Parse(text).Count > 0)
                         return null;
                     if (TriggerText.TryParseTime(text, out var time))
                         return time;
@@ -547,14 +590,13 @@ public static partial class ConfigValidator
                 List<string> answers = step.With.TryGetValue("choices", out var list) && list is ListParam { Items: var items }
                     ? [.. items.OfType<ScalarParam>().Select(i => i.Text.Trim())]
                     : [];
+                bool IsAnswer(string text) => answers.Select(StepAnswers.Parse).Any(a => StepAnswers.Same(a.Text, text) || StepAnswers.Same(a.Value, text));
                 if (choose)
                 {
-                    if (answers.Count is < 2 or > Prompts.MaxChoices)
-                        Bad("choices", $"Choose needs 2 to {Prompts.MaxChoices} answers.");
-                    else if (answers.Any(a => a.Length == 0))
-                        Bad("choices", "An answer can't be empty.");
-                    else if (answers.Distinct(StringComparer.OrdinalIgnoreCase).Count() != answers.Count)
-                        Bad("choices", "Two answers are the same.");
+                    // One value can give several answers, one per line (D-171): counted when the step runs.
+                    var filled = answers.Any(a => StepValues.WholeRef(a) is not null);
+                    if (AnswersProblem(answers, !filled) is { } problem)
+                        Bad("choices", problem);
                 }
                 else if (answers.Count > 0)
                 {
@@ -566,10 +608,10 @@ public static partial class ConfigValidator
                 {
                     if (string.IsNullOrEmpty(fallback))
                         Bad("default", "Give the default answer to use when nobody answers.");
-                    else if (!choose && !fallback.Equals("yes", StringComparison.OrdinalIgnoreCase) && !fallback.Equals("no", StringComparison.OrdinalIgnoreCase))
+                    else if (!choose && StepValues.Parse(fallback).Count == 0 && !fallback.Equals("yes", StringComparison.OrdinalIgnoreCase) && !fallback.Equals("no", StringComparison.OrdinalIgnoreCase))
                         Bad("default", "The default answer is yes or no.");
                 }
-                if (choose && !string.IsNullOrEmpty(fallback) && !answers.Contains(fallback, StringComparer.OrdinalIgnoreCase))
+                if (choose && !string.IsNullOrEmpty(fallback) && !answers.Append(fallback).Any(a => StepValues.Parse(a).Count > 0) && !IsAnswer(fallback))
                     Bad("default", $"\"{fallback}\" isn't one of the answers.");
                 if (!choose && onTimeout == Prompts.Skip && Text("flag") is { Length: > 0 })
                     problems.Add(new(Severity.Warning, $"{path}.onTimeout", "Carrying on without an answer leaves the flag as it was.", flow.Id));
@@ -786,11 +828,15 @@ public static partial class ConfigValidator
                     Error(path, "Name inputs with small letters, digits and dashes, starting with a letter (like output).");
                 if (input.Kind is not { } kind)
                 {
-                    // A text input (T23.7): any default, even empty; asking needs typing, which takes focus (D-107).
+                    // A text input (T23.7): any default, even empty. It asks with answers to pick from: typing takes focus (D-107).
                     if (input.Default.Length > RunValues.MaxValueLength)
                         Error(path + ".default", $"{input.Label}: a text input holds at most {RunValues.MaxValueLength} characters.");
-                    if (input.Ask)
-                        Error(path + ".ask", $"{input.Label}: text can't be asked for before a run yet; the default is used.");
+                    if (AnswersProblem(input.Choices, input.Ask || input.Choices.Count > 0) is { } answers)
+                        Error(path + ".choices", $"{input.Label}: {answers}");
+                    else if (input.Ask && input.OnTimeout == Prompts.UseDefault && !input.Answers.Any(a => StepAnswers.Same(a.Value, input.Default)))
+                        Error(path + ".default", $"{input.Label}: with no answer it takes the default, so make that one of its answers.");
+                    if (input.Choices.Any(c => c.Length > RunValues.MaxValueLength))
+                        Error(path + ".choices", $"{input.Label}: an answer holds at most {RunValues.MaxValueLength} characters.");
                 }
                 else if (input.Default.Length == 0)
                     Error(path + ".default", kind == LibraryKind.Bound
@@ -799,6 +845,8 @@ public static partial class ConfigValidator
                 else if (LibraryKeyProblem(library, badLibraryItems, kind, input.Default) is { } message)
                     Error(path + ".default", message);
             }
+            foreach (var (name, input) in flow.Inputs.Where(i => !i.Value.IsText && i.Value.Choices.Count > 0))
+                Add(Severity.Warning, $"{_path}.inputs.{name}.choices", $"{input.Label} offers your devices, so its answers are ignored.");
             CheckOutputs();
             CheckTriggers();
             CheckAsks();
@@ -834,17 +882,12 @@ public static partial class ConfigValidator
                     EventTrigger { Via: { } via } when !Enum.IsDefined(via) => "via is wifi or cable.",
                     AtTrigger a when a.Days == Days.None => "Pick at least one day.",
                     EveryTrigger e when e.Interval < EveryTrigger.MinInterval || e.Interval > EveryTrigger.MaxInterval => "An interval is from a minute to 24 hours.",
-                    ScheduleTrigger { Only: not null } => "only goes with an event, not a schedule.",
                     EveryTrigger e when (e.From is null) != (e.To is null) || (e.From is not null && e.From == e.To) => "between needs two different times.",
                     ScheduleTrigger { Grace: { } g } when g < TimeSpan.Zero => "grace can't be negative.",
-                    { Only: { } only } when !string.IsNullOrWhiteSpace(only) && !TriggerText.IsCondition(only) =>
-                        $"only \"{only}\" isn't a condition I know ({string.Join(", ", TriggerText.Conditions)}).",
                     _ => null,
                 };
                 if (why is not null)
                     Add(Severity.Warning, path, why + " This trigger is ignored.");
-                else if (trigger.Only is { } only && string.IsNullOrWhiteSpace(only))
-                    Add(Severity.Warning, path + ".only", "only is empty.");
                 else if (flow.Triggers.Take(i).Contains(trigger))
                     Add(Severity.Warning, path, "The same trigger is already listed; it would fire twice.");
             }
@@ -912,7 +955,23 @@ public static partial class ConfigValidator
                     Error(path, $"\"{edge.From}\" is in card \"{card}\"; wait for the card instead.");
                 else if (!seen.Add(edge.From))
                     Error(path, $"\"{edge.From}\" is listed twice.");
+                else if (edge.Answers.Count > 0)
+                    CheckAnswers(edge, path);
             }
+        }
+
+        /// <summary>A link for some answers (D-173): it leaves a step that ends with an answer, on "when it works", and names answers it can give.</summary>
+        private void CheckAnswers(Edge edge, string path)
+        {
+            if (!StepAnswers.Gives(_nodes[edge.From], catalog))
+                Error(path, $"\"{edge.From}\" doesn't end with an answer, so nothing can depend on which one. Remove \"answer\" from this link.");
+            else if (edge.When != EdgeWhen.Success)
+                Error(path, "A link for an answer can't also be for a failure or for whatever happens.");
+            else if (edge.Answers.Any(string.IsNullOrWhiteSpace))
+                Error(path, "Say which answer this link is for.");
+            else if (StepAnswers.Of((StepNode)_nodes[edge.From], library) is { } known
+                && edge.Answers.FirstOrDefault(a => !known.Any(k => StepAnswers.Same(k.Value, a))) is { } gone)
+                Add(Severity.Warning, path, $"\"{gone}\" isn't one of the answers of \"{StepValues.NameOf((StepNode)_nodes[edge.From])}\", so this link never runs.");
         }
 
         /// <summary>The flow's outputs (T23.7): at most <see cref="FlowOutputs.MaxCount"/>, each named and checked like text that takes values.</summary>
@@ -930,7 +989,7 @@ public static partial class ConfigValidator
         /// <summary><c>ask: true</c> inputs (D-107): the wait is 5 s to 10 min, and a start with no answer stops or takes the default.</summary>
         private void CheckAsks()
         {
-            foreach (var (name, input) in flow.Inputs.Where(i => i.Value.Ask && !i.Value.IsText))
+            foreach (var (name, input) in flow.Inputs.Where(i => i.Value.Ask))
             {
                 var path = $"{_path}.inputs.{name}";
                 if (input.Timeout is { } timeout && (timeout < Prompts.MinTimeout || timeout > Prompts.MaxTimeout))
@@ -1019,7 +1078,14 @@ public static partial class ConfigValidator
                     else if (map.Entries.Values.Any(v => v is not ScalarParam))
                         Error(path, "Values must be plain values.");
                     else if (!passThrough)
+                    {
                         CheckNoInputs(map.Entries.Values, path);
+                        foreach (var (key, entry) in map.Entries)
+                        {
+                            foreach (var problem in StepValues.Problems(flow, _step, spec, entry.ToString() ?? "", catalog, defaults, calls))
+                                Add(problem.Severity, $"{path}.{key}", problem.Message);
+                        }
+                    }
                     return;
             }
             if (value is not ScalarParam { Text: var text })
@@ -1031,16 +1097,16 @@ public static partial class ConfigValidator
             var valueProblems = StepValues.Problems(flow, _step, spec, text, catalog, defaults, calls);
             foreach (var problem in valueProblems)
                 Add(problem.Severity, path, problem.Message);
-            if (valueProblems.Any(p => p.Severity == Severity.Error) && (spec.Kind == ParamKind.WholeNumber
-                || !StepValues.Takes(spec) && spec.Kind is not (ParamKind.Text or ParamKind.MultilineText or ParamKind.FilePath or ParamKind.FolderPath)))
+            if (valueProblems.Any(p => p.Severity == Severity.Error) && 
+                spec.Kind is not (ParamKind.Text or ParamKind.MultilineText or ParamKind.FilePath or ParamKind.FolderPath))
                 return;
             if (spec.Required && string.IsNullOrWhiteSpace(text))
             {
                 Error(path, $"{spec.Title} can't be empty.");
                 return;
             }
-            // One whole value in a number setting (T25.3): its range is checked when the step runs.
-            if (spec.Kind == ParamKind.WholeNumber && StepValues.WholeRef(text) is not null)
+            // One whole value in a number, time, choice or on/off setting (T25.3, D-171): what it gives is read when the step runs.
+            if (StepValues.Takes(spec) && SettingReader.HoldsOneThing(spec) && StepValues.WholeRef(text) is not null)
                 return;
             if (spec.Kind == ParamKind.LibraryRef && FlowInputs.NameIn(value) is { } name)
             {

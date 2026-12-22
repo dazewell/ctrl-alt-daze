@@ -1123,7 +1123,7 @@ Status: accepted (design; user asked 2026-11-04). Design: docs/step-settings/DES
 - Revisit if: users want a step to depend on another area's check (extend `only` to `{ check, with }`).
 
 ## D-082 · 2026-11-04 · Branching stays "check + failure edge"; no if/else, no expressions
-Status: accepted (design). Design: docs/step-settings/DESIGN.md B9.
+Status: superseded by D-173 for answers; still holds for checks (no if/else, no expressions). Design: docs/step-settings/DESIGN.md B9.
 - Decision: M14 adds no conditional edges. A choice is a check step with a `success` dependent and a `failure` fallback
   (D-024/D-065); the pop-up gets "X isn't connected, so Y ran instead" wording for checks.
 - Why: the model already branches this way and the editor draws and validates it; a second mechanism would need its
@@ -1928,7 +1928,7 @@ Status: accepted, built (extends D-107, D-135; pattern of D-136 / D-143; amends 
 ## D-144 · 2026-11-13 · `text.extract`: one part of a text, one shared check, long values only where it reads them (T25.2)
 Status: accepted, built
 - Decision: `text.extract` "Get from text" (Text group, before Check value). `text` (multi-line, takes values, filled up to 64 KB, `ParamSpec.LongText`), `by` json / pattern / between / line, `find`, `until` (both take values). `TextExtract` (Core) holds the settings check and the run; the validator and the provider both call it, on the text as the step sees it (trimmed, `{{` escapes undone), so they cannot drift. JSON: `System.Text.Json` `JsonDocument`, depth 64, path `a.b[0]`, `["a.b"]`, optional `$`, at most 200 characters and 32 parts; a string gives its text, a number or true/false as written, an object or array its JSON, null fails. Pattern: interpreted `Regex` (no `Compiled`, AOT clean), 500 ms match timeout, 500 characters, first group else whole match, not Multiline (`(?m)` is the way). Between: first `find`, then first `until` after it, case counts, either may be empty, not both. Line: whole number from 1, `
-` dropped. A missing part, bad JSON, no match, a text over 64 KB (it fails, never silently cut) fails with a sentence that never quotes the text, so the failure link is the "else". Gives `text` and `number` (only when the part is a number). Sentences never quote the text or a between-text (a cut quote could not be masked); a path (at most 200 characters) is shown whole. Runtime Sensitive marks (a called flow's output) carry to its values (`FlowRunner.MarkExtractSensitive`). A called flow's answer is cut at 1,000 characters by `FlowOutputs.Fill`, so it is refused as the `text` (validator error) instead of widening the nested-flow path. Both are Sensitive when `text`, `find` or `until` uses a Sensitive value; the summary says only how many characters.
+` dropped. A missing part, bad JSON, no match, a text over 64 KB (it fails, never silently cut) fails with a sentence that never quotes the text, so the failure link is the "else". Gives `text` and `number` (only when the part is a number). Sentences never quote the text or a between-text (a cut quote could not be masked); a path (at most 200 characters) is shown whole. Runtime Sensitive marks (a called flow's output) carry to its values (`FlowRunner.MarkSensitiveReads`). A called flow's answer is cut at 1,000 characters by `FlowOutputs.Fill`, so it is refused as the `text` (validator error) instead of widening the nested-flow path. Both are Sensitive when `text`, `find` or `until` uses a Sensitive value; the summary says only how many characters.
 - Long values: `http.request` keeps 1,000 characters of `body` unless a Get from text's `text` names it (`StepValues.LongValues`, `RunValues.LongValues`, `StepContext.WantsLong`), then 64 KB. Any value a Get from text reads is kept long, also for other steps that use it. A body over 64 KB is cut at the limit and the step refuses it by its length.
 - Why: G-70 (HA `value_template`, PAD Text / JSON). Why not a full JSONPath or XPath: the row says a field path; a bigger grammar is a bigger ReDoS/AOT surface. Why not `NonBacktracking`: no lookarounds or backreferences, and a timeout covers the risk. Why not a numeric `line` from the end: not asked.
 - Not verified live: a real web answer end to end in the engine (tests use a fake handler).
@@ -2223,3 +2223,63 @@ Refines: D-043, D-079, D-108
 - An engine started with a custom config reads the choice next to that config when it applies, while `cad update` downloads by the per-user one (as D-108's channel).
 - Limits: copies older than the release that carries this update straight to v2. A user who holds stops getting 1.x updates once ten newer releases are out.
 - Revisit if: v1 needs long support next to v2 (a 1.x patch must then be cut from a v1 branch; the script tags `origin/main`).
+
+## D-171 · 2026-12-22 · Any setting can use a value: `Fixed` marks the exceptions
+User (2026-12-22): approved the v2 plan end to end; "v2 means all new configs", so no migration. Supersedes D-146's number-only rule and D-129's opt-in `TakesValues`.
+**Decision:** a setting takes values unless its `ParamSpec` is `Fixed`, so a new step gets them without asking. Text fills anywhere; a number,
+time, choice or on/off holds one whole `{step.value|fallback}`; list items and header values fill one by one, and a list item that is one whole
+value gives one item per line (never a program argument). `StepValues.Settle` reads what came out the way people write it (`SettingReader`:
+"Shut down", "yes", "2 hours", a bare number = minutes) into the stored form, so providers keep one strict reader. A misfit fails the step with a
+sentence that never repeats the value (D-014).
+- **Fixed on purpose:** the program to run, scripts, saved keys, which flow runs, and words that change a step's shape (Wait for it, a Pick's kind).
+  Rejected: values everywhere (a web answer could decide what runs on the PC).
+- **Injection:** a value in JSON written as a request body is escaped as string content; paths and program names never expand `%VAR%` from a value.
+- **Known answers are checked before the run:** an Ask's written answers are read against the setting; only a misfit warns.
+- **Wait** with no time limit of its own lasts as long as it says (up to 24 h); the 1 h default would cut a longer value short.
+
+## D-172 · 2026-12-22 · Panels show what people set; the rest is one line that says what it is
+User (2026-12-22): approved the v2 plan. Supersedes D-169's "no Add… menu", T20.8's tick list of events, and D-087's Group box in the Flow panel.
+**Decision:** the step panel is its settings, then one "More" expander whose second line reads "If it fails: stop the flow · no retries · 10 s"; the
+Flow panel is name, "Starts when", "More". One "Add a way to start" menu replaces four links. Group and "Line above it" live in the Flows list,
+where their effect shows.
+- **Why a sentence, not a "changed" dot:** a folded setting that matters (Only if, Ignore errors) must be readable without opening it.
+- The menu adds one row per pick, so the same event can start a flow twice (two folders); ticking could not. Cost: several events take several picks.
+
+## D-173 · 2026-12-22 · A link can name the answer it is for
+User (2026-12-22): approved the v2 plan ("each answer has its own path"). Supersedes D-082 for steps that ask (its "revisit if": three ways out of one step).
+**Decision:** `after: [{ id: ask, answer: 1h }]` (or a list) runs the step for that answer of an Ask, a Pick or a menu. A plain link from the same step
+means any answer that has no link of its own, so adding one path never makes two run. Answers are written "1 hour = 1h": what people read, what later
+steps get. Yes/No keeps "No fails the step" unless a link is for No.
+- **Two answer links into one step** are alternatives when the ways meet again there, else both conditions (AND) hold, as with every other link.
+- **Editor:** an "Answers" section in the step panel (row = words, value, what it runs); chips on the lines; Connections and the line's menu offer each answer.
+  Removing an answer keeps its link with a warning: dropping it would run its steps for every answer. A new value renames the links in the same undo.
+- **Why not** checks per answer (N answers = N checks, the menu that started this), a separate Switch step (the answer is already on the ask), or
+  answers on any value (that is `value.check`; revisit if a real flow branches three ways on a value that nobody picked).
+
+## D-174 · 2026-12-22 · One entry per job: step families; settings show only when they matter
+User (2026-12-22): approved the v2 plan ("shorter steps list 69 → 42").
+**Decision:** `StepFamilies` groups step types that do one job: Ask (yes/no, own list, devices, flows), Check (all 23), and volume, mute and media on this PC or
+an Android device. The list shows one entry; the panel's first box switches the way and keeps every setting that means the same (`StepFamilies.Switch`).
+Every step that asks gives `answer` and `answerText`, so steps after it survive a switch (`picked` of Show menu is gone). `ParamSpec.When` hides a setting
+that doesn't matter now (Up to, Default answer, Repeat's rows), but never one that is set.
+- **Families live in the catalog, not in YAML:** `power.battery` says more than `check: battery`, and the engine, `cad check`, step defaults and history stay
+  as they are. Rejected: one `check` step with a kind (every provider, lock and dry run would branch on it).
+- A new check must join `StepFamilies.Check` (a test fails otherwise).
+
+## D-175 · 2026-12-22 · One "Only if": a list of checks on a step, an event and a flow
+User (2026-12-22): approved the v2 plan ("one condition picker: any of the 23 checks on a step, a flow, an event"). Extends D-150 to steps and events;
+replaces the event's `only: onBattery|onAC` (D-107, no migration: v2). A step type's own `only` (D-081) stays: it asks the step's device without naming it again.
+**Decision:** `onlyIf:` holds check steps with their own settings, all of which must hold, at most 12. `FlowChecks` is the one place that knows where they are
+(`Steps`, `Map`), so a Library, flow, step or input rename and "is it used" reach them. `FlowChecks.Expand` makes a step's checks steps beside it: they may
+read what the step may, and every step rule checks them.
+- **When asked:** a step's right before it fills its settings (unmet = skipped, what follows runs, "Only if" in the run's row); an event's and a schedule's with
+  the flow's own, by the same `FlowGuard`. A check that can't answer never holds anything back (D-081). A dry run doesn't ask.
+- An old event `only:` is ignored with a warning that names `onlyIf`; it can't be read as "always" silently.
+- The editor has one list (`ConditionsViewModel`) for all three places: the Check step's picker and that check's settings. Rejected: "any of" and nested groups
+  (a flow's checks and answer paths already branch; revisit when a real flow needs it).
+- Found on the way: `on: engine.start` never started anything. `EngineController.TriggerEngineStart` runs once with the first config, unless paused.
+
+## D-176 · 2026-12-22 · A text input asks with answers of its own
+**Decision:** `choices:` on a `kind: text` input, written like an Ask's ("1 hour = 1h"). With `ask: true` the launcher offers them on the same window as device inputs and the
+answer's value fills `{$name}`. A caller or `cad run flow name=value` may still pass any text and then isn't asked. Lifts T23.7's "text is never asked": the limit was typing
+(it takes focus, D-107), not asking. An answer the flow itself lists isn't masked as text from outside (D-014).

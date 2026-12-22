@@ -89,6 +89,21 @@ public sealed class TextValuesEditorTests : IDisposable
     }
 
     [Fact]
+    public void ATextInputTakesTheAnswersItAsksWith()
+    {
+        Open("inner");
+        Assert.False(_inspector.Inputs[0].ShowsChoices);
+        _inspector.Inputs[0].Ask = true;
+        Assert.True(_inspector.Inputs[0].ShowsChoices);
+        Assert.Equal("Greeting: Choose needs 2 to 12 answers.", _inspector.Inputs[0].Error);
+
+        _inspector.Inputs[0].ChoicesText = "Hello = Hi\r Good day \r\r"; // as a TextBox gives it
+        Assert.Equal(["Hello = Hi", "Good day"], _canvas.Flow!.Inputs["greeting"].Choices);
+        Assert.False(_inspector.Inputs[0].HasError);
+        Assert.Equal("Hello = Hi\nGood day", _inspector.Inputs[0].ChoicesText);
+    }
+
+    [Fact]
     public void MakingAnInputTextKeepsStepsAsTheyWereAndBackToADevice()
     {
         Open("inner");

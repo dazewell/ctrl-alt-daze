@@ -26,9 +26,16 @@ function Check([string]$What, $Got, $Want) {
   Write-Host "ok   $What"
 }
 function Update([string[]]$More = @()) {
-  $out = & (Join-Path $app 'current/cad.exe') update --json @More
-  if ($LASTEXITCODE) { throw "cad update exit ${LASTEXITCODE}: $out" }
-  $out | ConvertFrom-Json
+  $errors = Join-Path $work 'cad-errors.txt'
+  foreach ($try in 1..5) {
+    $out = & (Join-Path $app 'current/cad.exe') update --json @More 2>$errors
+    if (-not $LASTEXITCODE) { return $out | ConvertFrom-Json }
+    $why = Get-Content $errors -Raw
+    # The updater of the start just before can still hold its lock for a moment; any other failure is real.
+    if ($why -notmatch 'exclusive lock') { break }
+    Start-Sleep 3
+  }
+  throw "cad update failed: $why $out"
 }
 
 Push-Location $root

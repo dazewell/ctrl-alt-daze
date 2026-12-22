@@ -21,7 +21,14 @@ public enum FailurePolicy
 }
 
 /// <summary>An incoming edge, stored on its target node as <c>after:</c> (ARCHITECTURE → Config).</summary>
-public sealed record Edge(string From, EdgeWhen When = EdgeWhen.Success);
+public sealed record Edge(string From, EdgeWhen When = EdgeWhen.Success)
+{
+    /// <summary>
+    /// The answers this link is for (D-173): it fires only when <see cref="From"/>, a step that ends with an answer, got one of
+    /// them (<see cref="StepAnswers"/>). Empty = any; only a <see cref="EdgeWhen.Success"/> link names answers.
+    /// </summary>
+    public ValueList<string> Answers { get; init; } = [];
+}
 
 /// <summary>A step or a card. Ids are unique within a flow.</summary>
 public abstract record Node(string Id)
@@ -51,6 +58,12 @@ public sealed record StepNode(string Id, string Step) : Node(Id)
 
     /// <summary>"Only if" (D-081): a <see cref="OnlyAlways"/> or a <c>ConditionSpec.Id</c> of the step type. Null = absent = always.</summary>
     public string? Only { get; init; }
+
+    /// <summary>
+    /// "Only if" with any check (D-175): all must hold, read once right before the step; else it is skipped and the flow carries on, as with
+    /// <see cref="Only"/>. The checks may use what earlier steps gave. A check that can't answer lets the step run (D-081).
+    /// </summary>
+    public ValueList<StepNode> OnlyIf { get; init; } = [];
 
     /// <summary>False = turned off (<c>enabled: false</c>, T25.4): the step does nothing and counts as done; its success
     /// and "always" links fire, its failure links never do, and it gives no values.</summary>

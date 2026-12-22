@@ -62,11 +62,13 @@ public sealed class StepValueRunTests : IDisposable
     [Fact]
     public async Task AMessageNamesTheDeviceAStepConnected()
     {
+        string Now() => _time.GetLocalNow().ToString("HH:mm", CultureInfo.InvariantCulture);
+        var before = Now();
         var result = await Run(Runner(), Load("", Connect("bt", "technics"), Say("Connected to {bt.device} at {@time} by {@trigger} in {@flow}", "[bt]")));
 
-        var now = _time.GetLocalNow().ToString("HH:mm", CultureInfo.InvariantCulture);
         Assert.Equal(FlowOutcome.Succeeded, result.Outcome);
-        Assert.Equal([$"Connected to Technics at {now} by Alt+Z in Evening"], _said);
+        string[] either = [.. new[] { before, Now() }.Select(at => $"Connected to Technics at {at} by Alt+Z in Evening")]; // a minute may turn meanwhile
+        Assert.Contains(Assert.Single(_said), either);
     }
 
     [Fact]

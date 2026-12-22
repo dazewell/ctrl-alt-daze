@@ -99,6 +99,20 @@ public sealed record Library
     /// <summary>The one sentence for a missing Library item (T18.4).</summary>
     public static string Missing(LibraryKind kind, string key) => $"There's no {KindName(kind)} called \"{key}\" in your Library.";
 
+    /// <summary>The items of a kind with the name people see, in Library order; audio and Bluetooth also list the bound devices that have that side (D-116).</summary>
+    public IEnumerable<(string Key, string Name)> Named(LibraryKind kind)
+    {
+        var bound = Bound.Where(b => Contains(kind, b.Key)).Select(b => (b.Key, b.Name ?? b.Key));
+        return kind switch
+        {
+            LibraryKind.Audio => Audio.Select(d => (d.Key, d.Key)).Concat(bound),
+            LibraryKind.Bluetooth => Bluetooth.Select(d => (d.Key, d.Name ?? d.Key)).Concat(bound),
+            LibraryKind.Bound => bound,
+            LibraryKind.Display => Displays.Select(d => (d.Key, d.Key)),
+            _ => Android.Select(d => (d.Key, d.Key)),
+        };
+    }
+
     public bool Contains(LibraryKind kind, string key) => kind switch
     {
         LibraryKind.Audio => ResolveAudio(key) is not null,

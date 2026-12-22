@@ -23,7 +23,6 @@ public class AudioMediaValidationTests
     [Theory]
     [InlineData("rewind")]
     [InlineData("Play")]
-    [InlineData("{@time}")]
     public void AnythingElseIsAnError(string action)
     {
         var problem = Assert.Single(Validate(", with: { action: '" + action + "' }"));

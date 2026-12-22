@@ -91,8 +91,9 @@ public sealed class FlowRunner
         ArgumentNullException.ThrowIfNull(flow);
         ArgumentNullException.ThrowIfNull(chain);
         // Text given from outside may be a secret (D-014): masked in errors, summaries and history like a Sensitive value.
+        // One of the answers the flow itself offers is no secret.
         HashSet<string>? external = inputs is null ? null
-            : [.. inputs.Where(e => e.Value.Length > 0 && flow.Inputs.TryGetValue(e.Key, out var i) && i.IsText).Select(e => e.Key)];
+            : [.. inputs.Where(e => e.Value.Length > 0 && flow.Inputs.TryGetValue(e.Key, out var i) && i.IsText && i.Answers.All(a => a.Value != e.Value)).Select(e => e.Key)];
         return RunCoreAsync(flow, library, inputs ?? NoInputs, [.. chain, flow.Id], null, null, cancellationToken, trigger, external, eventDetail, startAt);
     }
 
@@ -199,7 +200,7 @@ public sealed class FlowRunner
                 if (!scheduler.IsCancelled)
                     scheduler.Cancel();
             }
-            var next = scheduler.Complete(id, run.Result).ToList();
+            var next = scheduler.Complete(id, run.Result, run.Answer).ToList();
             ReportFinished(); // before the next steps start, so a listener sees a step finish before its dependents begin
             Launch(next);
             ReportFinished();
@@ -256,9 +257,10 @@ public sealed class FlowRunner
     /// <param name="Summary">What the step said about itself (<see cref="StepContext.SetSummary"/>), last try's.</param>
     /// <param name="Quiet">The step ended the run on purpose, or the called flow ended quietly: this run ends quietly too.</param>
     /// <param name="SkippedBecause">"Only if" wasn't met: the probe's sentence (D-081). The result is Succeeded.</param>
+    /// <param name="Answer">What a person answered, last try's: decides which links fire (D-173).</param>
     private readonly record struct StepRun(StepResult Result, int Attempts, string? Error, TimeSpan Duration, TimeSpan Start,
         List<TimeSpan> Retries, CalledRun? Called = null, bool Quiet = false, string? Summary = null, string? SkippedBecause = null, bool Stopped = false,
-        ShownValue[]? Values = null, ShownValue[]? Used = null, bool NotMet = false);
+        ShownValue[]? Values = null, ShownValue[]? Used = null, bool NotMet = false, string? Answer = null);
 
     /// <summary>One try of an ordinary step: null <paramref name="Error"/> = it worked; <paramref name="EndsFlow"/> = see <see cref="StepEndsFlowException"/>.</summary>
     /// <param name="NotMet">A check read its fact and it isn't as asked (<see cref="CheckNotMetException"/>), as opposed to failing to read it.</param>
@@ -288,13 +290,26 @@ public sealed class FlowRunner
         var stopped = false;
         string? summary = null;
         string? skipped = null;
+        string? answer = null;
         var notMet = false;
         var written = node;
         StepRun Done(StepResult result, int attempts, string? error)
         {
             var (shownValues, shownUsed) = skipped is null ? Snapshot(flow, written, node, values, library) : (null, null);
             return new(result, attempts, error, _time.GetElapsedTime(started), offset, retries, called, quiet, summary, skipped, stopped,
-                shownValues, shownUsed, result == StepResult.Failed && notMet);
+                shownValues, shownUsed, result == StepResult.Failed && notMet, answer);
+        }
+        // "Only if" (D-175): before anything of the step itself, so a step that is skipped can't fail on a setting it never needed.
+        var announced = false;
+        if (written.OnlyIf.Count > 0 && !DryRun)
+        {
+            announced = true;
+            Raise(new NodeStarted(runId, flow.Id, _time.GetUtcNow(), node.Id, 1) { ParentRunId = scope.ParentRunId, ParentNodeId = scope.ParentNodeId });
+            skipped = await UnmetChecksAsync(scope, flow, library, written, values, flowToken).ConfigureAwait(false);
+            if (flowToken.IsCancellationRequested)
+                return Done(StepResult.Cancelled, 0, "Cancelled.");
+            if (skipped is not null)
+                return Done(StepResult.Succeeded, 1, null);
         }
         string? unpicked = null;
         // Values go in now (D-117, D-129): the lock, the provider and a called flow see plain text and Library keys.
@@ -302,15 +317,30 @@ public sealed class FlowRunner
         if (unpicked is not null) // a device setting never falls back (D-117, D-130): the step fails
             return new(StepResult.Failed, 1, NotGiven(flow, unpicked, scope.NotRun), TimeSpan.Zero, offset, retries);
         var descriptor = _catalog.FirstOrDefault(d => d.Id == node.Step);
+        // A number, time, choice or on/off that came from a value: read as people write it, or the step fails saying why (D-171).
+        if (!DryRun && descriptor is not null)
+        {
+            node = StepValues.Settle(written, node, descriptor, out var misfit);
+            if (misfit is not null)
+                return Done(StepResult.Failed, 1, misfit);
+        }
         var waits = Flows is not null && node.Step == ProviderCatalog.RunFlowId && !IsOff(node, "wait");
         IStepProvider? provider = null;
         if (descriptor is null || (!waits && !_providers.TryGetValue(node.Step, out provider)))
             return new(StepResult.Failed, 1, $"This version can't run \"{node.Step}\" steps.", TimeSpan.Zero, offset, retries);
 
         var timeout = node.Timeout ?? descriptor.DefaultTimeout;
+        // A Wait with no time limit of its own lasts as long as it says (D-171): a value can ask for more than the default hour.
+        if (node.Step == ProviderCatalog.WaitId && node.Timeout is null && node.With.TryGetValue("duration", out var length)
+            && length is ScalarParam { Text: var span } && Duration.TryParse(span, out var asked) && asked >= timeout)
+        {
+            if (asked > ConfigValidator.MaxDuration)
+                return Done(StepResult.Failed, 1, "A wait is at most 24 hours.");
+            timeout = asked + TimeSpan.FromMinutes(1);
+        }
         // Repeat (T27.6, D-151): read after values were filled, with the validator's own reader.
         var repeat = new FlowRepeat.Plan(1, true, TimeSpan.Zero);
-        if (waits)
+        if (waits && !(DryRun && FlowRepeat.TakesValues(written))) // a dry run knows no values: one round shows what would run
         {
             if (FlowRepeat.Read(node, out var repeatProblem) is not { } plan)
                 return new(StepResult.Failed, 1, repeatProblem, TimeSpan.Zero, offset, retries);
@@ -337,8 +367,9 @@ public sealed class FlowRunner
             if (attempt > 1)
                 retries.Add(_time.GetElapsedTime(runTicks));
             values.Clear(node.Id); // an attempt starts: the last attempt's values stand (D-129)
-            Raise(new NodeStarted(runId, flow.Id, _time.GetUtcNow(), node.Id, attempt)
-                { ParentRunId = scope.ParentRunId, ParentNodeId = scope.ParentNodeId });
+            if (attempt > 1 || !announced)
+                Raise(new NodeStarted(runId, flow.Id, _time.GetUtcNow(), node.Id, attempt)
+                    { ParentRunId = scope.ParentRunId, ParentNodeId = scope.ParentNodeId });
             if (waits)
             {
                 // Rounds (T27.6, D-151): each call has the step's time limit; the last round decides the step and its values stand.
@@ -389,11 +420,15 @@ public sealed class FlowRunner
                 error = StepValues.Mask(attemptResult.Error, secrets);
                 summary = StepValues.Mask(context.Summary, secrets);
                 skipped = attemptResult.SkippedBecause;
+                answer = skipped is null ? context.Answer : null;
                 if (skipped is null) // an unmet "Only if" gives nothing (DESIGN §4.5), though its probe may have read values
                 {
                     GiveValues(values, node.Id, descriptor, context, error is null);
-                    MarkExtractSensitive(values, node);
+                    MarkSensitiveReads(values, written);
                 }
+                if (!DryRun && answer is not null && (values.IsMarkedSensitive(node.Id, Prompts.AnswerValue)
+                    || StepValues.Find(flow, written, descriptor, Prompts.AnswerValue, CalledFlows, _catalog)?.Sensitive == true))
+                    summary = StepValues.Mask(summary, [(context.AnswerText ?? "", "Answer"), (answer, "Answer")]);
                 called = context.Called ?? called;
                 if (attemptResult.EndsFlow)
                 {
@@ -439,6 +474,8 @@ public sealed class FlowRunner
         ScalarParam { Text: var text } when spec is not null && StepValues.Takes(spec) => new ScalarParam(StepValues.Describe(flow, text, _catalog)),
         ListParam list when spec is not null && StepValues.TakesItems(spec) => new ListParam(new ValueList<ParamValue>(list.Items.Select(i =>
             i is ScalarParam { Text: var item } ? new ScalarParam(StepValues.Describe(flow, item, _catalog)) : i))),
+        MapParam map when spec is not null && StepValues.TakesItems(spec) => new MapParam(new(map.Entries.Select(e => KeyValuePair.Create(e.Key,
+            e.Value is ScalarParam { Text: var entry } ? new ScalarParam(StepValues.Describe(flow, entry, _catalog)) : e.Value)))),
         _ => setting,
     };
 
@@ -508,19 +545,22 @@ public sealed class FlowRunner
     }
 
     /// <summary>
-    /// A Get from text's values are Sensitive when something it reads was marked Sensitive in this run (a called flow's output
-    /// filled from a Sensitive input): the static check cannot see that, so the runner marks them (D-144).
+    /// What a Get from text or an Ask gives is Sensitive when something it takes a part of was marked Sensitive in this run (a called
+    /// flow's output filled from a Sensitive input, or such an input itself): the static check cannot see that, so the runner marks it (D-144).
     /// </summary>
-    internal static void MarkExtractSensitive(RunValues values, StepNode node)
+    internal static void MarkSensitiveReads(RunValues values, StepNode node)
     {
-        if (node.Step != ProviderCatalog.ExtractId)
+        var ask = node.Step == ProviderCatalog.PromptAskId;
+        if (!ask && node.Step != ProviderCatalog.ExtractId)
             return;
-        var reads = TextExtract.Sources.Any(p => node.With.TryGetValue(p, out var s) && s is ScalarParam { Text: var text }
-            && StepValues.Parse(text).Any(r => r.Source == ValueSource.Step && values.IsMarkedSensitive(r.Name, r.Value)));
-        if (!reads)
+        var texts = ask ? StepValues.AnswerTexts(node)
+            : TextExtract.Sources.Select(p => node.With.TryGetValue(p, out var s) && s is ScalarParam { Text: var text } ? text : "");
+        var hidden = values.SensitiveInputs().Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+        if (!texts.SelectMany(StepValues.Parse).Any(r => r.Source == ValueSource.Step && values.IsMarkedSensitive(r.Name, r.Value)
+            || r.Source == ValueSource.Input && hidden.Contains(r.Name)))
             return;
-        values.MarkSensitive(node.Id, "text");
-        values.MarkSensitive(node.Id, "number");
+        foreach (var name in ask ? [Prompts.AnswerValue, Prompts.AnswerTextValue] : new[] { "text", "number" })
+            values.MarkSensitive(node.Id, name);
     }
 
     private static bool IsOff(StepNode node, string param) =>
@@ -693,6 +733,36 @@ public sealed class FlowRunner
         {
             return new(e.Message);
         }
+    }
+
+    /// <summary>
+    /// The step's "Only if" checks (D-175), one after the other, each with its own time limit and what earlier steps gave. Returns the
+    /// first unmet one's sentence (skip the step); null = run it. A check that can't answer (no device picked, an error, a timeout)
+    /// counts as holding, as a probe that can't (D-081).
+    /// </summary>
+    private async Task<string?> UnmetChecksAsync(RunScope scope, Flow flow, Library library, StepNode step, RunValues values, CancellationToken flowToken)
+    {
+        var expanded = FlowChecks.Expand(flow);
+        foreach (var check in step.OnlyIf.Where(c => c.Enabled))
+        {
+            if (flowToken.IsCancellationRequested)
+                return null;
+            if (expanded.FindNode(FlowChecks.IdIn(step.Id, check.Id)) is not StepNode node || !ProviderCatalog.Checks.Contains(node.Step)
+                || _catalog.FirstOrDefault(d => d.Id == node.Step) is not { } descriptor || !_providers.TryGetValue(node.Step, out var provider))
+                continue;
+            var filled = StepValues.Fill(expanded, node, values, library, out var missing, descriptor);
+            if (missing is not null)
+                continue;
+            filled = StepValues.Settle(node, filled, descriptor, out var misfit);
+            if (misfit is not null)
+                continue;
+            var context = new StepContext(expanded, filled, descriptor, library, 1) { Chain = scope.Chain, Trigger = scope.Trigger };
+            var answer = await AttemptAsync(provider, context, node.Timeout ?? descriptor.DefaultTimeout, flowToken).ConfigureAwait(false);
+            if (answer.NotMet)
+                return StepValues.Mask(answer.Error, StepValues.Secrets(expanded, node.Id, values, library, _catalog, CalledFlows)) is { Length: > 0 } why
+                    ? why : $"{FlowChecks.Words(check)} isn't as asked";
+        }
+        return null;
     }
 
     /// <summary>

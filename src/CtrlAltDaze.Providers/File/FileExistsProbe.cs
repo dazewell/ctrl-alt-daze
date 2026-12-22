@@ -9,7 +9,7 @@ public sealed class FileExistsProbe : IFactProbe
 
     public Task<FactReading> ReadAsync(StepContext context, CancellationToken cancellationToken)
     {
-        var path = Environment.ExpandEnvironmentVariables(context.RequiredText("path"));
+        var path = StepParams.Expand(context.RequiredText("path"));
         cancellationToken.ThrowIfCancellationRequested();
         var exists = System.IO.File.Exists(path) || Directory.Exists(path);
         var name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) is { Length: > 0 } leaf ? leaf : path;

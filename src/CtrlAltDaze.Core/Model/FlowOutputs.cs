@@ -122,7 +122,7 @@ public static partial class FlowOutputs
         if (value.Name == StepValues.ErrorName)
             return "gives it only when it fails";
         StepDefault? typeDefault = defaults is { } d && d.TryGetValue(producer.Step, out var found) ? found : null;
-        if ((producer.Only ?? typeDefault?.Only) is { } only && only != StepNode.OnlyAlways)
+        if (producer.OnlyIf.Count > 0 || (producer.Only ?? typeDefault?.Only) is { } only && only != StepNode.OnlyAlways)
             return "may be skipped (Only if)";
         var unit = FlowShape.UnitOf(flow, producer.Id);
         var ignores = (producer.OnFailure ?? typeDefault?.OnFailure ?? FailurePolicy.Stop) == FailurePolicy.Ignore

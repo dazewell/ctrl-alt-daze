@@ -28,6 +28,9 @@ public enum ConnectRefusal
     /// <summary>Something runs only if a card or a step fails; the edit would change which failures count.</summary>
     FailureFallback,
 
+    /// <summary>A link is for one answer of a step; in a card (or after another step) nothing could tell which answer it was.</summary>
+    AnswerLinks,
+
     /// <summary>The steps handle failure differently (stop, skip, may fail), so one card policy can't keep all.</summary>
     FailurePolicies,
 }
@@ -154,6 +157,19 @@ public static class FlowGraph
         };
     }
 
+    /// <summary>The drawn edge <paramref name="from"/> → <paramref name="to"/> runs for these answers only (D-173); none = for any other answer.</summary>
+    public static Flow SetAnswers(Flow flow, string from, string to, IEnumerable<string> answers)
+    {
+        ArgumentNullException.ThrowIfNull(flow);
+        ValueList<string> list = [.. answers.Distinct(StringComparer.OrdinalIgnoreCase)];
+        return flow with
+        {
+            Nodes = [.. flow.Nodes.Select(n => n.Id == to
+                ? n with { After = [.. n.After.Select(e => e.From == from ? e with { When = EdgeWhen.Success, Answers = list } : e)] }
+                : n)],
+        };
+    }
+
     /// <summary>"Only if this fails" / "Whatever happens" on the drawn edge <paramref name="from"/> → <paramref name="to"/>.</summary>
     public static Flow SetWhen(Flow flow, string from, string to, EdgeWhen when)
     {
@@ -162,7 +178,7 @@ public static class FlowGraph
         return flow with
         {
             Nodes = [.. flow.Nodes.Select(n => cardOf.GetValueOrDefault(n.Id, n.Id) == to
-                ? n with { After = [.. n.After.Select(e => cardOf.GetValueOrDefault(e.From, e.From) == from ? e with { When = when } : e)] }
+                ? n with { After = [.. n.After.Select(e => cardOf.GetValueOrDefault(e.From, e.From) == from ? e with { When = when, Answers = [] } : e)] }
                 : n)],
         };
     }

@@ -195,7 +195,7 @@ public sealed class FreeSpaceProbe(IPcState pc) : IFactProbe
 
     public Task<FactReading> ReadAsync(StepContext context, CancellationToken cancellationToken)
     {
-        var path = Environment.ExpandEnvironmentVariables(context.Text("drive") is { Length: > 0 } text ? text.Trim() : "C:\\");
+        var path = StepParams.Expand(context.Text("drive") is { Length: > 0 } text ? text.Trim() : "C:\\");
         if (path.Length == 2 && path[1] == ':')
             path += "\\"; // "D:" alone means the current folder on D:
         var gb = context.WholeNumber("gb", 10);

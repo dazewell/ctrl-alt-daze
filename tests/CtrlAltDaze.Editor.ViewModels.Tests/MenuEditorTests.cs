@@ -160,7 +160,7 @@ public sealed class MenuEditorTests : IDisposable
         _canvas.Select("pick");
         _inspector.Fields.Single(f => f.Name == "size").Choice = "large";
         _inspector.Fields.Single(f => f.Name == "layout").Choice = "list";
-        _inspector.Fields.Single(f => f.Name == "closeAfter").Number = 45;
+        _inspector.Fields.Single(f => f.Name == "closeAfter").Text = "45s";
         _inspector.Fields.Single(f => f.Name == "wait").IsOn = true;
         var with = ((StepNode)_canvas.Flow!.FindNode("pick")!).With;
         Assert.Equal("large", ((ScalarParam)with["size"]).Text);

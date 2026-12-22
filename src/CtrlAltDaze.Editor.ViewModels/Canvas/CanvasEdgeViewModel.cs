@@ -35,6 +35,7 @@ public sealed partial class CanvasEdgeViewModel : ObservableObject
         When = edge.Route.When;
         Curve = edge.Curve;
         Style = edge.Style;
+        Label = edge.Label;
     }
 
     public string From { get; }
@@ -47,12 +48,15 @@ public sealed partial class CanvasEdgeViewModel : ObservableObject
 
     public EdgeStyle Style { get; private set; }
 
+    /// <summary>"1 hour", "Any other answer" (D-173); null for a link that isn't about an answer.</summary>
+    public string? Label { get; private set; }
+
     /// <summary>Text on the midpoint chip; null = no chip.</summary>
     public string? Chip => Style switch
     {
         EdgeStyle.IfFails => "If it fails",
         EdgeStyle.Always => "Whatever happens",
-        _ => null,
+        _ => Label,
     };
 
     [ObservableProperty]

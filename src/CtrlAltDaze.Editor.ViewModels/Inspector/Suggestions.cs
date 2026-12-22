@@ -66,6 +66,9 @@ public sealed record KeyTokenViewModel(string Text, int Index, int Count)
 /// <summary>The screens checklist's rows from the live list and the step's entries (D-051).</summary>
 public static class ScreenChoices
 {
+    /// <summary>The caption of a value of an earlier step among the screens (D-171).</summary>
+    public const string FromStep = "Screens an earlier step names";
+
     public const string NotConnected = "Not connected right now. The flow will still try.";
 
     /// <summary>

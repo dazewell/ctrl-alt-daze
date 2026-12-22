@@ -159,6 +159,8 @@ public sealed class InputDocument
 
     public string? Default { get; set; }
 
+    public ParamDocument? Choices { get; set; }
+
     public string? Ask { get; set; }
 
     public string? Timeout { get; set; }
@@ -185,7 +187,11 @@ public sealed class TriggerDocument
 
     public string? On { get; set; }
 
+    /// <summary>v1's <c>only: onBattery</c>: read to say what to write now, never written.</summary>
     public string? Only { get; set; }
+
+    /// <summary>Checks that must hold when this fires (D-175).</summary>
+    public List<NodeDocument>? OnlyIf { get; set; }
 
     public string? Ssid { get; set; }
 
@@ -246,6 +252,9 @@ public sealed class NodeDocument
 
     public string? Only { get; set; }
 
+    /// <summary>Checks that must hold for the step to run (D-175), written like steps without edges.</summary>
+    public List<NodeDocument>? OnlyIf { get; set; }
+
     /// <summary>"false" turns the step off (T25.4); absent = on.</summary>
     public string? Enabled { get; set; }
 }
@@ -258,13 +267,16 @@ public sealed class RetryDocument
     public string? Delay { get; set; }
 }
 
-/// <summary>An <c>after:</c> item: a bare id, or <c>{ id, when }</c> (<see cref="AfterConverter"/>).</summary>
+/// <summary>An <c>after:</c> item: a bare id, or <c>{ id, when }</c> or <c>{ id, answer }</c> (<see cref="AfterConverter"/>).</summary>
 [YamlSerializable]
 public sealed class AfterDocument
 {
     public string? Id { get; set; }
 
     public string? When { get; set; }
+
+    /// <summary>The answers the link is for (D-173): one, or a list.</summary>
+    public List<string>? Answers { get; set; }
 
     /// <summary>Set by <see cref="AfterConverter"/> when the entry has the wrong shape; never written.</summary>
     public string? Malformed { get; set; }

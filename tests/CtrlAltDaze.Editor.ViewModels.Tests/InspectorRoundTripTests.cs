@@ -114,7 +114,7 @@ public sealed class InspectorRoundTripTests : IDisposable
                 Assert.True(double.Parse(stored!, System.Globalization.CultureInfo.InvariantCulture) == f.Number, where);
                 break;
             case ParamKind.Duration:
-                Assert.Equal(7, f.Number);
+                Assert.Equal(stored, f.Text);
                 break;
             case ParamKind.Boolean:
                 Assert.True(f.IsOn, where);

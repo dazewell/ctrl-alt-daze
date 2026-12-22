@@ -25,7 +25,7 @@ public class StepValueFieldsTests
     [InlineData("script.powershell", "output", ValueKind.Text, true)]
     [InlineData("http.request", "status", ValueKind.Number, false)]
     [InlineData("http.request", "body", ValueKind.Text, true)]
-    [InlineData("menu.show", "picked", ValueKind.Text, false)]
+    [InlineData("menu.show", "answerText", ValueKind.Text, false)]
     [InlineData("pc.idle", "idle", ValueKind.Text, false)]
     [InlineData("file.space", "free", ValueKind.Number, false)]
     [InlineData("display.count", "count", ValueKind.Number, false)]
@@ -63,15 +63,17 @@ public class StepValueFieldsTests
     }
 
     [Fact]
-    public void OnlyTextThatIsMeantToHoldValuesFillsThem()
+    public void WhatRunsAndSavedKeysStayAsWritten()
     {
         var filling = ProviderCatalog.All.SelectMany(d => d.Params.Where(p => p.TakesValues).Select(p => (d.Id, p.Name, p.Fill))).ToList();
 
         Assert.Contains(("http.request", "url", FillRule.Url), filling);
         Assert.Contains(("android.open", "address", FillRule.Url), filling);
         Assert.Contains(("process.run", "args", FillRule.Argument), filling);
-        // Headers, body, the script, paths and credentials never take values: a value there could change what runs or is sent.
-        Assert.DoesNotContain(filling, f => f.Name is "headers" or "body" or "script" or "path" or "credential" or "cwd");
+        // D-171: a value there could decide what runs on this PC, or which saved key is used.
+        Assert.Equal(["flow.run.flow", "flow.run.inputs", "flow.run.wait", "flow.stop.mode", "http.request.credential", "menu.show.items", "menu.show.wait",
+            "process.run.path", "prompt.ask.mode", "prompt.pick.default", "prompt.pick.kind", "script.powershell.script", "telegram.send.bot"],
+            ProviderCatalog.All.SelectMany(d => d.Params.Where(p => p.Fixed).Select(p => $"{d.Id}.{p.Name}")).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -87,9 +89,9 @@ public class StepValueFieldsTests
     }
 
     [Fact]
-    public void ABodyHeaderOrScriptStillTakesTheTextAsWrittenWithAWarning()
+    public void AFixedSettingTakesTheTextAsWrittenWithAWarning()
     {
-        var config = Load(Producer, Consumer("{ url: \"https://h.example/\", body: \"{p.output}\" }", "http.request"));
+        var config = Load(Producer, Consumer("{ url: \"https://h.example/\", credential: \"{p.output}\" }", "http.request"));
 
         Assert.Contains(ConfigValidator.Validate(config), p => p.Severity == Severity.Warning && p.Message.Contains("doesn't take values", StringComparison.Ordinal));
     }

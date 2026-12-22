@@ -65,6 +65,7 @@ internal sealed class EngineHost : IDisposable
     private readonly TriggerService _triggers;
     private readonly EngineController _controller;
     private readonly ScheduleSource _schedules;
+    private bool _startedFlows;
     private readonly ResumeMonitor _resume;
     private readonly DesktopShortcuts _shortcuts;
     private readonly PipeServer _pipe;
@@ -134,7 +135,7 @@ internal sealed class EngineHost : IDisposable
             screens.HoldScreens(held, screensStayOn);
         };
         _triggers = new TriggerService([new SessionSource(_window), new PowerSource(_window, resume), screens, new DeviceSource(), new AudioSource(), new DisplaySource(_window), new NetworkSource(), new FlowEventSource(_launcher), new FileEventSource(new SystemFolderWatcher(), TimeProvider.System, Log.Info), new WindowsEventSource(new EventLogWatcher(), Log.Info)], _launcher, calls, TimeProvider.System,
-            () => _hotkeyTable.Paused, PowerCondition.All(), Log.Info);
+            () => _hotkeyTable.Paused, Log.Info);
         _launcher.RunCompleted += OnRunCompleted;
         _launcher.ListenerFailed += e => Log.Error("run: completion listener", e);
 
@@ -166,7 +167,7 @@ internal sealed class EngineHost : IDisposable
         _controller.RunRefused += refusal => _window.Post(() => ShowRefusal(refusal));
         _controller.HotkeyRecordingChanged += on => _window.Post(() => OnHotkeyRecording(on));
         // Schedules (M20, D-107): one due-time timer; a power resume or a clock change re-arms it and runs what came due.
-        _schedules = new ScheduleSource(TimeProvider.System, (flowId, text) => _ = _controller.TriggerScheduledAsync(flowId, text), () => _hotkeyTable.Paused, Log.Info);
+        _schedules = new ScheduleSource(TimeProvider.System, (flowId, schedule) => _ = _controller.TriggerScheduledAsync(flowId, schedule), () => _hotkeyTable.Paused, Log.Info);
         resume.Resumed += _schedules.Rearm; // the same wake-up signal as power.resume (Modern Standby included)
         _window.Add((message, _, _) =>
         {
@@ -224,6 +225,12 @@ internal sealed class EngineHost : IDisposable
         _hotkeyTable.Apply(snapshot.RunnableFlows);
         _triggers.Apply(snapshot.RunnableFlows);
         _schedules.Apply(snapshot.RunnableFlows);
+        if (!_startedFlows)
+        {
+            _startedFlows = true; // "When Ctrl Alt Daze starts": once per engine, with the first config
+            if (!_hotkeyTable.Paused)
+                _controller.TriggerEngineStart(snapshot.RunnableFlows);
+        }
         // The wake-up signal is registered only while something needs it: schedules here, power.resume in PowerSource.
         try
         {

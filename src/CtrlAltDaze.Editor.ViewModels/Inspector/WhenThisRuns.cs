@@ -15,11 +15,6 @@ public static class WhenThisRuns
 
     public const int AtKind = 0, EveryKind = 1, OnceKind = 2, EventKind = 3;
 
-    /// <summary>The "Only" picker's rows; index 0 = no condition. Ids come from <see cref="TriggerText.Conditions"/>.</summary>
-    public static IReadOnlyList<string> OnlyNames { get; } = ["Always", "Only on battery", "Only when plugged in"];
-
-    private static readonly string[] OnlyIds = ["", "onBattery", "onAC"];
-
     public const int GraceDefaultMinutes = 10;
 
     public static readonly string[] DayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -28,7 +23,7 @@ public static class WhenThisRuns
     public static IReadOnlyList<EventChoice> EventChoices { get; } =
         [new(EngineStartTrigger.Name, Event(EngineStartTrigger.Name)), .. TriggerText.Events.Select(n => new EventChoice(n, Event(n)))];
 
-    /// <summary>The "Add events" flyout's groups; an event of a source added later lands in "Other".</summary>
+    /// <summary>The groups of events in the "Add a way to start" menu; an event of a source added later lands in "Other".</summary>
     public static IReadOnlyList<EventGroup> EventGroups { get; } = BuildGroups();
 
     public sealed record EventGroup(string Title, IReadOnlyList<EventChoice> Events);
@@ -61,13 +56,12 @@ public static class WhenThisRuns
         _ => EventKind,
     };
 
-    public static int OnlyIndex(Trigger trigger) => Math.Max(0, Array.IndexOf(OnlyIds, trigger.Only ?? ""));
-
     // ---- Sentences ----
 
     /// <summary>"Weekdays at 22:30", "Every 2 hours from 09:00 to 18:00", "When the PC is unlocked".</summary>
     /// <param name="flowName">A flow's name by its id, for "When 'Headphones' finishes"; null or unknown shows the id.</param>
-    public static string Sentence(Trigger trigger, Func<string, string?>? flowName = null)
+    /// <param name="conditions">The words of its "Only if"; null names things as the file does.</param>
+    public static string Sentence(Trigger trigger, Func<string, string?>? flowName = null, Func<IReadOnlyList<StepNode>, string>? conditions = null)
     {
         var text = trigger switch
         {
@@ -82,9 +76,8 @@ public static class WhenThisRuns
             EngineStartTrigger => Event(EngineStartTrigger.Name),
             _ => "Starts by itself",
         };
-        return trigger is not ScheduleTrigger && trigger.Only is { Length: > 0 } only && Array.IndexOf(OnlyIds, only) is > 0 and var i
-            ? $"{text}, {OnlyNames[i].ToLowerInvariant()}"
-            : text;
+        return trigger.OnlyIf.Count == 0 ? text
+            : $"{text}, only if {conditions?.Invoke(trigger.OnlyIf) ?? ConditionText.All(trigger.OnlyIf, Configuration.Empty)}";
     }
 
     public static string Event(string name) => name switch
@@ -193,8 +186,7 @@ public static class WhenThisRuns
         : t;
 
     /// <summary>A new row for an event: a Windows event starts on the System log, the one Event Viewer opens first.</summary>
-    public static EventTrigger NewEvent(string name, string? only = null) =>
-        TriggerText.IsWindowsEvent(name) ? new EventTrigger(name) { Only = only, Log = "System" } : new EventTrigger(name) { Only = only };
+    public static EventTrigger NewEvent(string name) => TriggerText.IsWindowsEvent(name) ? new EventTrigger(name) { Log = "System" } : new EventTrigger(name);
 
     /// <summary>A query instead of source and number (an XPath, or a pasted &lt;QueryList&gt;); empty = none.</summary>
     public static Trigger WithQuery(Trigger t, string? query) =>
@@ -318,7 +310,7 @@ public static class WhenThisRuns
         _ => new EventTrigger("session.unlock"),
     };
 
-    /// <summary>Another kind: a fresh trigger of it that keeps the old one's missed-run choice and condition where they apply.</summary>
+    /// <summary>Another kind: a fresh trigger of it that keeps the old one's conditions, and its missed-run choice where that applies.</summary>
     public static Trigger ChangeKind(Trigger old, int kind, DateTimeOffset now)
     {
         if (KindOf(old) == kind)
@@ -326,7 +318,7 @@ public static class WhenThisRuns
         var made = Create(kind, now);
         if (made is ScheduleTrigger schedule && old is ScheduleTrigger before)
             made = schedule with { IfMissed = before.IfMissed, Grace = before.Grace };
-        return kind == EventKind ? made with { Only = old.Only } : made with { Only = null };
+        return made with { OnlyIf = old.OnlyIf };
     }
 
     public static Trigger WithTime(Trigger t, TimeOnly time) => t is AtTrigger at ? at with { Time = time } : t;
@@ -362,16 +354,16 @@ public static class WhenThisRuns
         return e with { From = start, To = end };
     }
 
-    public static Trigger WithWhen(Trigger t, DateTime when) => t is OnceTrigger ? new OnceTrigger(when) { IfMissed = ((OnceTrigger)t).IfMissed, Grace = ((OnceTrigger)t).Grace, Only = t.Only } : t;
+    public static Trigger WithWhen(Trigger t, DateTime when) => t is OnceTrigger once ? new OnceTrigger(when) { IfMissed = once.IfMissed, Grace = once.Grace, OnlyIf = t.OnlyIf } : t;
 
     /// <summary>Another event; connected and disconnected swap with their connection choice kept.</summary>
     public static Trigger WithEvent(Trigger t, string name) =>
-        name == EngineStartTrigger.Name ? new EngineStartTrigger { Only = t.Only }
+        name == EngineStartTrigger.Name ? new EngineStartTrigger { OnlyIf = t.OnlyIf }
         : t is EventTrigger e && TriggerText.IsNetworkEvent(e.Name) && TriggerText.IsNetworkEvent(name) ? e with { Name = name }
         : t is EventTrigger d && TriggerText.IsDeviceEvent(d.Name) && TriggerText.IsDeviceEvent(name) ? d with { Name = name }
         : t is EventTrigger f && TriggerText.IsFlowEvent(f.Name) && TriggerText.IsFlowEvent(name) ? f with { Name = name }
         : t is EventTrigger g && TriggerText.IsFileEvent(g.Name) && TriggerText.IsFileEvent(name) ? g with { Name = name }
-        : t is EventTrigger or EngineStartTrigger ? NewEvent(name, t.Only)
+        : t is EventTrigger or EngineStartTrigger ? NewEvent(name) with { OnlyIf = t.OnlyIf }
         : t;
 
     /// <summary>Any connection, Wi-Fi or cable; leaving Wi-Fi drops the network name.</summary>
@@ -395,9 +387,6 @@ public static class WhenThisRuns
         var ssid = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
         return ssid is null ? e with { Ssid = null } : e with { Ssid = ssid, Via = NetworkVia.WiFi };
     }
-
-    public static Trigger WithOnly(Trigger t, int index) =>
-        t is ScheduleTrigger ? t : t with { Only = index > 0 && index < OnlyIds.Length ? OnlyIds[index] : null };
 
     public static Trigger WithIfMissed(Trigger t, IfMissed choice) => t is ScheduleTrigger s ? s with { IfMissed = choice } : t;
 

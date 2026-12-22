@@ -254,8 +254,9 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
             // Run a flow shows the called flow's own icon (DESIGN §6).
             Glyph = called is not null ? FlowGlyph.Decode(FlowGlyph.CodeOf(called)) : FlowItemViewModel.DecodeGlyph(descriptor?.Glyph ?? "E9CE");
             Count = "";
-            if (effective!.Only is { } only && only != StepNode.OnlyAlways)
-                badges.Add(new Badge("", "Only if…", step.Only is null));
+            var ownOnly = effective!.Only is { } only && only != StepNode.OnlyAlways;
+            if (ownOnly || step.OnlyIf.Count > 0)
+                badges.Add(new Badge("", "Only if…", step.Only is null && step.OnlyIf.Count == 0));
             if (effective!.RetryCount > 0)
                 badges.Add(new Badge("", $"×{effective.RetryCount}", step.RetryCount is null));
             if (stepDescriptor is not null && effective.Timeout != stepDescriptor.DefaultTimeout)
@@ -279,6 +280,8 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
             tail.Add("Turned off");
         if (node is StepNode onlyStep && effective?.Only is { } cond && cond != StepNode.OnlyAlways)
             tail.Add($"Only if {OnlyLabel(onlyStep.Step, cond)}");
+        if (node is StepNode { OnlyIf.Count: > 0 } guarded)
+            tail.Add("Only if " + Inspector.ConditionText.All(guarded.OnlyIf, config, OwnerOf(guarded, config)));
         if (MayFail)
             tail.Add("Failure ignored");
         if (hasProblem)
@@ -336,13 +339,26 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
     {
         if (descriptor is null)
             return "Unknown step";
+        var values = Values(step, descriptor, config, OwnerOf(step, config));
+        return values.Count == 0 ? Area(descriptor.Area) : Captions.Join(values);
+    }
+
+    /// <summary>The step's settings in the user's words, at most two.</summary>
+    /// <param name="condition">For a line that says what a check asks: a choice or number nobody set reads as its default, and a choice reads inside a sentence.</param>
+    internal static List<string> Values(StepNode step, ProviderDescriptor descriptor, Configuration config, Flow? owner, bool condition = false)
+    {
         var values = new List<string>();
         foreach (var spec in descriptor.Params)
         {
             if (!step.With.TryGetValue(spec.Name, out var value) || value is not ScalarParam { Text: { Length: > 0 } text })
-                continue;
+            {
+                if (!condition || spec.Default is not { Length: > 0 } usual || spec.Kind is not (ParamKind.Choice or ParamKind.WholeNumber or ParamKind.Duration)
+                    || !descriptor.Shows(spec, step.With))
+                    continue;
+                value = new ScalarParam(text = usual);
+            }
             // A text that takes values shows the titles ("Connected to Device at Time"), never ids (D-129).
-            if (StepValues.Takes(spec) && OwnerOf(step, config) is { } owner)
+            if (StepValues.Takes(spec) && owner is not null)
                 text = StepValues.Describe(owner, text, marks: false);
             values.Add(spec.Kind switch
             {
@@ -350,19 +366,19 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
                 // "$result:pick" shows as "Result of Pick device" (D-117), "$result:set.previous" as
                 // "Previous default from Set default device" (D-130).
                 ParamKind.LibraryRef when PickResults.StepIn(value) is not null =>
-                    OwnerOf(step, config) is { } flow ? PickResults.Describe(flow, text) ?? text : text,
+                    owner is not null ? PickResults.Describe(owner, text) ?? text : text,
                 ParamKind.LibraryRef when FlowInputs.NameIn(value) is { } input =>
-                    OwnerOf(step, config)?.Inputs.GetValueOrDefault(input)?.Label ?? text,
+                    owner?.Inputs.GetValueOrDefault(input)?.Label ?? text,
                 ParamKind.LibraryRef => LibraryName(config.Library, spec.Library, text),
                 _ when spec.RefersTo == ConfigRef.Flow => config.Flows.FirstOrDefault(f => f.Id == text.Trim())?.Name ?? text,
                 ParamKind.MultilineText => text.Split('\n')[0].Trim(),
-                ParamKind.Choice => spec.CaptionOf(text),
+                ParamKind.Choice => condition ? Inspector.ConditionText.Lower(spec.CaptionOf(text)) : spec.CaptionOf(text),
                 _ => text,
             });
             if (values.Count == 2)
                 break;
         }
-        return values.Count == 0 ? Area(descriptor.Area) : Captions.Join(values);
+        return values;
     }
 
     /// <summary>

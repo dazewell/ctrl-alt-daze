@@ -635,6 +635,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
         ConnectRefusal.SameCard => "Steps in a card start together, so they can't wait for each other.",
         ConnectRefusal.Conditions => "These steps wait for the same step under different conditions, so they can't share a card.",
         ConnectRefusal.FailureFallback => "A step here runs only if something fails, and this change would alter which failures count. Change or remove that \"if it fails\" connection first.",
+        ConnectRefusal.AnswerLinks => "A connection here is for one answer of a step. Steps in a card share their connections, so that answer would be lost. Change or remove that connection first.",
         ConnectRefusal.FailurePolicies => "These steps handle failure differently, so they can't share a card. Give them the same failure setting first.",
         _ => null,
     };
@@ -746,6 +747,67 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
                 && FlowGraph.CanConnect(flow, from, n.Id) is ConnectRefusal.None or ConnectRefusal.Exists)
             .OrderBy(n => n.Column).ThenBy(n => n.Row)];
     }
+
+    // ---- Answers (D-173): a step of its own for each answer ----
+
+    /// <summary>A link's menu and Connections: the answers it is for; none = any other answer.</summary>
+    public void SetAnswers(CanvasEdgeViewModel edge, IEnumerable<string> answers)
+    {
+        ArgumentNullException.ThrowIfNull(edge);
+        Edit(flow => FlowGraph.SetAnswers(flow, edge.From, edge.To, answers));
+    }
+
+    /// <summary>The answers the link names now.</summary>
+    public IReadOnlyList<string> AnswersOf(CanvasEdgeViewModel edge)
+    {
+        ArgumentNullException.ThrowIfNull(edge);
+        return [.. Flow?.FindNode(edge.To)?.After.FirstOrDefault(e => e.From == edge.From)?.Answers ?? []];
+    }
+
+    /// <summary>The answers <paramref name="from"/> can give; empty when it isn't a step that asks.</summary>
+    public IReadOnlyList<StepAnswer> AnswerChoices(string from) => Flow is { } flow ? AnswerWords.Choices(_session.Current, flow, from) : [];
+
+    /// <summary>A new step that runs when <paramref name="from"/> ends with <paramref name="answer"/>; selected. One undo step.</summary>
+    public string? AddAnswerStep(string from, string answer, string step)
+    {
+        if (!CanEdit || !StepAnswers.Gives(Flow?.FindNode(from)))
+            return null;
+        string? id = null;
+        Edit(flow =>
+        {
+            (var next, id) = FlowCommands.Add(flow, step, [from]);
+            return FlowGraph.SetAnswers(next, from, id, [answer]);
+        });
+        SelectOnly(id is null ? [] : [id]);
+        return id;
+    }
+
+    /// <summary>Makes <paramref name="to"/> run for <paramref name="answer"/>: one more answer on a link that names some, else a link for it.</summary>
+    public ConnectRefusal LinkAnswer(string from, string answer, string to)
+    {
+        if (Flow is not { } flow)
+            return ConnectRefusal.Unknown;
+        if (!StepAnswers.Gives(flow.FindNode(from)))
+            return ConnectRefusal.AnswerLinks;
+        var refusal = FlowGraph.CanConnect(flow, from, to);
+        if (refusal is not (ConnectRefusal.None or ConnectRefusal.Exists))
+            return refusal;
+        Edit(f =>
+        {
+            var top = FlowGraph.TopLevel(f, to);
+            var linked = FlowGraph.Connect(f, from, top);
+            var named = linked.FindNode(top)!.After.First(e => e.From == from).Answers;
+            return FlowGraph.SetAnswers(linked, from, top, [.. named, answer]);
+        });
+        return ConnectRefusal.None;
+    }
+
+    /// <summary>Steps and cards that could run for <paramref name="answer"/>: no loops, and not one that already does.</summary>
+    public IReadOnlyList<CanvasNodeViewModel> AnswerCandidates(string from, string answer) => Flow is not { } flow || !StepAnswers.Gives(flow.FindNode(from)) ? []
+        : [.. Nodes.Where(n => n.Kind != CanvasNodeKind.Member
+                && flow.FindNode(n.Id)?.After.Any(e => e.From == from && e.Answers.Any(a => StepAnswers.Same(a, answer))) != true
+                && FlowGraph.CanConnect(flow, from, n.Id) is ConnectRefusal.None or ConnectRefusal.Exists)
+            .OrderBy(n => n.Column).ThenBy(n => n.Row)];
 
     // ---- Cards (UX §5.2): Ctrl+G, Ctrl+Shift+G, drop zones ----
 
@@ -1365,7 +1427,8 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
         var mayFail = flow.Nodes.Where(n => EffectivePolicy(n, _session.Current.Settings.StepDefaults) == FailurePolicy.Ignore).Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
         var cards = flow.Nodes.OfType<GroupNode>().Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
         LastDiff = Scene.Apply(_arrangement, new SceneSetup(options.Lines, options.Shape, cards, mayFail,
-            id => nodes.TryGetValue(id, out var node) ? (node, problems.Contains(id)) : null),
+            id => nodes.TryGetValue(id, out var node) ? (node, problems.Contains(id)) : null,
+            (from, to) => AnswerWords.Label(_session.Current, flow, from, to)),
             animate ? Motion?.Invoke() : null);
 
         for (var i = Nodes.Count - 1; i >= 0; i--)

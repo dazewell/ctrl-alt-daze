@@ -41,19 +41,24 @@ public sealed partial class InspectorViewModel
             return;
         }
         var self = FlowGraph.TopLevel(flow, id);
+        ConnectionViewModel Connection(CanvasEdgeViewModel edge, string text) => new(edge.From, edge.To, text, edge.When, _canvas.AnswersOf(edge),
+            _canvas.AnswerChoices(edge.From), StepAnswers.Branches(flow, edge.From), OnConnectionChanged);
         string Title(string node) => _canvas.Find(node)?.Title ?? node;
         foreach (var edge in _canvas.Edges.Where(e => e.To == self))
-            Connections.Add(new ConnectionViewModel(edge.From, edge.To, $"Runs after {Title(edge.From)}", edge.When, OnConnectionChanged));
+            Connections.Add(Connection(edge, $"Runs after {Title(edge.From)}"));
         foreach (var edge in _canvas.Edges.Where(e => e.From == self))
-            Connections.Add(new ConnectionViewModel(edge.From, edge.To, $"{Title(edge.To)} runs after this", edge.When, OnConnectionChanged));
+            Connections.Add(Connection(edge, $"{Title(edge.To)} runs after this"));
         HasConnections = Connections.Count > 0;
         FallbackTargets = [.. _canvas.FallbackCandidates(id).Select(n => new FallbackTarget(n.Id, n.Title))];
     }
 
-    private void OnConnectionChanged(ConnectionViewModel connection, EdgeWhen when)
+    private void OnConnectionChanged(ConnectionViewModel connection, LinkOption option)
     {
         if (_loading || !CanEdit || _canvas.Edges.FirstOrDefault(e => e.From == connection.From && e.To == connection.To) is not { } edge)
             return;
-        _canvas.SetWhen(edge, when);
+        if (option.When == EdgeWhen.Success)
+            _canvas.SetAnswers(edge, option.Answers);
+        else
+            _canvas.SetWhen(edge, option.When);
     }
 }

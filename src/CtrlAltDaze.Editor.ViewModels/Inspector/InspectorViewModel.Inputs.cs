@@ -149,6 +149,13 @@ public sealed partial class InspectorViewModel
     internal void SetInputText(string name, string text) =>
         EditInput(name, (f, input) => !input.IsText || input.Default == text ? f : WithInput(f, name, input with { Default = text }));
 
+    /// <summary>The answers a text input offers when it asks, one per line.</summary>
+    internal void SetInputChoices(string name, string lines)
+    {
+        ValueList<string> choices = [.. lines.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)];
+        EditInput(name, (f, input) => !input.IsText || input.Choices.Equals(choices) ? f : WithInput(f, name, input with { Choices = choices }));
+    }
+
     internal void SetInputAsk(string name, bool ask) =>
         EditInput(name, (f, input) => input.Ask == ask ? f : WithInput(f, name, input with { Ask = ask }));
 

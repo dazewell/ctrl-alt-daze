@@ -17,6 +17,11 @@ public sealed class ConditionsEditorTests : IDisposable
         new("connected", "It's connected", "bluetooth.connected", true),
     ];
 
+    internal static StepNode OnBattery { get; } = new("if1", "power.source") { With = new([new("is", new ScalarParam("onBattery"))]) };
+
+    /// <summary>The row of the "Add a condition" menu that makes a check of this type.</summary>
+    internal static int Way(string step) => StepFamilies.Check.Variants.ToList().FindIndex(v => v.Step == step);
+
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "CtrlAltDaze.Tests-" + Guid.NewGuid().ToString("N"));
     private readonly ManualTime _time = new();
     private readonly ConfigSession _session;
@@ -74,6 +79,101 @@ public sealed class ConditionsEditorTests : IDisposable
 
         node.Update(bt with { Only = StepNode.OnlyAlways }, _session.Current, false);
         Assert.DoesNotContain(node.Badges, b => b.Text == "Only if…");
+    }
+
+    private StepNode Bt => (StepNode)_canvas.Flow!.FindNode("bt")!;
+
+    /// <summary>D-175: any check on any step, with that check's own settings.</summary>
+    [Fact]
+    public void AStepTakesAnyCheckAsACondition()
+    {
+        _canvas.Select("bt");
+        var list = _inspector.StepConditions;
+        Assert.Empty(list.Rows);
+        Assert.Equal(23, ConditionsViewModel.Choices.Count);
+
+        list.Add(Way("network.wifi"));
+        var row = Assert.Single(list.Rows);
+        Assert.Equal(["network", "is"], row.ShownFields.Select(f => f.Name));
+        row.ShownFields[0].Text = "Home";
+        Assert.Same(row, Assert.Single(list.Rows)); // the box that was typed in stays
+
+        list.Add(Way("power.battery"));
+        Assert.Equal(["network.wifi", "power.battery"], Bt.OnlyIf.Select(c => c.Step));
+        Assert.Equal(["if1", "if2"], Bt.OnlyIf.Select(c => c.Id));
+        Assert.Contains("Wi-Fi: Home, connected and the battery level: 20, at least this much", _inspector.StepMoreText);
+
+        _canvas.Undo();
+        Assert.Equal("Home", Assert.IsType<ScalarParam>(Assert.Single(Bt.OnlyIf).With["network"]).Text);
+    }
+
+    [Fact]
+    public void AConditionCanChangeWhatItChecksAndGo()
+    {
+        _canvas.Select("bt");
+        var list = _inspector.StepConditions;
+        list.Add(Way("network.cable"));
+        list.Add(Way("flag.check"));
+        list.Rows[0].ShownFields.Single(f => f.Name == "is").Choice = "disconnected";
+
+        list.Rows[0].WayIndex = Way("network.wifi");
+        Assert.Equal("network.wifi", Bt.OnlyIf[0].Step);
+        Assert.Contains(list.Rows[0].ShownFields, f => f.Name == "network");
+
+        var gone = list.Rows[0];
+        gone.RemoveCommand.Execute(null);
+        Assert.Equal(("if1", "flag.check"), (Assert.Single(Bt.OnlyIf).Id, Bt.OnlyIf[0].Step)); // by place again, so it stays out of the file
+        gone.ShownFields[0].Text = "Late"; // a box that loses its focus after the row went
+        Assert.Equal("flag.check", Assert.Single(Bt.OnlyIf).Step);
+        Assert.Single(list.Rows);
+    }
+
+    [Fact]
+    public void AConditionSaysWhatIsMissing()
+    {
+        _canvas.Select("bt");
+        _inspector.StepConditions.Add(Way("file.check"));
+        Assert.Equal("Fill this in.", _inspector.StepConditions.Rows[0].ShownFields.Single(f => f.Name == "path").Error);
+        Assert.False(_inspector.StepConditions.Rows[0].HasProblem);
+        _inspector.StepConditions.Rows[0].ShownFields.Single(f => f.Name == "path").Text = @"C:\x.txt";
+        Assert.False(_inspector.StepConditions.Rows[0].ShownFields.Single(f => f.Name == "path").HasError);
+    }
+
+    [Fact]
+    public void TheListStopsAtItsLimitAndFollowsTheSelection()
+    {
+        _canvas.Select("bt");
+        for (var i = 0; i < FlowChecks.Max + 1; i++)
+            _inspector.StepConditions.Add(Way("pc.locked"));
+        Assert.Equal(FlowChecks.Max, Bt.OnlyIf.Count);
+        Assert.False(_inspector.StepConditions.CanAdd);
+
+        _canvas.Select("w1");
+        Assert.False(_inspector.StepConditions.HasRows);
+        Assert.True(_inspector.StepConditions.CanAdd);
+    }
+
+    [Fact]
+    public void TheFlowTakesConditionsAndCanAskThemByHandToo()
+    {
+        _canvas.ClearSelection();
+        _inspector.FlowConditions.Add(Way("power.source"));
+        _inspector.FlowOnlyIfByHand = true;
+        Assert.True(_canvas.Flow!.OnlyIfByHand);
+        Assert.StartsWith("Only if plugged in", _inspector.FlowMoreText);
+
+        _inspector.FlowConditions.Remove(0);
+        Assert.False(_canvas.Flow.OnlyIfByHand); // nothing left to ask
+        Assert.False(_inspector.FlowOnlyIfByHand);
+    }
+
+    [Fact]
+    public void AStepWithConditionsGetsTheChipAndSaysThem()
+    {
+        var node = new CanvasNodeViewModel("bt");
+        node.Update(Bt with { OnlyIf = [OnBattery] }, _session.Current, false);
+        Assert.Contains(node.Badges, b => b is { Text: "Only if…", Inherited: false });
+        Assert.Contains("Only if on battery", node.OutlineDetail);
     }
 
     [Fact]

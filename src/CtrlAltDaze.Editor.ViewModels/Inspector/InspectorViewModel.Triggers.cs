@@ -12,8 +12,8 @@ public sealed partial class InspectorViewModel
 {
     public ObservableCollection<TriggerRowViewModel> Triggers { get; } = [];
 
-    /// <summary>The "When this runs" card is empty of schedules and events: the hint under the add links shows.</summary>
-    public const string AddScheduleHelp = "Run this flow at a time, or when something happens on this PC.";
+    /// <summary>The line under "Starts when".</summary>
+    public const string StartsHelp = "A shortcut, a time, or something that happens on this PC.";
 
     private int _openTrigger = -1;
 
@@ -24,36 +24,8 @@ public sealed partial class InspectorViewModel
     internal IReadOnlyList<(string Id, string Name)> OtherFlows =>
         [.. _session.Current.Flows.Where(f => f.Id != FlowId).Select(f => (f.Id, f.Name))];
 
-    /// <summary>The "Add events" flyout: every event of the one list in Core, grouped, ticked when a row of the flow has it.</summary>
-    public IReadOnlyList<EventGroupViewModel> EventGroups => _eventGroups ??= BuildEventGroups();
-
-    private IReadOnlyList<EventGroupViewModel>? _eventGroups;
-
-    private IReadOnlyList<EventGroupViewModel> BuildEventGroups() => [.. WhenThisRuns.EventGroups.Select(g => new EventGroupViewModel(g.Title, [.. g.Events.Select(e => new EventOptionViewModel(this, e.Name, e.Sentence))]))];
-
-    private void SyncEventTicks(Flow flow)
-    {
-        var used = flow.Triggers.OfType<EventTrigger>().Select(t => t.Name).ToHashSet();
-        foreach (var option in EventGroups.SelectMany(g => g.Events))
-            option.SetTicked(used.Contains(option.Name));
-    }
-
-    /// <summary>Ticking adds one event row at the end; unticking removes the rows of that event. Other rows keep their settings.</summary>
-    internal void SetEvent(string name, bool on)
-    {
-        if (Flow is not { } flow || !CanEdit)
-            return;
-        var has = flow.Triggers.Any(t => t is EventTrigger e && e.Name == name);
-        if (on == has)
-            return;
-        if (on)
-        {
-            _openTrigger = flow.Triggers.Count;
-            EditFlow(f => f with { Triggers = [.. f.Triggers, WhenThisRuns.NewEvent(name)] });
-        }
-        else
-            EditFlow(f => f with { Triggers = [.. f.Triggers.Where(t => t is not EventTrigger e || e.Name != name)] });
-    }
+    /// <summary>The event part of the "Add a way to start" menu: every event of the one list in Core, grouped.</summary>
+    public static IReadOnlyList<WhenThisRuns.EventGroup> EventGroups => WhenThisRuns.EventGroups;
 
     /// <summary>Why a trigger in the file is ignored (from the validator and the reader), or "".</summary>
     [ObservableProperty]
@@ -71,33 +43,35 @@ public sealed partial class InspectorViewModel
         var problems = _session.Problems.Where(p => p.Path.StartsWith($"flows.{flow.Id}.triggers[", StringComparison.Ordinal)).ToList();
         var open = Triggers.Where(r => r.IsOpen).Select(r => r.Index).ToHashSet();
         Triggers.Clear();
+        if (_eventConditions.Count > flow.Triggers.Count)
+            _eventConditions.RemoveRange(flow.Triggers.Count, _eventConditions.Count - flow.Triggers.Count);
         for (var i = 0; i < flow.Triggers.Count; i++)
         {
             var trigger = flow.Triggers[i];
-            Triggers.Add(new TriggerRowViewModel(this, i, trigger, now, _openTrigger == i || open.Contains(i)));
+            Triggers.Add(new TriggerRowViewModel(this, i, trigger, now, _openTrigger == i || open.Contains(i), EventConditions(flow, i)));
         }
         // The reader drops a trigger it can't read but keeps its file position, so a warning's index doesn't match the
-        // rows: say them under the rows instead of on a possibly wrong one.
-        TriggerNotes = string.Join(Environment.NewLine, problems.Select(p => p.Message));
+        // rows: say them under the rows instead of on a possibly wrong one. A condition's come from the rows' own flow and stand on it.
+        TriggerNotes = string.Join(Environment.NewLine, problems.Where(p => !p.Path.Contains("].onlyIf", StringComparison.Ordinal)).Select(p => p.Message));
         _openTrigger = -1;
-        SyncEventTicks(flow);
     }
 
-    /// <summary>"Add schedule" / "Add event": a new row of the kind, open so its missed-run choice is seen when it is created.</summary>
-    public void AddTrigger(int kind)
+    /// <summary>A new row of the kind, open so its missed-run choice is seen when it is created.</summary>
+    public void AddTrigger(int kind) => AddTrigger(WhenThisRuns.Create(kind, _time.GetLocalNow()));
+
+    /// <summary>"Add a way to start" › an event. The same event can be added twice: each row has its own settings (which folder, which flow).</summary>
+    public void AddEvent(string name) => AddTrigger(WhenThisRuns.NewEvent(name));
+
+    private void AddTrigger(Trigger made)
     {
         if (Flow is not { } flow || !CanEdit)
             return;
-        var made = WhenThisRuns.Create(kind, _time.GetLocalNow());
         _openTrigger = flow.Triggers.Count;
         EditFlow(f => f with { Triggers = [.. f.Triggers, made] });
     }
 
     [RelayCommand]
     private void AddSchedule() => AddTrigger(WhenThisRuns.AtKind);
-
-    [RelayCommand]
-    private void AddEvent() => AddTrigger(WhenThisRuns.EventKind);
 
     public void RemoveTrigger(int index)
     {
@@ -146,11 +120,12 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     private readonly InspectorViewModel _owner;
     private bool _loading;
 
-    internal TriggerRowViewModel(InspectorViewModel owner, int index, Trigger trigger, DateTimeOffset now, bool open)
+    internal TriggerRowViewModel(InspectorViewModel owner, int index, Trigger trigger, DateTimeOffset now, bool open, ConditionsViewModel conditions)
     {
         _owner = owner;
         Index = index;
         IsOpen = open;
+        Conditions = conditions;
         _loading = true;
         Trigger = trigger;
         // A key the Library no longer has stays in the list, so the row still shows what the file says.
@@ -161,9 +136,8 @@ public sealed partial class TriggerRowViewModel : ObservableObject
         // A flow the file names but the config no longer has stays in the list, so the row still shows what the file says.
         _flowIds = ["", .. others.Select(f => f.Id), .. wanted is not null && others.All(f => f.Id != wanted) ? [wanted] : Array.Empty<string>()];
         FlowNames = ["Any flow", .. others.Select(f => f.Name), .. _flowIds.Skip(1 + others.Count)];
-        Sentence = WhenThisRuns.Sentence(trigger, id => others.FirstOrDefault(f => f.Id == id).Name);
+        Sentence = WhenThisRuns.Sentence(trigger, id => others.FirstOrDefault(f => f.Id == id).Name, owner.ConditionsText);
         KindIndex = WhenThisRuns.KindOf(trigger);
-        OnlyIndex = WhenThisRuns.OnlyIndex(trigger);
         switch (trigger)
         {
             case AtTrigger at:
@@ -221,7 +195,8 @@ public sealed partial class TriggerRowViewModel : ObservableObject
 
     public static IReadOnlyList<string> KindNames => WhenThisRuns.Kinds;
 
-    public static IReadOnlyList<string> OnlyNames => WhenThisRuns.OnlyNames;
+    /// <summary>"Only if": what must hold for this event to start the flow (D-175).</summary>
+    public ConditionsViewModel Conditions { get; }
 
     public static IReadOnlyList<string> EventNames { get; } = [.. WhenThisRuns.EventChoices.Select(c => c.Sentence)];
 
@@ -354,9 +329,6 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     public partial int EventIndex { get; set; }
 
     [ObservableProperty]
-    public partial int OnlyIndex { get; set; }
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowNetworkName))]
     public partial int ConnectionIndex { get; set; }
 
@@ -414,8 +386,6 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     }
 
     partial void OnEventIndexChanged(int value) => Edit(t => value >= 0 && value < WhenThisRuns.EventChoices.Count ? WhenThisRuns.WithEvent(t, WhenThisRuns.EventChoices[value].Name) : t);
-
-    partial void OnOnlyIndexChanged(int value) => Edit(t => WhenThisRuns.WithOnly(t, value));
 
     partial void OnConnectionIndexChanged(int value) => Edit(t => WhenThisRuns.WithConnection(t, value));
 
@@ -475,47 +445,5 @@ public sealed partial class DayToggleViewModel : ObservableObject
     {
         // The toggle already shows the click; a refused change (the last day) is put back by the row's reload.
         _row.ToggleDay(_index);
-    }
-}
-
-/// <summary>A titled group of event boxes in the "Add events" flyout.</summary>
-public sealed class EventGroupViewModel(string title, IReadOnlyList<EventOptionViewModel> events)
-{
-    public string Title { get; } = title;
-
-    public IReadOnlyList<EventOptionViewModel> Events { get; } = events;
-}
-
-/// <summary>One box of the "Add events" flyout.</summary>
-public sealed partial class EventOptionViewModel : ObservableObject
-{
-    private readonly InspectorViewModel _owner;
-    private bool _loading;
-
-    internal EventOptionViewModel(InspectorViewModel owner, string name, string sentence)
-    {
-        _owner = owner;
-        Name = name;
-        Sentence = sentence;
-    }
-
-    public string Name { get; }
-
-    public string Sentence { get; }
-
-    [ObservableProperty]
-    public partial bool IsChecked { get; set; }
-
-    internal void SetTicked(bool on)
-    {
-        _loading = true;
-        IsChecked = on;
-        _loading = false;
-    }
-
-    partial void OnIsCheckedChanged(bool value)
-    {
-        if (!_loading)
-            _owner.SetEvent(Name, value);
     }
 }

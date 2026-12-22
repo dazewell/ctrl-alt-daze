@@ -28,6 +28,25 @@ public sealed record StepContext(Flow Flow, StepNode Node, ProviderDescriptor De
     /// <summary><c>SetDevice("device", key)</c>, kept for pick steps.</summary>
     public void SetResult(string key) => SetDevice(StepValues.DeviceName, key);
 
+    /// <summary>The answer a person gave (<see cref="ProviderDescriptor.Answers"/>, D-173): what decides which links fire. Null = none.</summary>
+    public string? Answer { get; private set; }
+
+    /// <summary>The words of <see cref="Answer"/>.</summary>
+    public string? AnswerText { get; private set; }
+
+    /// <summary>Every step that asks ends here, so all of them give the same two values.</summary>
+    public void SetAnswer(StepAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        Answer = answer.Value;
+        AnswerText = answer.Text;
+        SetValue(Prompts.AnswerValue, answer.Value);
+        SetValue(Prompts.AnswerTextValue, answer.Text);
+    }
+
+    /// <summary>Whether a link is for this answer, so an answer that would end the step (No) has somewhere to go.</summary>
+    public bool HasLinkFor(string answer) => StepAnswers.HasOwnLink(Flow, Node.Id, answer);
+
     private readonly Dictionary<string, StepValue> _values = new(StringComparer.Ordinal);
 
     /// <summary>Whether a later step uses this value (D-129): a provider skips costly work (reading stdout) when none does. True where unknown.</summary>

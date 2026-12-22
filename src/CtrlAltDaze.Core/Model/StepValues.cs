@@ -46,7 +46,7 @@ public readonly record struct ValueProblem(Severity Severity, string Message, Va
 
 /// <summary>
 /// Step values (D-129, docs/step-values/DESIGN.md): the one resolver the validator, runner, dry run and editor share.
-/// Text settings marked <see cref="ParamSpec.TakesValues"/> may hold <c>{step.value}</c>, <c>{$input}</c> and <c>{@run}</c>,
+/// Every setting that isn't <see cref="ParamSpec.Fixed"/> may hold <c>{step.value}</c>, <c>{$input}</c> and <c>{@run}</c> (D-171),
 /// each with an optional <c>|fallback</c>; <c>{{</c> before a reference shape writes it literally. Anything that isn't a
 /// reference shape is plain text, so scripts, JSON and <c>%VAR%</c> keep their meaning. <c>$name</c> (D-064) and
 /// <c>$result:&lt;id&gt;</c> (D-117) stay whole-value forms for device settings.
@@ -131,22 +131,23 @@ public static class StepValues
                 Sensitive = depth < MaxDepth && UsesSensitive(called, o.Value, flows, catalog, depth + 1),
             }), Error];
         }
-        if (step.Step == ProviderCatalog.MakeTextId && depth < MaxDepth && step.With.TryGetValue(MakeTextParam, out var made)
-            && made is ScalarParam { Text: var text } && UsesSensitive(flow, text, flows, catalog, depth + 1))
+        // Steps that say back what their settings held: Make text and Get from text give it, a check's result sentence names it
+        // (D-137, D-140, D-144, D-171). When one of those settings uses a Sensitive value, so is what they give.
+        if (depth < MaxDepth && (step.Step is ProviderCatalog.MakeTextId or ProviderCatalog.ExtractId || ProviderCatalog.Checks.Contains(step.Step))
+            && step.With.Any(e => descriptor.FindParam(e.Key) is { } spec && TextsOf(e.Value, spec).Any(t => UsesSensitive(flow, t, flows, catalog, depth + 1))))
             return [.. Of(descriptor).Select(v => v.Name == ErrorName ? v : v with { Sensitive = true })];
-        // Check value's result sentence quotes both sides (D-137): Sensitive when either one uses a Sensitive value.
-        if (step.Step == ProviderCatalog.ValueCheckId && depth < MaxDepth
-            && CheckedSides.Any(p => step.With.TryGetValue(p, out var side) && side is ScalarParam { Text: var sideText } && UsesSensitive(flow, sideText, flows, catalog, depth + 1)))
-            return [.. Of(descriptor).Select(v => v.Name == ErrorName ? v : v with { Sensitive = true })];
-        // Check address's result sentence names the host it probed (D-140): Sensitive when the address uses a Sensitive value.
-        if (step.Step == ProviderCatalog.ReachId && depth < MaxDepth
-            && step.With.TryGetValue("address", out var addr) && addr is ScalarParam { Text: var addrText } && UsesSensitive(flow, addrText, flows, catalog, depth + 1))
-            return [.. Of(descriptor).Select(v => v.Name == ErrorName ? v : v with { Sensitive = true })];
-        // Get from text gives parts of its text: Sensitive when the text (or what it looks for) uses a Sensitive value (D-144).
-        if (step.Step == ProviderCatalog.ExtractId && depth < MaxDepth
-            && TextExtract.Sources.Any(p => step.With.TryGetValue(p, out var src) && src is ScalarParam { Text: var srcText } && UsesSensitive(flow, srcText, flows, catalog, depth + 1)))
-            return [.. Of(descriptor).Select(v => v.Name == ErrorName ? v : v with { Sensitive = true })];
+        // One line of a Sensitive value picked as an answer (D-171): only the whole value would be masked otherwise. The question isn't given back.
+        if (depth < MaxDepth && AnswerTexts(step).Any(t => UsesSensitive(flow, t, flows, catalog, depth + 1)))
+            return [.. Of(descriptor).Select(v => v.Name is Prompts.AnswerValue or Prompts.AnswerTextValue ? v with { Sensitive = true } : v)];
         return Of(descriptor);
+    }
+
+    /// <summary>The written answers of an Ask, as text that may name values; empty for any other step.</summary>
+    public static IEnumerable<string> AnswerTexts(StepNode step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        return step.Step == ProviderCatalog.PromptAskId && step.With.TryGetValue("choices", out var value) && value is ListParam list
+            ? list.Items.OfType<ScalarParam>().Select(i => i.Text) : [];
     }
 
     /// <summary>The two settings Check value compares.</summary>
@@ -165,18 +166,18 @@ public static class StepValues
     public const string MakeTextParam = "text";
 
     /// <summary>
-    /// Whether a setting fills references: a text setting marked <see cref="ParamSpec.TakesValues"/>, or any number setting, which
-    /// holds a written number or one whole value (<see cref="WholeRef"/>, T25.3).
+    /// Whether a single-value setting fills references (D-171): text anywhere in it, a number, time, choice or on/off as one whole
+    /// value (<see cref="WholeRef"/>). Lists and maps: <see cref="TakesItems"/>. Devices use <c>$result:</c> (D-130).
     /// </summary>
     public static bool Takes(ParamSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        return spec.Kind == ParamKind.WholeNumber || spec.TakesValues && spec.Kind is ParamKind.Text or ParamKind.MultilineText;
+        return spec.TakesValues && spec.Kind is not (ParamKind.TextList or ParamKind.TextMap);
     }
 
     /// <summary>
-    /// The one reference a number setting is made of: the text, trimmed, is a single <c>{step.value}</c> (with an optional
-    /// <c>|fallback</c>) and nothing else. Null for a written number or text with something around the reference.
+    /// The one reference a number, time, choice or on/off setting is made of: the text, trimmed, is a single <c>{step.value}</c> (with an optional
+    /// <c>|fallback</c>) and nothing else. Null for a written setting or text with something around the reference.
     /// </summary>
     public static ValueRef? WholeRef(string? text)
     {
@@ -199,11 +200,21 @@ public static class StepValues
         return n < spec.Min || n > spec.Max ? $"Use {spec.Min} to {spec.Max}." : null;
     }
 
-    /// <summary>Whether each item of a list setting fills references (<c>process.run</c>'s arguments): one argument per item.</summary>
+    /// <summary>Whether each item of a list, or each value of a map (web request headers), fills references.</summary>
     public static bool TakesItems(ParamSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        return spec.TakesValues && spec.Kind == ParamKind.TextList;
+        return spec.TakesValues && spec.Kind is (ParamKind.TextList or ParamKind.TextMap);
+    }
+
+    /// <summary>
+    /// Whether an item that is one whole value becomes one item per line of it (D-171), so an earlier step can give the answers of
+    /// an Ask or the screens to use. A program argument never splits: it stays one argument, whatever it holds (D-131).
+    /// </summary>
+    public static bool Splits(ParamSpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        return TakesItems(spec) && spec.Kind == ParamKind.TextList && spec.Fill != FillRule.Argument;
     }
 
     // ---- Grammar (DESIGN §4.3) ----
@@ -391,7 +402,7 @@ public static class StepValues
             return "missing";
         StepDefault? typeDefault = defaults is { } d && d.TryGetValue(producer.Step, out var found) ? found : null;
         var policy = producer.OnFailure ?? typeDefault?.OnFailure ?? FailurePolicy.Stop;
-        var only = (producer.Only ?? typeDefault?.Only) is { } o && o != StepNode.OnlyAlways;
+        var only = producer.OnlyIf.Count > 0 || (producer.Only ?? typeDefault?.Only) is { } o && o != StepNode.OnlyAlways;
         var card = flow.Nodes.OfType<GroupNode>().FirstOrDefault(c => c.Members.Contains(producerId));
         var cardIgnores = card?.OnFailure == FailurePolicy.Ignore;
 
@@ -411,6 +422,9 @@ public static class StepValues
             return excusable[unit] = (flow.FindNode(unit)?.After ?? []).Any(e => Untakeable(e.From));
         }
         var memo = new Dictionary<string, Known>(StringComparer.Ordinal);
+        // One answer's link, or a plain link beside such links, is an alternative too: the step it leaves worked (D-173).
+        bool Alternative(string unit, Edge edge) => Untakeable(edge.From)
+            || edge.When == EdgeWhen.Success && StepAnswers.Branches(flow, edge.From) && FlowShape.MeetsAgain(flow, flow.FindNode(unit)!, edge);
         Known At(string unit)
         {
             if (memo.TryGetValue(unit, out var known))
@@ -420,9 +434,12 @@ public static class StepValues
             var edges = flow.FindNode(unit)?.After ?? [];
             foreach (var edge in edges)
             {
-                if (edges.Count == 1 || !Untakeable(edge.From))
+                if (edges.Count == 1 || !Alternative(unit, edge))
                     known = Stronger(known, Via(edge));
             }
+            // At least one of them fired, so what every one of them proves holds, whichever it was.
+            if (edges.Count > 1)
+                known = Stronger(known, edges.Select(Via).Aggregate(Weaker));
             return memo[unit] = known;
         }
         Known Via(Edge edge)
@@ -457,12 +474,15 @@ public static class StepValues
     /// <summary>Both hold (every sure edge fired); Succeeded and Failed of one step can't meet, so either wins.</summary>
     private static Known Stronger(Known a, Known b) => a == Known.Nothing || a == Known.Ran && b != Known.Nothing ? b : a;
 
+    /// <summary>One of them holds, not known which.</summary>
+    private static Known Weaker(Known a, Known b) => a == b ? a : a == Known.Nothing || b == Known.Nothing ? Known.Nothing : Known.Ran;
+
     // ---- Validation (DESIGN §4.6) ----
 
     /// <summary>
     /// What is wrong with the references in <paramref name="text"/>, a setting of step <paramref name="stepId"/> (DESIGN §4.6).
-    /// A setting that takes values gets every check; another text setting warns only about references that would work;
-    /// a device, number, choice or duration setting gets an error for them. Unknown step ids only warn (old text that
+    /// A setting that takes values gets every check; a <see cref="ParamSpec.Fixed"/> one warns only about references that would work
+    /// (they are used as written), or refuses them where they can't be a written value. Unknown step ids only warn (old text that
     /// looked like a reference stays as written).
     /// </summary>
     /// <param name="flows">Finds a called flow by id, for its outputs (T23.7); null = a call's values aren't checked.</param>
@@ -473,12 +493,12 @@ public static class StepValues
         ArgumentNullException.ThrowIfNull(spec);
         var problems = new List<ValueProblem>();
         var refs = Parse(text);
-        if (refs.Count == 0 || spec.Kind == ParamKind.TextMap || spec.Kind == ParamKind.TextList && !TakesItems(spec))
+        if (refs.Count == 0 || spec.Fixed && spec.Kind is (ParamKind.TextMap or ParamKind.TextList))
             return problems;
         catalog ??= ProviderCatalog.All;
-        if (spec.Kind == ParamKind.WholeNumber)
-            return NumberProblems(flow, stepId, spec, text, refs, catalog, defaults, flows);
         var takes = Takes(spec) || TakesItems(spec);
+        if (takes && SettingReader.HoldsOneThing(spec))
+            return OneValueProblems(flow, stepId, spec, text, refs, catalog, defaults, flows);
         var textKind = spec.Kind is ParamKind.Text or ParamKind.MultilineText or ParamKind.FilePath or ParamKind.FolderPath;
         foreach (var r in refs)
         {
@@ -492,24 +512,28 @@ public static class StepValues
             {
                 problems.Add(textKind
                     ? new(Severity.Warning, $"This setting doesn't take values; {r} is used as written.", r)
-                    : new(Severity.Error, $"Values from earlier steps only go in text settings; {spec.Title} can't use {r}.", r));
+                    : new(Severity.Error, spec.Kind == ParamKind.LibraryRef
+                        ? $"{spec.Title} needs a device: pick one under \"From earlier steps\" instead of {r}."
+                        : $"{spec.Title} is always as written; it can't use {r}.", r));
             }
         }
         return problems;
     }
 
     /// <summary>
-    /// A number setting (T25.3): a written number has no reference; one whole reference is checked like a text setting's, must
-    /// not be a device, and warns when it gives text (it may fail at run time); a reference with text around it is an error.
+    /// A number, time, choice or on/off setting (T25.3, D-171): a reference with text around it is an error; one whole reference is
+    /// checked like a text setting's, must not be a device, and warns when what it gives may not fit (it then fails at run time).
+    /// Known answers (an Ask's written ones) are read now, so a menu of times in a time setting says nothing.
     /// </summary>
-    private static List<ValueProblem> NumberProblems(Flow flow, string stepId, ParamSpec spec, string text, IReadOnlyList<ValueRef> refs,
+    private static List<ValueProblem> OneValueProblems(Flow flow, string stepId, ParamSpec spec, string text, IReadOnlyList<ValueRef> refs,
         IReadOnlyList<ProviderDescriptor> catalog, ValueDictionary<StepDefault>? defaults, Func<string, Flow?>? flows)
     {
         var problems = new List<ValueProblem>();
+        var number = spec.Kind == ParamKind.WholeNumber;
         if (WholeRef(text) is null)
         {
             foreach (var r in refs.Where(r => Exists(flow, r, catalog, flows)))
-                problems.Add(new(Severity.Error, $"{spec.Title} takes one number or one value like {r}, not text around it.", r));
+                problems.Add(new(Severity.Error, $"{spec.Title} takes one {(number ? "number" : "setting")} or one value like {r}, not text around it.", r));
             return problems;
         }
         var only = refs[0];
@@ -518,22 +542,41 @@ public static class StepValues
             problems.Add(new(warning ? Severity.Warning : Severity.Error, why, only));
         if (Exists(flow, only, catalog, flows))
         {
-            var kind = only.Source switch
-            {
-                ValueSource.Input => flow.Inputs.TryGetValue(only.Name, out var input) && input.Kind is not null ? ValueKind.Device : ValueKind.Text,
-                ValueSource.Run => ValueKind.Text,
-                _ => flow.FindNode(only.Name) is StepNode s && Descriptor(catalog, s) is { } d
-                    ? Find(flow, s, d, only.Value, flows, catalog)?.Kind ?? ValueKind.Text : ValueKind.Text,
-            };
+            var kind = KindOf(flow, only, catalog, flows);
             if (kind == ValueKind.Device)
-                problems.Add(new(Severity.Error, $"{only} is a device, not a number.", only));
+                problems.Add(new(Severity.Error, number ? $"{only} is a device, not a number." : $"{only} is a device; {spec.Title} needs {SettingReader.Needs(spec)}.", only));
+            else if (KnownAnswers(flow, only) is { } answers)
+            {
+                if (answers.FirstOrDefault(a => SettingReader.Read(spec, a, out _) is null) is { } misfit)
+                    problems.Add(new(Severity.Warning, $"The answer \"{misfit}\" doesn't fit {spec.Title}, which needs {SettingReader.Needs(spec)}. The step fails when it is chosen.", only));
+            }
             else if (kind == ValueKind.Text && why is null)
-                problems.Add(new(Severity.Warning, $"{only} is text: the step fails when it runs if it isn't a whole number from {spec.Min} to {spec.Max}.", only));
+                problems.Add(new(Severity.Warning, $"{only} is text: the step fails when it runs if it isn't {SettingReader.Needs(spec)}.", only));
         }
-        if (only.Fallback is { } fallback && fallback.Trim().Length > 0 && NumberProblem(spec, fallback) is { } bad)
-            problems.Add(new(Severity.Error, $"What to use when it has no value: {bad}", only));
+        if (only.Fallback is { } fallback && fallback.Trim().Length > 0)
+        {
+            var bad = number ? NumberProblem(spec, fallback)
+                : SettingReader.Read(spec, fallback, out _) is null ? $"\"{fallback.Trim()}\" isn't {SettingReader.Needs(spec)}." : null;
+            if (bad is not null)
+                problems.Add(new(Severity.Error, $"What to use when it has no value: {bad}", only));
+        }
         return problems;
     }
+
+    private static ValueKind KindOf(Flow flow, ValueRef r, IReadOnlyList<ProviderDescriptor> catalog, Func<string, Flow?>? flows) => r.Source switch
+    {
+        ValueSource.Input => flow.Inputs.TryGetValue(r.Name, out var input) && input.Kind is not null ? ValueKind.Device : ValueKind.Text,
+        ValueSource.Run => ValueKind.Text,
+        _ => flow.FindNode(r.Name) is StepNode s && Descriptor(catalog, s) is { } d
+            ? Find(flow, s, d, r.Value, flows, catalog)?.Kind ?? ValueKind.Text : ValueKind.Text,
+    };
+
+    /// <summary>Every text a reference can give, when that is known before the run: an Ask's written answers, or a text input's own (D-176) and its default. Null = not known.</summary>
+    private static IReadOnlyList<string>? KnownAnswers(Flow flow, ValueRef r) =>
+        r.Source == ValueSource.Input && flow.Inputs.TryGetValue(r.Name, out var input) && input is { IsText: true, Choices.Count: > 0 }
+            ? [.. input.Answers.Select(a => a.Value).Append(input.Default)]
+        : r.Source == ValueSource.Step && flow.FindNode(r.Name) is StepNode { Step: ProviderCatalog.PromptAskId } ask && r.Value is Prompts.AnswerValue or Prompts.AnswerTextValue
+            ? Prompts.KnownAnswers(flow, ask, r.Value) : null;
 
     /// <summary>Whether the reference names something real (so outside a setting that takes values it is worth a word).</summary>
     private static bool Exists(Flow flow, ValueRef r, IReadOnlyList<ProviderDescriptor> catalog, Func<string, Flow?>? flows) => r.Source switch
@@ -672,14 +715,14 @@ public static class StepValues
         ArgumentNullException.ThrowIfNull(flow);
         catalog ??= ProviderCatalog.All;
         var uses = new List<Use>();
-        foreach (var step in flow.Nodes.OfType<StepNode>())
+        foreach (var step in FlowChecks.Steps(flow))
         {
             if (Descriptor(catalog, step) is not { } descriptor)
                 continue;
             foreach (var (name, setting) in step.With)
             {
-                if (setting is ScalarParam { Text: var text } && descriptor.FindParam(name) is { } spec && Takes(spec))
-                    uses.AddRange(Parse(text).Select(r => new Use(step, spec, r)));
+                if (descriptor.FindParam(name) is { } spec)
+                    uses.AddRange(TextsOf(setting, spec).SelectMany(Parse).Select(r => new Use(step, spec, r)));
             }
         }
         return uses;
@@ -719,15 +762,10 @@ public static class StepValues
     {
         ArgumentNullException.ThrowIfNull(flow);
         catalog ??= ProviderCatalog.All;
-        var nodes = new List<Node>(flow.Nodes.Count);
-        var any = false;
-        foreach (var node in flow.Nodes)
+        StepNode Rewritten(StepNode step)
         {
-            if (node is not StepNode step || Descriptor(catalog, step) is not { } descriptor)
-            {
-                nodes.Add(node);
-                continue;
-            }
+            if (Descriptor(catalog, step) is not { } descriptor)
+                return step;
             Dictionary<string, ParamValue>? changed = null;
             foreach (var (name, setting) in step.With)
             {
@@ -740,26 +778,37 @@ public static class StepValues
                         (changed ??= new(step.With, StringComparer.Ordinal))[name] = new MapParam(new(entries));
                     continue;
                 }
-                if (setting is not ScalarParam { Text: var text } || descriptor.FindParam(name) is not { } spec || !Takes(spec))
+                if (descriptor.FindParam(name) is not { } spec)
                     continue;
-                var next = Rewrite(text, r => replace(step, r));
-                if (!ReferenceEquals(next, text))
-                    (changed ??= new(step.With, StringComparer.Ordinal))[name] = new ScalarParam(next);
+                ParamValue Item(ParamValue item) => item is ScalarParam { Text: var was } && Rewrite(was, r => replace(step, r)) is var now
+                    && !ReferenceEquals(now, was) ? new ScalarParam(now) : item;
+                ParamValue next = setting switch
+                {
+                    ScalarParam when Takes(spec) => Item(setting),
+                    ListParam list when TakesItems(spec) && list.Items.Any(i => !ReferenceEquals(Item(i), i)) => new ListParam([.. list.Items.Select(Item)]),
+                    MapParam values when TakesItems(spec) && values.Entries.Values.Any(i => !ReferenceEquals(Item(i), i)) =>
+                        new MapParam(new(values.Entries.Select(e => KeyValuePair.Create(e.Key, Item(e.Value))))),
+                    _ => setting,
+                };
+                if (!ReferenceEquals(next, setting))
+                    (changed ??= new(step.With, StringComparer.Ordinal))[name] = next;
             }
-            if (changed is null)
-            {
-                nodes.Add(node);
-                continue;
-            }
-            any = true;
-            nodes.Add(step with { With = new(changed) });
+            return changed is null ? step : step with { With = new(changed) };
         }
+        // A step's checks are asked about as the step itself, so an edit of one step (a paste) reaches them.
+        var next = flow with
+        {
+            Nodes = [.. flow.Nodes.Select(n => n is not StepNode step ? n
+                : step.OnlyIf.Count == 0 ? Rewritten(step)
+                : Rewritten(step) with { OnlyIf = [.. step.OnlyIf.Select(c => Rewritten(c with { Id = step.Id }) with { Id = c.Id })] })],
+            Triggers = [.. flow.Triggers.Select(t => t.OnlyIf.Count == 0 ? t : t with { OnlyIf = [.. t.OnlyIf.Select(Rewritten)] })],
+            OnlyIf = [.. flow.OnlyIf.Select(Rewritten)],
+        };
         var outputs = flow.Outputs;
         if (inOutputs is not null && flow.Outputs.Any(o => !ReferenceEquals(Rewrite(o.Value, inOutputs), o.Value)))
             outputs = new(flow.Outputs.Select(o => KeyValuePair.Create(o.Key, Rewrite(o.Value, inOutputs))));
-        if (!any && outputs.Equals(flow.Outputs))
-            return flow;
-        return flow with { Nodes = any ? [.. nodes] : flow.Nodes, Outputs = outputs };
+        next = next with { Outputs = outputs };
+        return next.Equals(flow) ? flow : next;
     }
 
     /// <summary>
@@ -788,7 +837,7 @@ public static class StepValues
         ArgumentNullException.ThrowIfNull(flow);
         catalog ??= ProviderCatalog.All;
         var wanted = new HashSet<(string Step, string Value)>();
-        foreach (var step in flow.Nodes.OfType<StepNode>())
+        foreach (var step in FlowChecks.Steps(flow))
         {
             var descriptor = Descriptor(catalog, step);
             foreach (var (name, setting) in step.With)
@@ -851,8 +900,9 @@ public static class StepValues
     /// <summary>The texts of a setting that fill references: one for a text setting, each item of a list whose items fill.</summary>
     private static IEnumerable<string> TextsOf(ParamValue setting, ParamSpec spec) => setting switch
     {
-        ScalarParam { Text: var text } when Takes(spec) && (spec.Kind != ParamKind.WholeNumber || WholeRef(text) is not null) => [text],
+        ScalarParam { Text: var text } when Takes(spec) && (!SettingReader.HoldsOneThing(spec) || WholeRef(text) is not null) => [text],
         ListParam list when TakesItems(spec) => list.Items.OfType<ScalarParam>().Select(i => i.Text),
+        MapParam map when TakesItems(spec) => map.Entries.Values.OfType<ScalarParam>().Select(i => i.Text),
         _ => [],
     };
 
@@ -908,7 +958,12 @@ public static class StepValues
             foreach (var v in Of(flow, producer, d, flows, catalog).Where(v => v.Sensitive || values.IsMarkedSensitive(producer.Id, v.Name)))
             {
                 if (values.TryGet(producer.Id, v.Name, out var given) && Show(given, library) is { Length: > 0 } text)
+                {
                     secrets.Add((text, v.Title));
+                    // A step that takes a path (Check file, Close program) says only its last part (D-171).
+                    if (text.LastIndexOfAny(['\\', '/']) is >= 0 and var slash && text.Length - slash > 4)
+                        secrets.Add((text[(slash + 1)..], v.Title));
+                }
             }
         }
         // A text input filled from a Sensitive value in the caller (T23.7) stays hidden in this run too.
@@ -979,14 +1034,51 @@ public static class StepValues
 
     private static ParamValue FillParam(Flow flow, ParamValue setting, ParamSpec spec, RunValues values, Library library) => setting switch
     {
-        // A number setting is filled only when it is one whole reference; the step parses and range-checks what comes out (T25.3).
-        ScalarParam { Text: var number } when spec.Kind == ParamKind.WholeNumber =>
-            WholeRef(number) is null ? setting : new ScalarParam(FillText(flow, number.Trim(), values, library).Trim()),
-        ScalarParam { Text: var text } when Takes(spec) => new ScalarParam(FillText(flow, text, values, library, spec.Kind == ParamKind.Text, spec.Fill, spec.LongText ? TextExtract.MaxFilled : MaxFilledLength)),
-        ListParam list when TakesItems(spec) => new ListParam(new ValueList<ParamValue>(list.Items.Select(i =>
-            i is ScalarParam { Text: var item } ? new ScalarParam(FillText(flow, item, values, library, singleLine: false, spec.Fill)) : i))),
+        // A number, time, choice or on/off is filled only when it is one whole reference; Settle reads what comes out (T25.3, D-171).
+        ScalarParam { Text: var one } when Takes(spec) && SettingReader.HoldsOneThing(spec) =>
+            WholeRef(one) is null ? setting : new ScalarParam(FillText(flow, one.Trim(), values, library).Trim()),
+        ScalarParam { Text: var text } when Takes(spec) => new ScalarParam(FillText(flow, text, values, library, spec.Kind != ParamKind.MultilineText, spec.Fill, spec.LongText ? TextExtract.MaxFilled : MaxFilledLength)),
+        ListParam list when TakesItems(spec) => new ListParam(new ValueList<ParamValue>(list.Items.SelectMany(i => FillItem(flow, i, spec, values, library)))),
+        MapParam map when TakesItems(spec) => new MapParam(new(map.Entries.Select(e => KeyValuePair.Create(e.Key,
+            e.Value is ScalarParam { Text: var entry } ? new ScalarParam(FillText(flow, entry, values, library, rule: spec.Fill)) : e.Value)))),
         _ => setting,
     };
+
+    /// <summary>One list item filled: usually one item; one per line of a value that is the whole item where the setting <see cref="Splits"/>.</summary>
+    private static IEnumerable<ParamValue> FillItem(Flow flow, ParamValue item, ParamSpec spec, RunValues values, Library library)
+    {
+        if (item is not ScalarParam { Text: var text })
+            return [item];
+        var filled = FillText(flow, text, values, library, singleLine: false, spec.Fill);
+        return Splits(spec) && WholeRef(text) is not null
+            ? filled.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(ParamValue (line) => new ScalarParam(line))
+            : [new ScalarParam(filled)];
+    }
+
+    /// <summary>
+    /// The filled step with each number, time, choice and on/off that came from a value in its stored form ("Shut down" →
+    /// <c>shutDown</c>, "2 hours" → <c>2h</c>, D-171), so providers read it as if it were written. <paramref name="problem"/> says why
+    /// one can't be used: the step fails with it. Settings written by hand are left alone (the validator checked them).
+    /// </summary>
+    public static StepNode Settle(StepNode written, StepNode filled, ProviderDescriptor descriptor, out string? problem)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+        ArgumentNullException.ThrowIfNull(filled);
+        ArgumentNullException.ThrowIfNull(descriptor);
+        problem = null;
+        Dictionary<string, ParamValue>? changed = null;
+        foreach (var (name, setting) in filled.With)
+        {
+            if (setting is not ScalarParam { Text: var text } || descriptor.FindParam(name) is not { } spec || !Takes(spec) || !SettingReader.HoldsOneThing(spec)
+                || !written.With.TryGetValue(name, out var before) || before is not ScalarParam { Text: var was } || WholeRef(was) is null)
+                continue;
+            if (SettingReader.Read(spec, text, out problem) is not { } stored)
+                return filled;
+            if (stored != text)
+                (changed ??= new(filled.With, StringComparer.Ordinal))[name] = new ScalarParam(stored);
+        }
+        return changed is null ? filled : filled with { With = new(changed) };
+    }
 
     /// <summary>One text with its references filled (see <see cref="Fill"/>); cut at <see cref="MaxFilledLength"/>.</summary>
     /// <param name="rule">How a value is written: percent-encoded in an address, <c>%</c> guarded in a program argument.</param>
@@ -999,7 +1091,10 @@ public static class StepValues
         var result = new StringBuilder();
         if (rule == FillRule.Target)
             rule = SchemeOf(text.Trim(' ')) is null ? FillRule.Argument : FillRule.Url;
-        foreach (var part in Split(text))
+        var pieces = Split(text);
+        if (rule == FillRule.Body) // JSON written here, not a body that is one value (it may be JSON already)
+            rule = pieces is [{ Ref: null } first, ..] && first.Text.TrimStart() is ['{' or '[', ..] ? FillRule.Body : FillRule.None;
+        foreach (var part in pieces)
         {
             if (part.Ref is not { } r)
             {
@@ -1022,7 +1117,12 @@ public static class StepValues
             if (singleLine)
                 value = value.ReplaceLineEndings(" ");
             if (rule != FillRule.None && given)
-                value = rule == FillRule.Url ? Uri.EscapeDataString(value) : value.Replace('%', PercentGuard);
+                value = rule switch
+                {
+                    FillRule.Url => Uri.EscapeDataString(value),
+                    FillRule.Body => System.Text.Json.JsonEncodedText.Encode(value, System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString(),
+                    _ => value.Replace('%', PercentGuard),
+                };
             result.Append(value);
         }
         return RunValues.Cut(result.ToString(), maxLength);

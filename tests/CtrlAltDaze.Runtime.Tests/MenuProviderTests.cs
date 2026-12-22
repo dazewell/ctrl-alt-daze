@@ -99,7 +99,7 @@ public sealed class MenuProviderTests : IDisposable
     public async Task ThePickedFlowIsAValueForLaterSteps()
     {
         Define(FlowYaml("couch", "Couch", Menu("pick", "tv, desk"),
-                "{ id: say, step: notify, after: [pick], with: { text: \"Going to {pick.picked|nothing}\" } }")
+                "{ id: say, step: notify, after: [pick], with: { text: \"Going to {pick.answerText|nothing}\" } }")
             + FlowYaml("tv", "TV", Notify("a")) + FlowYaml("desk", "Desk", Notify("b")));
         string? said = null;
         _provider.On("say", (c, _) =>

@@ -253,16 +253,6 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<GlyphOption> GlyphOptions { get; } = BuildGlyphs();
 
-    /// <summary>Tray submenu ("" = top level); the editable ComboBox commits on leaving it.</summary>
-    [ObservableProperty]
-    public partial string TrayFolder { get; set; } = "";
-
-    [ObservableProperty]
-    public partial IReadOnlyList<string> Folders { get; private set; } = [];
-
-    [ObservableProperty]
-    public partial bool LineAbove { get; set; }
-
     public ObservableCollection<ShortcutViewModel> Shortcuts { get; } = [];
 
     /// <summary>"Test this step", or "Show the menu" for a menu (DESIGN §3.7).</summary>
@@ -394,20 +384,28 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             {
                 case StepNode step:
                     LoadStep(step);
+                    LoadFamily(step);
                     LoadGivenValues(step);
+                    LoadAnswers(step);
                     break;
                 case GroupNode card:
                     LoadCard(card);
+                    LoadFamily(null);
+                    LoadAnswers(null);
                     LoadGivenValues(null);
                     break;
                 default:
+                    LoadAnswers(null);
                     LoadGivenValues(null);
+                    LoadFamily(null);
                     ClearFields();
                     if (flow is not null)
                         LoadFlow(flow);
                     break;
             }
+            LoadConditions(node as StepNode, mode == InspectorMode.Flow ? flow : null);
             LoadConnections();
+            LoadSummaries();
         }
         finally
         {
@@ -435,23 +433,53 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
         {
             ClearFields();
             _stepType = step.Step;
-            foreach (var spec in descriptor?.Params ?? [])
-            {
-                var field = new ParamFieldViewModel(spec, WriteParam, _fileExists)
-                {
-                    IsCallInputs = step.Step == ProviderCatalog.RunFlowId && spec.Name == FlowInputs.Param,
-                };
-                field.DevicePicked += OnDevicePicked;
+            foreach (var field in NewFields(step.Step, WriteParam))
                 Fields.Add(field);
-            }
-            HasFields = Fields.Count > 0;
-            foreach (var kind in Fields.Where(f => f.IsDevice).Select(f => f.Spec.Library).OfType<LibraryKind>().Distinct())
-                _ = RefreshDevicesAsync(kind);
-            foreach (var kind in Fields.Select(f => f.Spec.Suggest).Where(s => s?.Source == SuggestSource.Devices && s.Kind != ParamSuggest.AndroidApps).Select(s => s!.Kind).Distinct())
-                _ = RefreshSuggestionsAsync(kind);
         }
-        var path = $"flows.{FlowId}.nodes.{step.Id}.with.";
-        foreach (var field in Fields)
+        LoadFields(Fields, step, $"flows.{FlowId}.nodes.{step.Id}.with", (_session.Current.Flows.FirstOrDefault(f => f.Id == FlowId), step.Id));
+    }
+
+    /// <summary>The settings of a step type, writing through <paramref name="write"/>; asks once what is on this PC for their lists.</summary>
+    /// <param name="condition">For an "Only if" row: without the help that is about a check as a step.</param>
+    internal List<ParamFieldViewModel> NewFields(string stepType, Action<ParamFieldViewModel, ParamValue?> write, bool condition = false)
+    {
+        List<ParamFieldViewModel> fields = [];
+        foreach (var spec in ProviderCatalog.Find(stepType)?.Params ?? [])
+        {
+            var shown = condition && spec.Help is { } help && help.Contains(ProviderCatalog.WaitUntilHelp, StringComparison.Ordinal)
+                ? spec with { Help = help.Replace(ProviderCatalog.WaitUntilHelp, "", StringComparison.Ordinal).Trim() }
+                : spec;
+            var field = new ParamFieldViewModel(shown, write, _fileExists)
+            {
+                IsCallInputs = stepType == ProviderCatalog.RunFlowId && spec.Name == FlowInputs.Param,
+                IsAnswers = stepType == ProviderCatalog.PromptAskId && spec.Name == "choices",
+            };
+            field.DevicePicked += OnDevicePicked;
+            fields.Add(field);
+        }
+        RefreshLists(fields);
+        return fields;
+    }
+
+    /// <summary>Asks the engine what is on this PC now for every list <paramref name="fields"/> show.</summary>
+    private void RefreshLists(IReadOnlyCollection<ParamFieldViewModel> fields)
+    {
+        foreach (var kind in fields.Where(f => f.IsDevice).Select(f => f.Spec.Library).OfType<LibraryKind>().Distinct())
+            _ = RefreshDevicesAsync(kind);
+        // The screens checklist has no drop-down to retry from.
+        foreach (var kind in fields.Select(f => f.Spec.Suggest).Where(s => s?.Source == SuggestSource.Devices && s.Kind != ParamSuggest.AndroidApps).Select(s => s!.Kind).Distinct())
+            _ = RefreshSuggestionsAsync(kind);
+    }
+
+    /// <summary>Every setting on the panel with the step it belongs to: the selected step's, and those of the conditions (D-175).</summary>
+    private IEnumerable<(ParamFieldViewModel Field, StepNode Step)> LiveFields() =>
+        (Node is StepNode step ? Fields.Select(f => (f, step)) : []).Concat(ConditionLists().SelectMany(l => l.Rows).SelectMany(r => r.Fields.Select(f => (f, r.Check))));
+
+    /// <summary>Fills <paramref name="fields"/> from <paramref name="step"/>, with what is wrong under <paramref name="path"/> (its <c>with</c>).</summary>
+    /// <param name="values">The flow and step whose earlier values the settings may use.</param>
+    private void LoadFields(IEnumerable<ParamFieldViewModel> fields, StepNode step, string path, (Flow? Flow, string Step) values)
+    {
+        foreach (var field in fields)
         {
             step.With.TryGetValue(field.Name, out var value);
             if (field.IsDevice && field.Spec.Library is { } kind)
@@ -459,11 +487,11 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             else if (field.IsKindDevice)
                 SetKindDevices(field, step, (value as ScalarParam)?.Text);
             var errors = _session.Problems.Where(p => p.Severity == Severity.Error).ToList();
-            var problem = errors.FirstOrDefault(p => p.Path == path + field.Name)?.Message
+            var problem = errors.FirstOrDefault(p => p.Path == $"{path}.{field.Name}")?.Message
                 // A missing required setting is reported on "with" as "Device is missing." (UX §5.7 #9).
-                ?? (errors.Any(p => p.Path == path[..^1] && p.Message == $"{field.Spec.Title} is missing.")
+                ?? (errors.Any(p => p.Path == path && p.Message == $"{field.Spec.Title} is missing.")
                     ? field.IsFlowRef ? "Choose a flow." : field.IsDevice ? "Choose a device." : "Fill this in." : null);
-            field.SetValueContext(_session.Current.Flows.FirstOrDefault(f => f.Id == FlowId), step.Id, flows: CalledFlowOf);
+            field.SetValueContext(values.Flow, values.Step, flows: CalledFlowOf);
             field.Load(value, problem);
             Suggest(field, step);
             if (field.IsCallInputs)
@@ -654,12 +682,10 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
         _post(() =>
         {
             _suggested[kind] = devices;
-            if (Node is not StepNode step)
-                return;
             _loading = true;
             try
             {
-                foreach (var field in Fields.Where(f => f.Spec.Suggest is { Source: SuggestSource.Devices } s && s.Kind == kind))
+                foreach (var (field, step) in LiveFields().Where(l => l.Field.Spec.Suggest is { Source: SuggestSource.Devices } s && s.Kind == kind))
                     Suggest(field, step);
             }
             finally
@@ -680,37 +706,10 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
         PolicyIndex = (int)(card.OnFailure ?? FailurePolicy.Stop);
     }
 
-    private string? _foldersFlowId;
-
-    private void SetFolders(Flow flow, bool includeOwn)
-    {
-        var folders = _session.Current.Flows.Where(f => includeOwn || f.Id != flow.Id).Select(f => f.Tray.Folder).OfType<string>()
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCulture).ToList();
-        if (!folders.SequenceEqual(Folders))
-            Folders = folders;
-    }
-
-    /// <summary>The Group box lost focus: its text is a choice now, so the list holds it and the box keeps showing it.</summary>
-    public void CommitFolder()
-    {
-        if (_canvas.Flow is { } flow)
-            SetFolders(flow, includeOwn: true);
-    }
-
     private void LoadFlow(Flow flow)
     {
         FlowName = flow.Name;
         FlowGlyph = FlowItemViewModel.DecodeGlyph(flow.Glyph ?? FirstGlyph(flow));
-        // Typing in the editable Tray folder box saves each key and lands here: rewriting its text (a trimmed
-        // "My " loses the space) or swapping its item list resets the box, drops focus and selects all (issue #74).
-        if (TrayFolder.Trim() != (flow.Tray.Folder ?? ""))
-            TrayFolder = flow.Tray.Folder ?? "";
-        LineAbove = flow.Tray.Separator;
-        // Other flows' folders only while typing: this flow's own text would grow the list with every typed letter.
-        // A different flow (or the box losing focus: CommitFolder) lists its own folder too, so the box can show it.
-        var own = _foldersFlowId != flow.Id;
-        _foldersFlowId = flow.Id;
-        SetFolders(flow, includeOwn: own);
         WhenRunningIndex = (int)flow.WhenRunning;
         ShowPopup = flow.Popup;
         LoadInputs(flow);
@@ -800,23 +799,23 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
                     _loading = false;
                 }
             }
-            if (Node is StepNode step)
+            _loading = true;
+            try
             {
-                _loading = true;
-                try
+                foreach (var (field, step) in LiveFields())
                 {
-                    foreach (var field in Fields.Where(f => f.Spec.Library == kind))
+                    if (field.Spec.Library == kind)
                     {
                         var current = step.With.TryGetValue(field.Name, out var v) ? (v as ScalarParam)?.Text : null;
                         field.SetDevices(Options(field, kind, current), current);
                     }
-                    foreach (var field in Fields.Where(f => f.IsCallInputs))
+                    else if (field.IsCallInputs)
                         LoadCallInputs(field, step);
                 }
-                finally
-                {
-                    _loading = false;
-                }
+            }
+            finally
+            {
+                _loading = false;
             }
         });
     }
@@ -853,16 +852,19 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
 
     private void WriteChanged(ParamFieldViewModel field, ParamValue? value) => EditStep(s =>
     {
-        var written = s with
-        {
-            With = value is null
-                ? new(s.With.Where(e => e.Key != field.Name))
-                : new([.. s.With, new KeyValuePair<string, ParamValue>(field.Name, value)]),
-        };
+        var written = WithParam(s, field.Name, value);
         if (s.Step == ProviderCatalog.PromptPickId && field.Name == "kind")
             written = DropStaleDefault(written);
         return field.IsFlowRef && s.Step == ProviderCatalog.RunFlowId ? KeepPassedInputs(written, s, _session.Current) : written;
     });
+
+    /// <summary>The step with one setting written; null leaves it out.</summary>
+    internal static StepNode WithParam(StepNode step, string name, ParamValue? value) => step with
+    {
+        With = value is null
+            ? new(step.With.Where(e => e.Key != name))
+            : new([.. step.With, new KeyValuePair<string, ParamValue>(name, value)]),
+    };
 
     /// <summary>Changing a Pick's kind clears a default that isn't an item of the new kind (D-128); one that still fits stays.</summary>
     private StepNode DropStaleDefault(StepNode pick) =>
@@ -885,7 +887,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             return;
         var (library, key) = LibraryDevices.Add(_session.Current.Library, kind, device);
         _session.Update(c => c with { Library = library });
-        WriteParam(field, new ScalarParam(key));
+        field.Write(new ScalarParam(key));
     }
 
     private async Task CaptureLayoutAsync(ParamFieldViewModel field)
@@ -895,7 +897,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
         var answer = await _engine.SendAsync(new PipeRequest { Op = Ops.CaptureDisplayLayout, Key = key }).ConfigureAwait(false);
         _post(() =>
         {
-            if (NodeId != nodeId || !Fields.Contains(field))
+            if (NodeId != nodeId || !LiveFields().Any(l => l.Field == field))
                 return; // the selection moved on while the screens were read
 
             var captured = answer is { Ok: true, Yaml: { } yaml } ? ConfigYaml.Load(yaml).Config?.Library.Displays is { Count: > 0 } displays ? displays[0] : null : null;
@@ -905,7 +907,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
                 return;
             }
             _session.Update(c => c with { Library = c.Library with { Displays = [.. c.Library.Displays, captured] } });
-            WriteParam(field, new ScalarParam(captured.Key));
+            field.Write(new ScalarParam(captured.Key));
         });
     }
 
@@ -964,14 +966,6 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void PickGlyph(GlyphOption option) =>
         EditFlow(f => f with { Glyph = f.Glyph is null && option.Code == FirstGlyph(f) ? null : option.Code });
-
-    partial void OnTrayFolderChanged(string value)
-    {
-        var folder = value.Trim();
-        EditFlow(f => f with { Tray = f.Tray with { Folder = folder.Length == 0 ? null : folder } });
-    }
-
-    partial void OnLineAboveChanged(bool value) => EditFlow(f => f with { Tray = f.Tray with { Separator = value } });
 
     partial void OnWhenRunningIndexChanged(int value)
     {
@@ -1265,11 +1259,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             if (_recordingShortcut)
                 _ = _engine.SendAsync(new PipeRequest { Op = Ops.RecordHotkey, On = true });
             _ = RefreshShortcutProblemsAsync();
-            foreach (var kind in Fields.Select(f => f.Spec.Library).OfType<LibraryKind>().Distinct())
-                _ = RefreshDevicesAsync(kind);
-            // The screens checklist has no drop-down to retry from.
-            foreach (var kind in Fields.Select(f => f.Spec.Suggest).Where(s => s?.Source == SuggestSource.Devices && s.Kind != ParamSuggest.AndroidApps).Select(s => s!.Kind).Distinct())
-                _ = RefreshSuggestionsAsync(kind);
+            RefreshLists([.. LiveFields().Select(l => l.Field)]);
         }
     });
 

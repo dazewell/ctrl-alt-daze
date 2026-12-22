@@ -177,9 +177,10 @@ public sealed class FlowLauncher(FlowRunner runner, RunHistory? history = null)
             string? note = null;
             if (StartPrompts is { } prompts && flow.Inputs.Values.Any(i => i.Ask))
             {
-                var answer = await prompts.AskAsync(flow, library, trigger, cancel.Token).ConfigureAwait(false);
+                var answer = await prompts.AskAsync(flow, library, trigger, cancel.Token, inputs).ConfigureAwait(false);
                 note = answer.Note;
                 flow = answer.Flow ?? flow;
+                inputs = answer.Texts ?? inputs;
             }
             else
             {

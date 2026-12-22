@@ -84,7 +84,7 @@ public sealed class PcKeysProvider(IKeyboard keyboard, TimeProvider time) : ISte
 
     private KeyTarget Bring(string program, CancellationToken cancellationToken)
     {
-        var name = ProcessRunningProbe.ProgramName(Environment.ExpandEnvironmentVariables(program));
+        var name = ProcessRunningProbe.ProgramName(StepParams.Expand(program));
         var window = keyboard.MainWindow(name, out var running)
             ?? throw new StepFailedException(running ? $"{name} has no window to press keys in." : $"{name} isn't running.");
         if (window.Elevated)

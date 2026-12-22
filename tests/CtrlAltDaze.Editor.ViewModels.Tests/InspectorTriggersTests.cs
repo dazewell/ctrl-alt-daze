@@ -94,42 +94,27 @@ public sealed class InspectorTriggersTests : IDisposable
     }
 
     [Fact]
-    public void AddEventAppendsAnUnlockEvent()
+    public void TheStartsMenuListsEveryEventOnceInGroups()
     {
-        _inspector.AddEventCommand.Execute(null);
-
-        Assert.Equal(new EventTrigger("session.unlock"), Saved[^1]);
-    }
-
-    private EventOptionViewModel Box(string name) => _inspector.EventGroups.SelectMany(g => g.Events).Single(e => e.Name == name);
-
-    [Fact]
-    public void EventPickerListsEveryEventGroupedAndTicksTheUsedOnes()
-    {
-        Assert.Equal(["Session", "Power", "Devices", "Sound and screens", "Network", "Flows", "Files", "Windows"], _inspector.EventGroups.Select(g => g.Title));
-        Assert.Equal(TriggerText.Events.Order(), _inspector.EventGroups.SelectMany(g => g.Events).Select(e => e.Name).Order());
-        Assert.True(Box("session.unlock").IsChecked);
-        Assert.False(Box("power.resume").IsChecked);
+        Assert.Equal(["Session", "Power", "Devices", "Sound and screens", "Network", "Flows", "Files", "Windows"], InspectorViewModel.EventGroups.Select(g => g.Title));
+        Assert.Equal(TriggerText.Events.Order(), InspectorViewModel.EventGroups.SelectMany(g => g.Events).Select(e => e.Name).Order());
     }
 
     [Fact]
-    public void TickingAddsRowsInOrderAndUntickingRemovesThem()
+    public void PickingAnEventAddsItsRowOpenAndPickingItAgainAddsAnother()
     {
-        Box("power.resume").IsChecked = true;
-        Box("network.connected").IsChecked = true;
-        Assert.Equal([new EventTrigger("session.unlock"), new EventTrigger("power.resume"), new EventTrigger("network.connected")], Saved.Skip(1));
-        Assert.Equal(4, _inspector.Triggers.Count);
+        _inspector.AddEvent("power.resume");
+        _inspector.AddEvent("file.created");
+        _inspector.AddEvent("file.created"); // two folders to watch
 
-        Box("power.resume").IsChecked = false;
-        Assert.Equal([new EventTrigger("session.unlock"), new EventTrigger("network.connected")], Saved.Skip(1));
-        Assert.True(Box("network.connected").IsChecked);
-        Assert.False(Box("power.resume").IsChecked);
+        Assert.Equal(["session.unlock", "power.resume", "file.created", "file.created"], Saved.Skip(1).Cast<EventTrigger>().Select(e => e.Name));
+        Assert.True(_inspector.Triggers[^1].IsOpen);
     }
 
     [Fact]
-    public void TickingAWindowsEventAddsARowOnTheSystemLog()
+    public void AWindowsEventStartsOnTheSystemLog()
     {
-        Box("windows.event").IsChecked = true;
+        _inspector.AddEvent("windows.event");
 
         Assert.Equal(new EventTrigger("windows.event") { Log = "System" }, Saved[^1]);
         Assert.Equal("System", _inspector.Triggers[^1].LogText);
@@ -138,7 +123,7 @@ public sealed class InspectorTriggersTests : IDisposable
     [Fact]
     public void ANetworkRowPicksCableWifiOrAWifiName()
     {
-        Box("network.connected").IsChecked = true;
+        _inspector.AddEvent("network.connected");
         var row = _inspector.Triggers[^1];
         Assert.True(row.IsNetwork);
         Assert.False(row.ShowNetworkName);
@@ -158,18 +143,17 @@ public sealed class InspectorTriggersTests : IDisposable
     }
 
     [Fact]
-    public void TickingKeepsTheSettingsOfExistingRowsAndUndoRestores()
+    public void AddingAnEventKeepsTheSettingsOfExistingRowsAndUndoRestores()
     {
-        _inspector.Triggers[1].OnlyIndex = 1; // session.unlock, only on battery
+        _inspector.Triggers[1].Conditions.Add(ConditionsEditorTests.Way("power.source")); // session.unlock
         var before = Saved.ToList();
-        Box("device.added").IsChecked = true;
+        _inspector.AddEvent("device.added");
 
-        Assert.Equal("onBattery", Saved[1].Only);
+        Assert.Equal("power.source", Assert.Single(Saved[1].OnlyIf).Step);
         Assert.Equal(before.Count + 1, Saved.Count);
 
         _canvas.Undo();
         Assert.Equal(before, Saved);
-        Assert.False(Box("device.added").IsChecked);
     }
 
     [Fact]
@@ -234,14 +218,17 @@ public sealed class InspectorTriggersTests : IDisposable
     }
 
     [Fact]
-    public void EventAndOnlyPickersEditTheEvent()
+    public void TheEventPickerAndItsConditionsEditTheEvent()
     {
         var row = _inspector.Triggers[1];
         row.EventIndex = WhenThisRuns.EventChoices.ToList().FindIndex(c => c.Name == "power.resume");
-        row.OnlyIndex = 1;
+        _inspector.Triggers[1].Conditions.Add(ConditionsEditorTests.Way("power.source"));
+        Assert.Equal("When the PC wakes up, only if plugged in", _inspector.Triggers[1].Sentence);
+        _inspector.Triggers[1].Conditions.Rows[0].ShownFields.Single(f => f.Name == "is").Choice = "onBattery";
 
-        Assert.Equal(new EventTrigger("power.resume") { Only = "onBattery" }, Saved[1]);
-        Assert.Equal("When the PC wakes up, only on battery", _inspector.Triggers[1].Sentence);
+        Assert.Equal(new EventTrigger("power.resume") { OnlyIf = [ConditionsEditorTests.OnBattery] }, Saved[1]);
+        Assert.Equal("When the PC wakes up, only if on battery", _inspector.Triggers[1].Sentence);
+        Assert.True(_inspector.Triggers[1].IsOpen);
     }
 
     [Fact]
@@ -290,8 +277,8 @@ public sealed class InspectorTriggersTests : IDisposable
     }
 
     [Fact]
-    public void ASchedulesOnlyIsNotShownBecauseTheRuntimeNeverChecksIt() =>
-        Assert.Equal("Weekdays at 22:30", WhenThisRuns.Sentence(new AtTrigger(new TimeOnly(22, 30), Days.Weekdays) { Only = "onBattery" }));
+    public void ASchedulesConditionsAreInItsSentence() =>
+        Assert.Equal("Weekdays at 22:30, only if on battery", WhenThisRuns.Sentence(new AtTrigger(new TimeOnly(22, 30), Days.Weekdays) { OnlyIf = [ConditionsEditorTests.OnBattery] }));
 
     [Fact]
     public void IntervalsStopAt24HoursBecauseTheyRestartAtMidnight()
@@ -324,7 +311,7 @@ public sealed class InspectorTriggersTests : IDisposable
     [Fact]
     public async Task TestResultOfTheSecondOfTwoEqualTriggersShowsOnTheSecond()
     {
-        _inspector.AddEventCommand.Execute(null); // a second session.unlock beside the first
+        _inspector.AddEvent("session.unlock"); // a second session.unlock beside the first
         Assert.Equal(Saved[1], Saved[2]);
 
         await _inspector.TestTriggerAsync(2);

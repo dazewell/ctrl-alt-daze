@@ -23,7 +23,9 @@ public static class FlowRefs
             return config;
         return config with
         {
-            Flows = [.. config.Flows.Select(f => Uses(f, oldId)
+            // A link for one flow of a menu follows its new id too (D-173).
+            Flows = [.. config.Flows.Select(f => f.Nodes.OfType<StepNode>().Where(s => StepAnswers.Gives(s) && Names(s, oldId))
+                .Aggregate(f, (at, menu) => StepAnswers.Rename(at, menu.Id, oldId, newId))).Select(f => Uses(f, oldId)
                 ? f with
                 {
                     Nodes = [.. f.Nodes.Select(n => n is StepNode s && Names(s, oldId) ? Renamed(s, oldId, newId) : n)],

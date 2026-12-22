@@ -69,6 +69,9 @@ public static class FlowEdits
         // "If X fails" on an absorbed step would become "if any step in the card fails".
         if (flow.Nodes.Any(n => !inside.Contains(n.Id) && n.After.Any(e => e.When == EdgeWhen.Failure && inside.Contains(Top(e.From)))))
             return new(flow, ConnectRefusal.FailureFallback);
+        // A card gives no answer, so a link for one answer of an absorbed step could never run.
+        if (flow.Nodes.Any(n => !inside.Contains(n.Id) && n.After.Any(e => e.Answers.Count > 0 && inside.Contains(Top(e.From)))))
+            return new(flow, ConnectRefusal.AnswerLinks);
         // In a card only a step's own "may fail" counts; the card's policy handles every other failure (Scheduler).
         var policies = nodes.Where(n => n is GroupNode || n.OnFailure != FailurePolicy.Ignore).Select(n => n.OnFailure).Distinct().ToList();
         if (policies.Count > 1)
@@ -99,7 +102,7 @@ public static class FlowEdits
         var grouped = flow with { Nodes = [.. result] };
         return FlowGraph.HasLoop(grouped)
             ? new(flow, ConnectRefusal.Loop)
-            : new(grouped, ConnectRefusal.None, inner.Any(e => e.When != EdgeWhen.Success));
+            : new(grouped, ConnectRefusal.None, inner.Any(IsSpecial));
     }
 
     /// <summary>
@@ -194,7 +197,7 @@ public static class FlowEdits
         };
         var result = Group(unlinked, [targetTop, dragged]);
         return result.Refusal == ConnectRefusal.None
-            ? result with { DroppedFallback = result.DroppedFallback || dropped.Any(e => e.When != EdgeWhen.Success) }
+            ? result with { DroppedFallback = result.DroppedFallback || dropped.Any(IsSpecial) }
             : new(flow, result.Refusal);
     }
 
@@ -233,7 +236,7 @@ public static class FlowEdits
         if (free.FindNode(targetTop) is null)
             targetTop = target;
         var incoming = free.FindNode(targetTop)!.After;
-        var lost = free.FindNode(dragged)!.After.Any(e => e.When != EdgeWhen.Success && incoming.All(i => i.From != e.From || i.When != e.When));
+        var lost = free.FindNode(dragged)!.After.Any(e => IsSpecial(e) && incoming.All(i => i.From != e.From || i.When != e.When || i.Answers != e.Answers));
         var result = free with
         {
             Nodes = [.. free.Nodes.Select(n =>
@@ -244,8 +247,11 @@ public static class FlowEdits
         return FlowGraph.HasLoop(result) ? new(flow, ConnectRefusal.Loop) : new(result, ConnectRefusal.None, lost);
     }
 
+    /// <summary>More than "when it works": losing it changes what the flow does.</summary>
+    private static bool IsSpecial(Edge edge) => edge.When != EdgeWhen.Success || edge.Answers.Count > 0;
+
     private static bool Conflicts(IEnumerable<Edge> edges) =>
-        edges.GroupBy(e => e.From, StringComparer.Ordinal).Any(g => g.Select(e => e.When).Distinct().Count() > 1);
+        edges.GroupBy(e => e.From, StringComparer.Ordinal).Any(g => g.Select(e => (e.When, e.Answers)).Distinct().Count() > 1);
 
     private static ValueList<Edge> Merge(IEnumerable<Edge> edges) => [.. edges.DistinctBy(e => e.From, StringComparer.Ordinal)];
 
