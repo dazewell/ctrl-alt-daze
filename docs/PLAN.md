@@ -1004,7 +1004,7 @@ the final v1 release with the breaking-release marking (M30) is out.** Reviews: 
 - [x] T31.1 Values in any setting, one value button, panels that fold into one line (D-171, D-172).
 - [x] T31.2 A path for each answer (D-173), one Ask and one Check in the steps list (D-174), one "Only if" for steps, flows and events (D-175),
   and text inputs that ask with answers of their own (D-176). Not seen on a real screen yet.
-- [ ] T31.3 Steps report what they set and what was there before; events name their device, network, file or flow; any flow can start after a delay with a
+- [x] T31.3 (D-177..D-179, branch `claude/project-thread-cvf57z`; live check open) Steps report what they set and what was there before; events name their device, network, file or flow; any flow can start after a delay with a
   warning and Cancel. Proof: mute for a chosen time, then restore.
 - [ ] T31.4 Run a flow once per item of a list; recipes; chosen values survive a restart. Proof: close every program in a list.
 - [ ] T31.5 v2 leaves a v1 config as it is, or backs it up, on first start. Live pass on the user's PC; release only when the user says so (D-043).

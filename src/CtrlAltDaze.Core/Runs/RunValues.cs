@@ -42,8 +42,8 @@ public sealed class RunValues
     /// <summary><c>@trigger</c>: what started the run ("Alt+Z", "Schedule · 22:30").</summary>
     public string Trigger { get; init; } = "";
 
-    /// <summary><c>@event</c>: the device, Wi-Fi or cable name that started the run; empty when something else did (T24.6).</summary>
-    public string Event { get; init; } = "";
+    /// <summary>What the event that started the run was about: <c>@event</c>, and by kind <c>@device</c>, <c>@network</c>, <c>@file</c>… (T24.6, D-178).</summary>
+    public StartedBy Event { get; init; }
 
     public TimeProvider Time { get; }
 
@@ -163,10 +163,9 @@ public sealed class RunValues
         {
             StepValues.RunFlow => FlowName,
             StepValues.RunTrigger => Trigger,
-            StepValues.RunEvent => Event,
             StepValues.RunTime => now.ToString("HH:mm", CultureInfo.InvariantCulture),
             StepValues.RunDate => now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            _ => null,
+            _ => StepValues.RunTitle(name) is null ? null : Event.Value(name),
         };
     }
 

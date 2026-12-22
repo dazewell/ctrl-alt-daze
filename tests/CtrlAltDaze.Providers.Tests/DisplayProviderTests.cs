@@ -13,8 +13,12 @@ public class DisplayProviderTests
     {
         public List<string> Calls { get; } = [];
 
-        public IReadOnlyList<DisplayOutput> Outputs() =>
+        public bool Unreadable { get; init; }
+
+        public IReadOnlyList<DisplayOutput> Outputs() => Unreadable ? throw new StepFailedException("No answer.") :
             [new("HDMI-1", "LG TV", true, false), new("DP-3", "DELL S2722QC", true, true), new("eDP-0", "", true, true)];
+
+        public DisplayTopology? Topology() => DisplayTopology.Extend;
 
         public void SetTopology(DisplayTopology topology, CancellationToken cancellationToken) => Calls.Add($"topology {topology}");
 
@@ -42,12 +46,23 @@ public class DisplayProviderTests
         Steps.Context("display.check", with) with { Library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] } };
 
     [Fact]
+    public async Task ScreensThatCannotBeReadLeavePreviousMissing()
+    {
+        var context = Steps.Context("display.outputs") with { WantsValue = _ => true };
+        context = context with { Node = context.Node with { With = new([KeyValuePair.Create("outputs", (ParamValue)new ListParam([new ScalarParam("DP-3")]))]) } };
+        var displays = new FakeDisplays { Unreadable = true };
+        await new DisplayOutputsProvider(displays).ExecuteAsync(context, TestContext.Current.CancellationToken);
+        Assert.NotEmpty(displays.Calls);
+        Assert.False(context.Values.ContainsKey("previous"));
+    }
+
+    [Fact]
     public async Task KeepAfterARestartOffAppliesTheScreensWithoutWindowsSavingThem()
     {
         var displays = new FakeDisplays();
         var token = TestContext.Current.CancellationToken;
         StepContext Layout(params (string Name, string Value)[] with) =>
-            Steps.Context("display.layout", with) with { Library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] } };
+            Steps.Context("display.layout", with) with { WantsValue = _ => false, Library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] } };
 
         await new DisplayLayoutProvider(displays).ExecuteAsync(Layout(("layout", "desk")), token);
         await new DisplayLayoutProvider(displays).ExecuteAsync(Layout(("layout", "desk"), ("remember", "false")), token);
@@ -145,7 +160,7 @@ public class DisplayProviderTests
             Library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] },
         };
         await new DisplayLayoutProvider(displays).ExecuteAsync(context, TestContext.Current.CancellationToken);
-        Assert.Equal(["layout desk"], displays.Calls);
+        Assert.Equal(["check desk", "layout desk"], displays.Calls); // what was there is read first (D-177)
     }
 
     [Fact]
@@ -233,5 +248,26 @@ public class DisplayProviderTests
         Assert.NotEmpty(screens);
         Assert.All(screens, s => Assert.True(s.Width > 0 && s.Height > 0 && s.RefreshHz > 0, $"{s}"));
         Assert.Contains(screens, s => s.Primary);
+    }
+
+    [Fact]
+    public async Task ScreenStepsGiveWhatWasThereBefore()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var project = Steps.Context("display.topology", ("mode", "internal"));
+        await new DisplayTopologyProvider(new FakeDisplays()).ExecuteAsync(project, token);
+        Assert.Equal("Extend", project.Values["previous"].Text);
+
+        var only = Steps.Context("display.outputs", ("outputs", "HDMI-1"));
+        await new DisplayOutputsProvider(new FakeDisplays()).ExecuteAsync(only, token);
+        Assert.Equal("DP-3\neDP-0", only.Values["previous"].Text);
+
+        var library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] };
+        var layout = Steps.Context("display.layout", ("layout", "desk")) with { Library = library };
+        await new DisplayLayoutProvider(new FakeDisplays()).ExecuteAsync(layout, token);
+        Assert.Equal("desk", layout.Values["previous"].Text);
+        var other = Steps.Context("display.layout", ("layout", "desk")) with { Library = library };
+        await new DisplayLayoutProvider(new FakeDisplays { Difference = "differs" }).ExecuteAsync(other, token);
+        Assert.False(other.Values.ContainsKey("previous"));
     }
 }

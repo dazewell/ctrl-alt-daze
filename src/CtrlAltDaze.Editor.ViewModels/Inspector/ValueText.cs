@@ -155,7 +155,7 @@ public static class ValueText
         var inputs = flow.Inputs.Select(i => new ValueChoice(names.InputLabelOf(i.Key), "", $"{{${i.Key}}}", $"{{{InputLabel}: {names.InputLabelOf(i.Key)}}}") { Kind = i.Value.Kind is null ? ValueKind.Text : ValueKind.Device }).ToList();
         if (inputs.Count > 0)
             groups.Add(new(FromInputs, FromInputs, inputs));
-        groups.Add(new(FromRun, FromRun, [.. StepValues.RunNames.Select(n =>
+        groups.Add(new(FromRun, FromRun, [.. StepValues.RunNamesFor(flow).Select(n =>
             new ValueChoice(StepValues.RunTitle(n)!, "", $"{{@{n}}}", $"{{{RunLabel}: {StepValues.RunTitle(n)}}}"))]));
         return groups;
     }

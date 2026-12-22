@@ -22,6 +22,40 @@ public sealed unsafe class CcdDisplays(bool validateOnly = false) : IDisplays
     public IReadOnlyList<DisplayOutput> Outputs() =>
         [.. ByPort(QueryAllPaths()).Select(p => p.Output).OrderBy(o => o.Port, StringComparer.OrdinalIgnoreCase)];
 
+    public DisplayTopology? Topology()
+    {
+        const QUERY_DISPLAY_CONFIG_FLAGS Current = QUERY_DISPLAY_CONFIG_FLAGS.QDC_DATABASE_CURRENT;
+        if (PInvoke.GetDisplayConfigBufferSizes(Current, out var pathCount, out var modeCount) != WIN32_ERROR.ERROR_SUCCESS)
+            return null;
+        var paths = new DISPLAYCONFIG_PATH_INFO[pathCount];
+        var modes = new DISPLAYCONFIG_MODE_INFO[modeCount];
+        DISPLAYCONFIG_TOPOLOGY_ID topology;
+        fixed (DISPLAYCONFIG_PATH_INFO* pathArray = paths)
+        fixed (DISPLAYCONFIG_MODE_INFO* modeArray = modes)
+        {
+            if (PInvoke.QueryDisplayConfig(Current, &pathCount, pathArray, &modeCount, modeArray, &topology) != WIN32_ERROR.ERROR_SUCCESS)
+                return null;
+        }
+        // The database holds the remembered preset. Screens switched without "Keep after a restart" differ from it, so it isn't the one in use.
+        var saved = paths[..(int)pathCount];
+        if (!Arrangement(saved).SetEquals(Arrangement(CcdLayout.Query(QUERY_DISPLAY_CONFIG_FLAGS.QDC_ONLY_ACTIVE_PATHS).Paths)))
+            return null;
+        return topology switch
+        {
+            DISPLAYCONFIG_TOPOLOGY_ID.DISPLAYCONFIG_TOPOLOGY_INTERNAL => DisplayTopology.Internal,
+            DISPLAYCONFIG_TOPOLOGY_ID.DISPLAYCONFIG_TOPOLOGY_CLONE => DisplayTopology.Clone,
+            DISPLAYCONFIG_TOPOLOGY_ID.DISPLAYCONFIG_TOPOLOGY_EXTEND => DisplayTopology.Extend,
+            DISPLAYCONFIG_TOPOLOGY_ID.DISPLAYCONFIG_TOPOLOGY_EXTERNAL => DisplayTopology.External,
+            _ => null,
+        };
+    }
+
+    /// <summary>Which screens are on and which of them show the same picture; source numbers alone mean nothing.</summary>
+    private static HashSet<string> Arrangement(DISPLAYCONFIG_PATH_INFO[] paths) =>
+        [.. paths.Where(p => (p.flags & PathActive) != 0)
+            .GroupBy(p => (p.sourceInfo.adapterId.HighPart, p.sourceInfo.adapterId.LowPart, p.sourceInfo.id))
+            .Select(g => string.Join('+', g.Select(p => $"{p.targetInfo.adapterId.HighPart}:{p.targetInfo.adapterId.LowPart}:{p.targetInfo.id}").Order(StringComparer.Ordinal)))];
+
     public void SetTopology(DisplayTopology topology, CancellationToken cancellationToken)
     {
         var flag = topology switch

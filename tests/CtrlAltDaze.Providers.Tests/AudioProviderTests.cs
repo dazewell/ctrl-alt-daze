@@ -30,6 +30,17 @@ public class AudioProviderTests
             return Task.CompletedTask;
         }
 
+        public float Volume { get; init; } = 0.42f;
+
+        public bool Muted { get; init; }
+
+        public bool CantRead { get; init; }
+
+        public Task<float> VolumeAsync(string id, CancellationToken cancellationToken) =>
+            CantRead ? Task.FromException<float>(new InvalidOperationException("no answer")) : Task.FromResult(Volume);
+
+        public Task<bool> IsMutedAsync(string id, CancellationToken cancellationToken) => Task.FromResult(Muted);
+
         public Task SetVolumeAsync(string id, float level, CancellationToken cancellationToken)
         {
             Calls.Add($"volume {id} {level:0.00}");
@@ -153,5 +164,34 @@ public class AudioProviderTests
         using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => new CoreAudioEndpoints().WaitForAsync("no such device 7f3a", AudioFlow.Output, cancel.Token));
+    }
+
+    private static async Task<StepContext> Change(IStepProvider provider, params (string, string)[] with)
+    {
+        var context = WithLibrary(Steps.Context(provider.Id, with));
+        await provider.ExecuteAsync(context, TestContext.Current.CancellationToken);
+        return context;
+    }
+
+    [Fact]
+    public async Task VolumeAndMuteGiveWhatWasThereBefore()
+    {
+        var audio = new FakeAudio { Default = new("{t}", "Headphones (Technics)"), Muted = true };
+
+        var volume = await Change(new AudioSetVolumeProvider(audio), ("percent", "10"));
+        Assert.Equal("42", volume.Values["previous"].Text);
+        Assert.Equal("technics", volume.Values["device"].Text); // no device set: the default one it changed, when the Library has it
+        Assert.Equal("yes", (await Change(new AudioMuteProvider(audio))).Values["previous"].Text);
+    }
+
+    [Fact]
+    public async Task AVolumeThatCannotBeReadIsStillSet()
+    {
+        var audio = new FakeAudio { CantRead = true };
+
+        var context = await Change(new AudioSetVolumeProvider(audio), ("percent", "10"));
+
+        Assert.False(context.Values.ContainsKey("previous"));
+        Assert.Equal(["volume {default} 0.10"], audio.Calls);
     }
 }

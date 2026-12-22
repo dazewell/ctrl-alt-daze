@@ -113,7 +113,7 @@ public static class BuiltInProviders
             new DisplayLayoutProvider(displays),
             new DisplayCheckProvider(displays),
             new DisplayScreensOffProvider(monitors, time),
-            new PowerActionProvider(new PowerTimer(power, time, notifier), power),
+            new PowerActionProvider(new PowerTimer(power, new LaterTimers(time, (title, text) => notifier.Show(title, text, sound: true))), power),
             new AndroidInputProvider(android),
             new AndroidKeysProvider(android),
             new AndroidSleepProvider(android),

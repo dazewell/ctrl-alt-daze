@@ -81,7 +81,8 @@ public sealed class AndroidRemote(IAdb adb, TimeProvider time)
     /// Sets a stream to a percent of the device's own range (D-105): read "[min..max]" with <c>--get</c>, then <c>--set</c>.
     /// <c>cmd media_session</c> (Android 8+) first, the older <c>media volume</c> as the fallback; neither = a plain sentence.
     /// </summary>
-    public async Task SetVolumeAsync(AndroidDevice device, int stream, int percent, CancellationToken cancellationToken)
+    /// <returns>The percent it was at before, read from the same answer; null when the device didn't say.</returns>
+    public async Task<int?> SetVolumeAsync(AndroidDevice device, int stream, int percent, CancellationToken cancellationToken)
     {
         var (exe, serial) = await OpenAsync(device, cancellationToken).ConfigureAwait(false);
         var reason = "";
@@ -96,10 +97,31 @@ public sealed class AndroidRemote(IAdb adb, TimeProvider time)
             var level = min + (int)Math.Round(Math.Clamp(percent, 0, 100) / 100.0 * (max - min), MidpointRounding.AwayFromZero);
             var write = await adb.RunAsync(exe, ["-s", serial, "shell", $"{tool} --stream {stream} --set {level}"], cancellationToken).ConfigureAwait(false);
             if (Worked(write))
-                return;
+                return VolumeIn(read.Output + "\n" + read.LastError) is { } was ? Percent(was, min, max) : null;
             reason = Reason(write);
         }
         throw new StepFailedException($"This Android device can't set its volume over adb (it needs Android 8 or newer, with media control allowed): {reason}");
+    }
+
+    private static int Percent(int level, int min, int max) => (int)Math.Round(100.0 * (Math.Clamp(level, min, max) - min) / (max - min), MidpointRounding.AwayFromZero);
+
+    /// <summary>"volume is 7 in range [0..15]" → 7.</summary>
+    internal static int? VolumeIn(string text)
+    {
+        const string Is = "volume is ";
+        var at = text.IndexOf(Is, StringComparison.OrdinalIgnoreCase);
+        if (at < 0)
+            return null;
+        var digits = string.Concat(text[(at + Is.Length)..].TakeWhile(char.IsAsciiDigit));
+        return int.TryParse(digits, out var level) ? level : null;
+    }
+
+    /// <summary>The brightness now in percent (0 to 255 on the device); null when it doesn't say.</summary>
+    public async Task<int?> BrightnessAsync(AndroidDevice device, CancellationToken cancellationToken)
+    {
+        var (exe, serial) = await OpenAsync(device, cancellationToken).ConfigureAwait(false);
+        var read = await adb.RunAsync(exe, ["-s", serial, "shell", "settings get system screen_brightness"], cancellationToken).ConfigureAwait(false);
+        return read.ExitCode == 0 && int.TryParse(read.Output.Trim(), out var level) && level is >= 0 and <= 255 ? Percent(level, 0, 255) : null;
     }
 
     /// <summary>Mute or unmute the media volume: an adjustment that is the same every time, unlike the mute key (a toggle).</summary>
@@ -507,12 +529,14 @@ public sealed class AndroidSetVolumeProvider(AndroidRemote remote) : IStepProvid
 {
     public string Id => "android.setVolume";
 
-    public Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
+    public async Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
     {
         var percent = context.WholeNumber("percent", -1);
         if (percent is < 0 or > 100)
             throw new StepFailedException("Volume must be between 0 and 100 %.");
-        return remote.SetVolumeAsync(context.Device(), AndroidRemote.VolumeStream(context.Text("stream") ?? "media"), percent, cancellationToken);
+        if (await remote.SetVolumeAsync(context.Device(), AndroidRemote.VolumeStream(context.Text("stream") ?? "media"), percent, cancellationToken)
+                .ConfigureAwait(false) is { } before)
+            context.SetNumber(StepReports.Previous, before);
     }
 }
 
@@ -550,14 +574,17 @@ public sealed class AndroidSetBrightnessProvider(AndroidRemote remote) : IStepPr
 {
     public string Id => "android.setBrightness";
 
-    public Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
+    public async Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
     {
         var percent = context.WholeNumber("percent", -1);
         if (percent is < 0 or > 100)
             throw new StepFailedException("Brightness must be between 0 and 100 %.");
         var level = (int)Math.Round(percent * 255 / 100.0, MidpointRounding.AwayFromZero);
-        return remote.ShellAsync(context.Device(),
-            ["settings put system screen_brightness_mode 0", $"settings put system screen_brightness {level}"], cancellationToken, "the brightness");
+        var before = await Before.ReadAsync(context, () => remote.BrightnessAsync(context.Device(), cancellationToken), cancellationToken).ConfigureAwait(false);
+        await remote.ShellAsync(context.Device(),
+            ["settings put system screen_brightness_mode 0", $"settings put system screen_brightness {level}"], cancellationToken, "the brightness").ConfigureAwait(false);
+        if (before is { } was)
+            context.SetNumber(StepReports.Previous, was);
     }
 }
 

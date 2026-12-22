@@ -23,6 +23,12 @@ public sealed record ProviderDescriptor(string Id, string Title, string Glyph, T
     /// </summary>
     public ValueList<ValueSpec> Values { get; init; } = [];
 
+    /// <summary>
+    /// The settings the step gives back as values of the same name (D-177): what it set, filled in and with defaults. The catalog
+    /// lists them in <see cref="Values"/> and the runner gives them (<see cref="StepReports"/>); a provider only gives what it alone knows.
+    /// </summary>
+    public ValueList<string> Reports { get; init; } = [];
+
     /// <summary>The step ends with an answer a person gave, so links from it can say which answer they are for (D-173).</summary>
     public bool Answers { get; init; }
 

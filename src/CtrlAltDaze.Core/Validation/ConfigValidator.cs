@@ -46,7 +46,7 @@ public static partial class ConfigValidator
         CheckMenus(config.Flows, config.Settings.StepDefaults, problems);
         CheckPrompts(config.Flows, config.Settings.StepDefaults, problems);
         CheckRepeats(config.Flows, problems);
-        CheckPowerActions(config.Flows, problems);
+        CheckLaterTimes(config.Flows, problems);
         CheckPicks(config.Flows, config.Library, config.Settings.StepDefaults, problems);
         CheckTimeWindows(config.Flows, problems);
         CheckWaits(config.Flows, config.Settings.StepDefaults, problems);
@@ -538,17 +538,23 @@ public static partial class ConfigValidator
     }
 
     /// <summary>
-    /// Power's "After" (D-168): a written time is read the way the step reads it; one holding a value is read when the step runs.
+    /// "After" of Control power and Run flow (D-168, D-179): a written time is read the way the step reads it; one holding a value is read when the step runs.
     /// </summary>
-    private static void CheckPowerActions(IReadOnlyList<Flow> flows, List<Problem> problems)
+    private static void CheckLaterTimes(IReadOnlyList<Flow> flows, List<Problem> problems)
     {
         foreach (var flow in flows)
         {
-            foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == ProviderCatalog.PowerControlId))
+            foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step is ProviderCatalog.PowerControlId or ProviderCatalog.RunFlowId))
             {
-                if (step.With.TryGetValue(PowerAfter.Param, out var value) && value is ScalarParam { Text: var text }
-                    && StepValues.Parse(text).Count == 0 && !PowerAfter.TryRead(text, out _, out var problem))
-                    problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.with.{PowerAfter.Param}", problem!, flow.Id));
+                if (!step.With.TryGetValue(LaterTime.Param, out var value) || value is not ScalarParam { Text: var text })
+                    continue;
+                if (step.Step == ProviderCatalog.RunFlowId && string.IsNullOrWhiteSpace(text))
+                    continue; // empty = now, as when it isn't there
+                var path = $"flows.{flow.Id}.nodes.{step.Id}.with.{LaterTime.Param}";
+                if (FlowOutputs.Waits(step))
+                    problems.Add(new(Severity.Error, path, "After needs \"Wait for it to finish\" off: this flow can't wait for one that starts later.", flow.Id));
+                else if (StepValues.Parse(text).Count == 0 && !LaterTime.TryRead(text, out _, out var problem))
+                    problems.Add(new(Severity.Error, path, problem!, flow.Id));
             }
         }
     }

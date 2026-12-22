@@ -86,7 +86,7 @@ public sealed class FlowRunner
     /// <param name="eventDetail">The device, Wi-Fi or cable name an event trigger brought (<c>{@event}</c>, T24.6); empty otherwise.</param>
     /// <param name="startAt">"Run from this step" (T27.4, D-149): the step to start at, checked by the caller; null = the whole flow.</param>
     public Task<RunResult> RunAsync(Flow flow, Library library, IReadOnlyList<string> chain, CancellationToken cancellationToken, string trigger = "",
-        IReadOnlyDictionary<string, string>? inputs = null, string eventDetail = "", string? startAt = null)
+        IReadOnlyDictionary<string, string>? inputs = null, StartedBy eventDetail = default, string? startAt = null)
     {
         ArgumentNullException.ThrowIfNull(flow);
         ArgumentNullException.ThrowIfNull(chain);
@@ -124,7 +124,7 @@ public sealed class FlowRunner
 
     /// <param name="sensitiveInputs">Text inputs the caller filled from a Sensitive value (T23.7): hidden in errors and summaries.</param>
     private async Task<RunResult> RunCoreAsync(Flow flow, Library library, IReadOnlyDictionary<string, string> inputs, string[] chain,
-        Guid? parentRunId, string? parentNodeId, CancellationToken cancellationToken, string trigger = "", HashSet<string>? sensitiveInputs = null, string eventDetail = "", string? startAt = null)
+        Guid? parentRunId, string? parentNodeId, CancellationToken cancellationToken, string trigger = "", HashSet<string>? sensitiveInputs = null, StartedBy eventDetail = default, string? startAt = null)
     {
         // Inputs resolve before anything runs (D-064): steps, their locks and nested calls only ever see Library keys.
         flow = FlowInputs.Apply(flow, inputs);
@@ -404,7 +404,7 @@ public sealed class FlowRunner
             }
             else
             {
-                var context = new StepContext(flow, node, descriptor, library, attempt)
+                var context = new StepContext(flow, FillStart(flow, node, values, library), descriptor, library, attempt)
                 {
                     Chain = scope.Chain,
                     Trigger = scope.Trigger,
@@ -423,6 +423,8 @@ public sealed class FlowRunner
                 answer = skipped is null ? context.Answer : null;
                 if (skipped is null) // an unmet "Only if" gives nothing (DESIGN §4.5), though its probe may have read values
                 {
+                    if (error is null && !DryRun)
+                        GiveReports(values, written, node, descriptor);
                     GiveValues(values, node.Id, descriptor, context, error is null);
                     MarkSensitiveReads(values, written);
                 }
@@ -545,6 +547,29 @@ public sealed class FlowRunner
     }
 
     /// <summary>
+    /// What the step set (D-177), before what its provider says itself, which wins (the lock key it toggled to). One filled from a value
+    /// this run marked Sensitive is Sensitive too; the static check can't see that (D-144).
+    /// </summary>
+    internal static void GiveReports(RunValues values, StepNode written, StepNode filled, ProviderDescriptor descriptor)
+    {
+        foreach (var (name, value) in StepReports.Of(descriptor, filled))
+        {
+            if (value.Kind == ValueKind.Text)
+                values.SetText(written.Id, name, value.Text);
+            else
+                values.Set(written.Id, name, value);
+            var texts = !written.With.TryGetValue(name, out var set) ? [] : set switch
+            {
+                ScalarParam scalar => [scalar.Text],
+                ListParam list => list.Items.OfType<ScalarParam>().Select(i => i.Text),
+                _ => (IEnumerable<string>)[],
+            };
+            if (ReadsSensitive(values, texts))
+                values.MarkSensitive(written.Id, name);
+        }
+    }
+
+    /// <summary>
     /// What a Get from text or an Ask gives is Sensitive when something it takes a part of was marked Sensitive in this run (a called
     /// flow's output filled from a Sensitive input, or such an input itself): the static check cannot see that, so the runner marks it (D-144).
     /// </summary>
@@ -555,12 +580,18 @@ public sealed class FlowRunner
             return;
         var texts = ask ? StepValues.AnswerTexts(node)
             : TextExtract.Sources.Select(p => node.With.TryGetValue(p, out var s) && s is ScalarParam { Text: var text } ? text : "");
-        var hidden = values.SensitiveInputs().Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
-        if (!texts.SelectMany(StepValues.Parse).Any(r => r.Source == ValueSource.Step && values.IsMarkedSensitive(r.Name, r.Value)
-            || r.Source == ValueSource.Input && hidden.Contains(r.Name)))
+        if (!ReadsSensitive(values, texts))
             return;
         foreach (var name in ask ? [Prompts.AnswerValue, Prompts.AnswerTextValue] : new[] { "text", "number" })
             values.MarkSensitive(node.Id, name);
+    }
+
+    /// <summary>True when one of the texts, as written, names a value or an input this run marked Sensitive.</summary>
+    private static bool ReadsSensitive(RunValues values, IEnumerable<string> texts)
+    {
+        var hidden = values.SensitiveInputs().Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+        return texts.SelectMany(StepValues.Parse).Any(r => r.Source == ValueSource.Step && values.IsMarkedSensitive(r.Name, r.Value)
+            || r.Source == ValueSource.Input && hidden.Contains(r.Name));
     }
 
     private static bool IsOff(StepNode node, string param) =>
@@ -587,21 +618,8 @@ public sealed class FlowRunner
         if (FlowInputs.Check(flow, resolved.Library, inputs, caller.Name) is { } missing)
             return new(missing, null, false);
         HashSet<string>? sensitive = null;
-        if (values is not null && callerLibrary is not null && inputs.Keys.Any(n => flow.Inputs.TryGetValue(n, out var i) && i.IsText))
-        {
-            // Text inputs take values from the caller's steps (T23.7): filled here, so the called flow sees plain text.
-            var secrets = StepValues.Secrets(caller, node.Id, values, callerLibrary, _catalog, CalledFlows);
-            var filled = new Dictionary<string, string>(inputs, StringComparer.Ordinal);
-            foreach (var (name, text) in inputs)
-            {
-                if (!flow.Inputs.TryGetValue(name, out var input) || !input.IsText)
-                    continue;
-                filled[name] = StepValues.FillText(caller, text, values, callerLibrary, singleLine: false);
-                if (secrets.Any(s => filled[name].Contains(s.Text, StringComparison.Ordinal)))
-                    (sensitive ??= new(StringComparer.Ordinal)).Add(name);
-            }
-            inputs = filled;
-        }
+        if (values is not null && callerLibrary is not null)
+            inputs = FillTexts(caller, node, flow, inputs, values, callerLibrary, out sensitive);
         CancellationTokenSource timeoutCancel;
         try
         {
@@ -644,6 +662,44 @@ public sealed class FlowRunner
             _ when flowToken.IsCancellationRequested => new("Cancelled.", called, false),
             _ when timeoutCancel.IsCancellationRequested => new($"{flow.Name} didn't finish in {Duration.Format(timeout)}.", called, false),
             _ => new(null, called, true), // ended quietly from inside (a menu with nothing picked, D-054)
+        };
+    }
+
+    /// <summary>
+    /// What a call passes, with its text inputs filled from the caller's values (T23.7), so the called flow sees plain text.
+    /// <paramref name="sensitive"/>: the inputs that hold a Sensitive value.
+    /// </summary>
+    private IReadOnlyDictionary<string, string> FillTexts(Flow caller, StepNode node, Flow called, IReadOnlyDictionary<string, string> inputs,
+        RunValues values, Library library, out HashSet<string>? sensitive)
+    {
+        sensitive = null;
+        if (!inputs.Keys.Any(n => called.Inputs.TryGetValue(n, out var i) && i.IsText))
+            return inputs;
+        var secrets = StepValues.Secrets(caller, node.Id, values, library, _catalog, CalledFlows);
+        var filled = new Dictionary<string, string>(inputs, StringComparer.Ordinal);
+        foreach (var (name, text) in inputs)
+        {
+            if (!called.Inputs.TryGetValue(name, out var input) || !input.IsText)
+                continue;
+            filled[name] = StepValues.FillText(caller, text, values, library, singleLine: false);
+            if (secrets.Any(s => filled[name].Contains(s.Text, StringComparison.Ordinal)))
+                (sensitive ??= new(StringComparer.Ordinal)).Add(name);
+        }
+        return filled;
+    }
+
+    /// <summary>A start-mode call (<c>wait: false</c>) with its text inputs filled now: the flow it starts can't read this run's values later.</summary>
+    private StepNode FillStart(Flow caller, StepNode node, RunValues values, Library library)
+    {
+        if (DryRun || Flows is null || node.Step != ProviderCatalog.RunFlowId || FlowInputs.Given(node) is not { Count: > 0 } given
+            || Flows.Resolve(ConfigValidator.CalledFlow(node) ?? "").Flow is not { } called)
+            return node;
+        var filled = FillTexts(caller, node, called, given, values, library, out _);
+        return ReferenceEquals(filled, given) ? node : node with
+        {
+            With = new(node.With.Select(e => e.Key == FlowInputs.Param
+                ? KeyValuePair.Create(e.Key, (ParamValue)new MapParam(new(filled.Select(f => KeyValuePair.Create(f.Key, (ParamValue)new ScalarParam(f.Value))))))
+                : e)),
         };
     }
 

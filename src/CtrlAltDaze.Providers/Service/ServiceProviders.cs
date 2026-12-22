@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Runtime.Providers;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -51,6 +52,7 @@ public abstract class ServiceProvider(IServices services, TimeProvider time, boo
             await Task.Delay(PollEvery, time, cancellationToken).ConfigureAwait(false);
             state = services.Query(name);
         }
+        context.SetValue(StepReports.Previous, StepReports.YesNo(state == ServiceState.Running));
         if (state == target)
             return;
         if (state == ServiceState.Paused && start)

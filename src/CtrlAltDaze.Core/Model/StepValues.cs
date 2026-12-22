@@ -59,7 +59,8 @@ public static class StepValues
     /// <summary>A Pick's value, and what <c>$result:&lt;id&gt;</c> means.</summary>
     public const string DeviceName = "device";
 
-    public const string RunFlow = "flow", RunTrigger = "trigger", RunTime = "time", RunDate = "date", RunEvent = "event";
+    public const string RunFlow = "flow", RunTrigger = "trigger", RunTime = "time", RunDate = "date", RunEvent = "event",
+        RunDevice = "device", RunNetwork = "network", RunFile = "file", RunFileName = "fileName", RunEndedFlow = "endedFlow";
 
     /// <summary>A filled setting is cut here, with "…" (DESIGN §4.4).</summary>
     public const int MaxFilledLength = 4000;
@@ -72,18 +73,42 @@ public static class StepValues
     };
 
     /// <summary>The run values in the order the editor lists them.</summary>
-    public static readonly IReadOnlyList<string> RunNames = [RunFlow, RunTrigger, RunEvent, RunTime, RunDate];
+    public static readonly IReadOnlyList<string> RunNames = [RunFlow, RunTrigger, RunDevice, RunNetwork, RunFile, RunFileName, RunEndedFlow, RunEvent, RunTime, RunDate];
 
     /// <summary>"Flow name" for <c>@flow</c>; null for an unknown name.</summary>
     public static string? RunTitle(string name) => name switch
     {
         RunFlow => "Flow name",
         RunTrigger => "What started it",
-        RunEvent => "Device or network",
+        RunDevice => "Device of the event",
+        RunNetwork => "Network of the event",
+        RunFile => "File of the event",
+        RunFileName => "File name of the event",
+        RunEndedFlow => "Flow that ended",
+        RunEvent => "What the event was about",
         RunTime => "Time",
         RunDate => "Date",
         _ => null,
     };
+
+    /// <summary>Whether the event <paramref name="eventName"/> brings the run value <paramref name="name"/> (D-178); <c>event</c> is any detail an event has.</summary>
+    public static bool EventGives(string? eventName, string name) => name switch
+    {
+        RunDevice => TriggerText.IsDeviceEvent(eventName) || TriggerText.IsAudioEvent(eventName),
+        RunNetwork => TriggerText.IsNetworkEvent(eventName),
+        RunFile or RunFileName => TriggerText.IsFileEvent(eventName),
+        RunEndedFlow => TriggerText.IsFlowEvent(eventName),
+        RunEvent => TriggerText.IsWindowsEvent(eventName) || TriggerText.IsDeviceEvent(eventName) || TriggerText.IsAudioEvent(eventName)
+            || TriggerText.IsNetworkEvent(eventName) || TriggerText.IsFileEvent(eventName) || TriggerText.IsFlowEvent(eventName),
+        _ => false,
+    };
+
+    /// <summary>The run values worth offering in <paramref name="flow"/>: an event's only when one of its events brings them.</summary>
+    public static IReadOnlyList<string> RunNamesFor(Flow flow)
+    {
+        ArgumentNullException.ThrowIfNull(flow);
+        return [.. RunNames.Where(n => n is RunFlow or RunTrigger or RunTime or RunDate || flow.Triggers.OfType<EventTrigger>().Any(t => EventGives(t.Name, n)))];
+    }
 
     /// <summary>The values a step type gives: its own, then <c>error</c> (unless it declares one itself).</summary>
     public static IReadOnlyList<ValueSpec> Of(ProviderDescriptor descriptor)
@@ -124,7 +149,7 @@ public static class StepValues
         if (FlowOutputs.Waits(step))
         {
             if (flows is null || ConfigValidator.CalledFlow(step) is not { } target || flows(target) is not { } called)
-                return Of(descriptor);
+                return [Error];
             return [.. called.Outputs.Select(o => new ValueSpec(o.Key, ValueKind.Text, FlowOutputs.Title(o.Key))
             {
                 Help = $"What {called.Name} gives back",
@@ -136,6 +161,13 @@ public static class StepValues
         if (depth < MaxDepth && (step.Step is ProviderCatalog.MakeTextId or ProviderCatalog.ExtractId || ProviderCatalog.Checks.Contains(step.Step))
             && step.With.Any(e => descriptor.FindParam(e.Key) is { } spec && TextsOf(e.Value, spec).Any(t => UsesSensitive(flow, t, flows, catalog, depth + 1))))
             return [.. Of(descriptor).Select(v => v.Name == ErrorName ? v : v with { Sensitive = true })];
+        // What a step says it set (D-177) is as Sensitive as the value it was set from.
+        if (depth < MaxDepth && descriptor.Reports.Count > 0)
+        {
+            return [.. Of(descriptor).Select(v => descriptor.Reports.Contains(v.Name) && step.With.TryGetValue(v.Name, out var set)
+                && descriptor.FindParam(v.Name) is { } spec && TextsOf(set, spec).Any(t => UsesSensitive(flow, t, flows, catalog, depth + 1))
+                ? v with { Sensitive = true } : v)];
+        }
         // One line of a Sensitive value picked as an answer (D-171): only the whole value would be masked otherwise. The question isn't given back.
         if (depth < MaxDepth && AnswerTexts(step).Any(t => UsesSensitive(flow, t, flows, catalog, depth + 1)))
             return [.. Of(descriptor).Select(v => v.Name is Prompts.AnswerValue or Prompts.AnswerTextValue ? v with { Sensitive = true } : v)];

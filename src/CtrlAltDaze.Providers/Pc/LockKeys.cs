@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Runtime.Providers;
 
 namespace CtrlAltDaze.Providers.Pc;
@@ -76,6 +77,8 @@ public sealed class PcSetLockKeyProvider(ILockKeys keys, TimeProvider time) : IS
             "toggle" => !was,
             _ => throw new StepFailedException($"\"{state}\" isn't a lock key state (on, off, toggle)."),
         };
+        context.SetValue(StepReports.Previous, StepReports.OnOff(was));
+        context.SetValue("state", StepReports.OnOff(want)); // where "The other way" went
         if (was == want)
         {
             context.SetSummary($"{name} was already {LockKeys.OnOff(want)}");
