@@ -72,7 +72,7 @@ public static class Program
         Log.Info($"engine: config {paths.Config}");
         using var host = new EngineHost(paths, notifier => BuiltInProviders.Create(TimeProvider.System, notifier), BuiltInProviders.Devices(), BuiltInProviders.Probes());
         using var updates = installed
-            ? new UpdateCheck(Path.Combine(AppContext.BaseDirectory, "cad.exe"), TimeProvider.System)
+            ? new UpdateCheck(Path.Combine(AppContext.BaseDirectory, "cad.exe"), TimeProvider.System, host.OfferMajorUpdate)
             : null;
         host.Run(arguments.RunFlowId, arguments.RunInputs);
         Log.Info("engine: exit");

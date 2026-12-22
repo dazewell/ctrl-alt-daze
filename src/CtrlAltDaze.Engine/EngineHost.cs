@@ -2,6 +2,7 @@ using System.Diagnostics;
 using CtrlAltDaze.Core;
 using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Core.Runs;
+using CtrlAltDaze.Core.Updates;
 using CtrlAltDaze.Engine.Diagnostics;
 using CtrlAltDaze.Engine.Input;
 using CtrlAltDaze.Engine.Shell;
@@ -72,6 +73,8 @@ internal sealed class EngineHost : IDisposable
     // Message thread only.
     private readonly List<(Guid RunId, string FlowId)> _running = [];
     private string? _lastProblem;
+
+    private volatile string? _majorOffer;
 
     public EngineHost(EnginePaths paths, Func<INotifier, IEnumerable<IStepProvider>> providers, IDeviceQueries? devices = null,
         IReadOnlyList<IFactProbe>? probes = null)
@@ -251,8 +254,15 @@ internal sealed class EngineHost : IDisposable
         _hotkeyTable.RetryFailures();
         return TrayMenu.Build(_config.Current, new TrayState(
             _running.Select(r => r.FlowId).ToHashSet(), id => _hotkeyTable.ShortcutOf(id)?.ToString(),
-            _hotkeyTable.Paused, File.Exists(_editorPath), _powerTimer?.CancelText()));
+            _hotkeyTable.Paused, File.Exists(_editorPath), _powerTimer?.CancelText(), MajorOffer()));
     }
+
+    /// <summary>Any thread: the daily check found a major update that waits for the user's yes, or none (D-170).</summary>
+    public void OfferMajorUpdate(string? version) => _majorOffer = version;
+
+    // The choices can change in the editor between two checks, so they are read when the menu opens.
+    private string? MajorOffer() => _majorOffer is { } version
+        && new UpdateChannelStore(UpdateChannelStore.DefaultPath).StillOffers(version) ? version : null;
 
     /// <summary>On the message thread. Messages are posted in order, so the last one wins.</summary>
     private void OnHotkeyRecording(bool on)
@@ -288,6 +298,9 @@ internal sealed class EngineHost : IDisposable
                 break;
             case TrayCommand.OpenEditor:
                 OpenEditor();
+                break;
+            case TrayCommand.ShowUpdate:
+                OpenEditor("--about");
                 break;
             case TrayCommand.CancelPowerTimer:
                 if (_powerTimer?.Cancel() is { } was)
@@ -331,13 +344,13 @@ internal sealed class EngineHost : IDisposable
     }
 
     /// <summary>The editor brings its own window to the front (single instance, T6.1).</summary>
-    private void OpenEditor()
+    private void OpenEditor(string arguments = "")
     {
         // The tray click made us the foreground's owner; pass that on, so the running editor can come to the front.
         PInvoke.AllowSetForegroundWindow(unchecked((uint)-1)); // ASFW_ANY
         try
         {
-            using var _ = Process.Start(new ProcessStartInfo(_editorPath) { UseShellExecute = false });
+            using var _ = Process.Start(new ProcessStartInfo(_editorPath, arguments) { UseShellExecute = false });
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

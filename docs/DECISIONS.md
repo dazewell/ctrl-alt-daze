@@ -2207,3 +2207,19 @@ Status: accepted (user, 2026-12-20: the Flow panel's icon beside "Name" looked o
 - Why not: no label (step header style; the label helps), a custom "label beside" control (not Fluent), one "Add…"
   menu for shortcut/schedule/event (hides the choices; kept the stacked links, §5.4).
 - Revisit if: the step inspector moves to §5.10 too (it still uses `InspectorSection` margins).
+
+## D-170 · 2026-12-22 · A higher major version is a breaking release, and it installs only with the user's yes
+Status: accepted (user, 2026-12-22: mark breaking releases, let users opt out, in a last v1 release before v2; "Ask first" chosen as the default)
+Refines: D-043, D-079, D-108
+- Decision: the first version number is the mark. `cut-release.ps1 -Breaking` picks the next major version and wants a "## Breaking changes" section
+  in the notes; a major bump without it, or it without a bump, is refused. Installed apps hold back any release with a higher first number than their own:
+  Ask me first (default: tray item + card in About), Install automatically, Don't offer them. Held or not, updates of the installed major version go on.
+- Why the number, not a flag in the notes or the feed: it survives when the breaking release itself has left the feed (Velopack's GitHub source lists the ten
+  newest releases), so 1.x → 2.3 is held as surely as 1.x → 2.0; and it needs no new release format.
+- Why filter the feed: `CheckForUpdatesAsync` only returns the newest package, so a held 2.0 would hide 1.12.
+- Why not opt-out with automatic install as the default: updates install silently, so nobody would see the choice before their flows broke.
+- Why no "skip this one version": the choice "Don't offer them" covers it without a list to keep.
+- The backup before a major install must succeed (or automatic backups be off), as the confirmation promises it; ordinary updates stay fail-soft (D-103).
+- An engine started with a custom config reads the choice next to that config when it applies, while `cad update` downloads by the per-user one (as D-108's channel).
+- Limits: copies older than the release that carries this update straight to v2. A user who holds stops getting 1.x updates once ten newer releases are out.
+- Revisit if: v1 needs long support next to v2 (a 1.x patch must then be cut from a v1 branch; the script tags `origin/main`).

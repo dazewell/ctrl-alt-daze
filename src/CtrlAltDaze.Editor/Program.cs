@@ -23,6 +23,9 @@ public static partial class Program
     /// <summary><c>--memory-probe &lt;flow id&gt; &lt;log&gt;</c>, only with <c>--config</c>: see ShellWindow.MemoryProbe (F-036).</summary>
     public static (string FlowId, string Log)? MemoryProbe { get; private set; }
 
+    /// <summary><c>--about</c>: open on About and look for updates (the tray's "Version 2.0.0 is out…", D-170).</summary>
+    public static bool ShowAbout { get; private set; }
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -30,6 +33,7 @@ public static partial class Program
 #if DEBUG
         CanvasProbe = args.Contains("--canvas-probe");
 #endif
+        ShowAbout = args.Contains("--about");
         var at = Array.IndexOf(args, "--config");
         if (at >= 0)
         {
@@ -57,18 +61,26 @@ public static partial class Program
         var scope = ConfigPath is null ? "" : "." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ConfigPath.ToUpperInvariant())))[..16];
         using var instance = new Mutex(initiallyOwned: true, @"Local\CtrlAltDaze.Editor" + scope, out var first);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CtrlAltDaze.Editor.Show" + scope);
+        using var about = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CtrlAltDaze.Editor.ShowAbout" + scope);
         if (!first)
         {
             // Our process may take the foreground (the engine or Explorer started it); pass that on.
             _ = AllowSetForegroundWindow(AsfwAny);
-            show.Set();
+            (ShowAbout ? about : show).Set();
             return 0;
         }
 
         var watcher = new Thread(() =>
         {
-            while (show.WaitOne())
-                App.Instance?.BringToFront();
+            var signals = new WaitHandle[] { show, about };
+            while (true)
+            {
+                var toAbout = WaitHandle.WaitAny(signals) == 1;
+                // Set first: without a window yet, the one being made reads it when it is first shown.
+                if (toAbout)
+                    ShowAbout = true;
+                App.Instance?.BringToFront(toAbout);
+            }
         }) { IsBackground = true, Name = "editor show" };
         watcher.Start();
 

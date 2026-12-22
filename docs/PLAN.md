@@ -992,3 +992,8 @@ Rules: start T29.1 only with zero open PRs and paused child sessions (every open
   Start with Windows is on, one engine in Task Manager, the old app is gone from Installed apps, `cad list` answers.
 Open (the user): the order against the M20 release candidate (T20.13); `.dcflow` in T27.2 → `.cadflow`?
 Not checked for the name: trademark registers, Microsoft Store, NuGet (GitHub, winget, web search and ctrlaltdaze.com were clear on 2026-11-13).
+
+## M30 Breaking releases (user, 2026-12-22; D-170) — before the first v2 PR merges
+- [x] T30.1 Mark a release as breaking (`cut-release.ps1 -Breaking`) and let users hold it back (About › Updates › "Major updates", `cad update --major`,
+  tray item). (claude/project-thread-bzgfs2)
+- [ ] T30.2 Cut the final v1 release with T30.1 in it (on the user's word), then v2 PRs may merge.

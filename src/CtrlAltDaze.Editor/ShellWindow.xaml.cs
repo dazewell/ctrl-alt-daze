@@ -252,6 +252,30 @@ public sealed partial class ShellWindow : Window
             _ = RunMemoryProbeAsync(flowId, log);
         _ = ViewModel.Flows.RefreshRunsAsync();
         _ = ViewModel.Settings.RefreshAutostartAsync();
+        if (Program.ShowAbout)
+            ShowAboutOnceLoaded();
+    }
+
+    /// <summary>Selecting About while the pane still applies Flows' own IsSelected leaves both highlighted, so it waits for the pane.</summary>
+    private void ShowAboutOnceLoaded()
+    {
+        if (Navigation.IsLoaded)
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, ShowAbout);
+        else
+            Navigation.Loaded += OnNavigationLoaded;
+
+        void OnNavigationLoaded(object sender, RoutedEventArgs args)
+        {
+            Navigation.Loaded -= OnNavigationLoaded;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, ShowAbout);
+        }
+    }
+
+    /// <summary>The tray's "Version 2.0.0 is out…" (D-170): About, with a fresh look for updates. An unsaved flow is asked about first.</summary>
+    public void ShowAbout()
+    {
+        Navigation.SelectedItem = AboutItem;
+        _ = ViewModel.Updates.CheckAsync();
     }
 
     /// <summary>
@@ -1733,6 +1757,41 @@ public sealed partial class ShellWindow : Window
             return;
         _closeAnyway = true;
         Close();
+    }
+
+    /// <summary>A major update (D-170): asks first, as flows may need setting up again and there is no way back from the app.</summary>
+    private async void OnInstallMajorUpdate(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Updates.MajorVersion is not { } version || !await ConfirmMajorUpdateAsync(version)
+            || !await ConfirmLosingChangesAsync() || !await ViewModel.Updates.InstallMajorAsync(version))
+            return;
+        _closeAnyway = true;
+        Close();
+    }
+
+    private async Task<bool> ConfirmMajorUpdateAsync(string version)
+    {
+        if (_asking)
+            return false;
+        _asking = true;
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = $"Install version {version}?",
+                Content = "Your flows may stop working until you set them up again. To go back you'd reinstall the version you have now. "
+                    + "A backup of your flows is saved first, unless you turned automatic backups off.",
+                PrimaryButtonText = "Install",
+                CloseButtonText = "Stay on this version",
+                DefaultButton = ContentDialogButton.Close,
+            };
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        finally
+        {
+            _asking = false;
+        }
     }
 
     private static void OpenFolder(string folder)

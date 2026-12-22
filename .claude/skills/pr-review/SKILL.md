@@ -9,6 +9,10 @@ Every script takes the PR number, works from any worktree, prints one short line
 
 ## Standing rules (children follow these; briefs just say "follow the pr-review skill")
 
+- **Reviewer (user, 2026-12-22): Codex and CodeRabbit in turn, as both have usage limits.** This stands in for the bug hunt below, at the same threshold.
+  Even PR number: comment `@coderabbitai review`; odd: `@codex review`. At its limit, use the other. Verify, reply and resolve as for a bug hunt.
+  `pr-status.ps1` / `pr-merge.ps1` don't know these reviews yet and still print "bug hunt required".
+
 - **Never `gh pr merge --auto`** (it fires before review threads are answered), `--squash` or `--admin`. Merge only through `pr-merge.ps1` (merge commit).
 - **The bug hunt is required** when the PR adds more than 100 lines of non-test code (docs and tests excluded). Not for docs-only or small fixes whose tests cover the change. It replaced the Copilot review (no longer available, D-155): a cold `claude -p` session that sees only the `bug-hunt` skill, the code diff and read-only access to the checkout. **Never load the `bug-hunt` skill yourself**; only the script runs it. Max **2 runs per PR** (the script refuses a third; `-Force` only when the user asks by name). Findings still open after the second: stop and report in `## Resume` (the design likely needs revisiting).
 - **Verify before acting.** Read every cited `path:line` yourself. A `plausible` finding needs its unproved step proved, or a reason it can't happen. Fix real ones as new commits; decline false positives with a reason.

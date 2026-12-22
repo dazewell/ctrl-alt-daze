@@ -108,6 +108,11 @@ public sealed partial class BackupCardViewModel : ObservableObject
     /// <summary>The backup started by the last save, or null; the app waits for it when the window closes so none is cut in half.</summary>
     public Task? PendingAutoBackup { get; private set; }
 
+    /// <summary>A copy of the flows before a major update installs (D-170). False when it couldn't be saved; true with automatic backups off or no config yet.</summary>
+    public Task<bool> BackUpBeforeUpdateAsync() => _auto is { } auto
+        ? Task.Run(() => auto.Run(BackupService.BeforeUpdate, gated: false) != AutoBackupOutcome.Failed)
+        : Task.FromResult(true);
+
     private bool SaveAutoSettings(AutoBackupSettings settings)
     {
         try
