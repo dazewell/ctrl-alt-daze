@@ -16,11 +16,14 @@ public sealed class MajorUpdatesTests : IDisposable
 
     private sealed class Feed : IUpdateSource
     {
+        public Action? OnRead { get; set; }
         public string[] Versions { get; set; } = [];
         public bool Offline { get; set; }
 
-        public Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel, Guid? stagingId = null, VelopackAsset? latestLocalFullRelease = null) =>
-            Offline ? Task.FromException<VelopackAssetFeed>(new HttpRequestException("offline")) : Task.FromResult(new VelopackAssetFeed
+        public Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel, Guid? stagingId = null, VelopackAsset? latestLocalFullRelease = null)
+        {
+            OnRead?.Invoke();
+            return Offline ? Task.FromException<VelopackAssetFeed>(new HttpRequestException("offline")) : Task.FromResult(new VelopackAssetFeed
             {
                 Assets = [.. Versions.Select(v => new VelopackAsset
                 {
@@ -28,6 +31,7 @@ public sealed class MajorUpdatesTests : IDisposable
                     FileName = $"CtrlAltDaze-{v}-full.nupkg", SHA1 = "5BA93C9DB0CFF93F52B521D7420E43F6EDA2784F", Size = 1,
                 })],
             });
+        }
 
         public Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken)
         {
@@ -109,6 +113,16 @@ public sealed class MajorUpdatesTests : IDisposable
     }
 
     [Fact]
+    public async Task AChoiceMadeWhileTheFeedLoadsCountsForThatCheck()
+    {
+        var (client, feed, _) = Client("1.11.0", MajorUpdates.Install, "1.12.0", "2.0.0");
+        feed.OnRead = () => client.Major = MajorUpdates.Ask;
+        Assert.Null(await Find(client));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => client.DownloadAsync(null, CancellationToken.None));
+        Assert.Equal("1.12.0", await Find(client));
+    }
+
+    [Fact]
     public async Task FindMajorIsNullWhenOnlyOrdinaryUpdatesAreOut()
     {
         var (client, _, _) = Client("1.11.0", MajorUpdates.Ask, "1.12.0");
@@ -151,6 +165,19 @@ public sealed class MajorUpdatesTests : IDisposable
         Assert.Equal("channel=rc\nmajor=off\n", File.ReadAllText(path));
         store.Save(UpdateChannel.Stable);
         Assert.Equal((UpdateChannel.Stable, MajorUpdates.Skip), (store.Load(), store.LoadMajor()));
+    }
+
+    [Theory]
+    [InlineData("channel=stable\nmajor=ask\n", "2.0.0", true)]
+    [InlineData("channel=stable\nmajor=ask\n", "2.0.0-rc.1", false)]
+    [InlineData("channel=rc\nmajor=ask\n", "2.0.0-rc.1", true)]
+    [InlineData("channel=stable\nmajor=off\n", "2.0.0", false)]
+    [InlineData("channel=stable\nmajor=auto\n", "2.0.0", false)]
+    public void AnOfferFoundEarlierIsShownOnlyWhileTheChoicesStillMeanIt(string text, string version, bool offers)
+    {
+        var path = Path.Combine(_dir, "update-channel.txt");
+        File.WriteAllText(path, text);
+        Assert.Equal(offers, new UpdateChannelStore(path).StillOffers(version));
     }
 
     [Fact]

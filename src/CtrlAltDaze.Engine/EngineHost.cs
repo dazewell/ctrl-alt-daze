@@ -260,9 +260,9 @@ internal sealed class EngineHost : IDisposable
     /// <summary>Any thread: the daily check found a major update that waits for the user's yes, or none (D-170).</summary>
     public void OfferMajorUpdate(string? version) => _majorOffer = version;
 
-    // The choice can change in the editor between two checks, so it is read when the menu opens.
+    // The choices can change in the editor between two checks, so they are read when the menu opens.
     private string? MajorOffer() => _majorOffer is { } version
-        && new UpdateChannelStore(UpdateChannelStore.DefaultPath).LoadMajor() == MajorUpdates.Ask ? version : null;
+        && new UpdateChannelStore(UpdateChannelStore.DefaultPath).StillOffers(version) ? version : null;
 
     /// <summary>On the message thread. Messages are posted in order, so the last one wins.</summary>
     private void OnHotkeyRecording(bool on)

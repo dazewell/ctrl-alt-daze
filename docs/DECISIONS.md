@@ -2219,5 +2219,7 @@ Refines: D-043, D-079, D-108
 - Why filter the feed: `CheckForUpdatesAsync` only returns the newest package, so a held 2.0 would hide 1.12.
 - Why not opt-out with automatic install as the default: updates install silently, so nobody would see the choice before their flows broke.
 - Why no "skip this one version": the choice "Don't offer them" covers it without a list to keep.
+- The backup before a major install must succeed (or automatic backups be off), as the confirmation promises it; ordinary updates stay fail-soft (D-103).
+- An engine started with a custom config reads the choice next to that config when it applies, while `cad update` downloads by the per-user one (as D-108's channel).
 - Limits: copies older than the release that carries this update straight to v2. A user who holds stops getting 1.x updates once ten newer releases are out.
 - Revisit if: v1 needs long support next to v2 (a 1.x patch must then be cut from a v1 branch; the script tags `origin/main`).

@@ -800,6 +800,7 @@
                                         <TextBlock Text="{x:Bind ViewModel.Updates.ChannelNote}" Style="{StaticResource SettingsCardDescription}" />
                                     </StackPanel>
                                     <ComboBox Grid.Column="2" MinWidth="180" AutomationProperties.Name="Updates to follow"
+                                              IsEnabled="{x:Bind ViewModel.Updates.CanChoose, Mode=OneWay}"
                                               SelectedIndex="{x:Bind ViewModel.Updates.ChannelIndex, Mode=TwoWay}">
                                         <!-- UpdateChannel's order -->
                                         <x:String>Stable</x:String>
@@ -818,6 +819,7 @@
                                         <TextBlock Text="{x:Bind ViewModel.Updates.MajorNote}" Style="{StaticResource SettingsCardDescription}" />
                                     </StackPanel>
                                     <ComboBox Grid.Column="2" MinWidth="180" AutomationProperties.Name="Major updates"
+                                              IsEnabled="{x:Bind ViewModel.Updates.CanChoose, Mode=OneWay}"
                                               SelectedIndex="{x:Bind ViewModel.Updates.MajorIndex, Mode=TwoWay}">
                                         <!-- MajorUpdates' order -->
                                         <x:String>Ask me first</x:String>

@@ -122,6 +122,9 @@ public sealed class VelopackUpdateClient : IUpdateClient
         var found = await manager.CheckForUpdatesAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
         if (!ReferenceEquals(manager, _manager))
             return null;
+        // The choice changed while the feed loaded: a breaking release let through under the old one doesn't count.
+        if (found is not null && Major != MajorUpdates.Install && _gate.IsMajor(found.TargetFullRelease.Version))
+            found = null;
         var version = found?.TargetFullRelease.Version.ToString();
         // Already downloaded and waiting for a restart: nothing new unless strictly newer (the daily check mustn't fetch it
         // again, and a feed that regressed or a channel switch must not replace the waiting update with an older one).

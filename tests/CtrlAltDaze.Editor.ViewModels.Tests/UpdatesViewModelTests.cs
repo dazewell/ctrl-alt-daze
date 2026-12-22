@@ -263,11 +263,11 @@ public sealed class UpdatesViewModelTests
     {
         var client = new FakeUpdates { MajorOut = "1.0.0" };
         string? pendingAtBackup = "not run";
-        var updates = new UpdatesViewModel(client, a => a(), backUp: () => { pendingAtBackup = client.PendingVersion; return Task.CompletedTask; });
-        Assert.False(await updates.InstallMajorAsync()); // nothing offered yet
+        var updates = new UpdatesViewModel(client, a => a(), backUp: () => { pendingAtBackup = client.PendingVersion; return Task.FromResult(true); });
+        Assert.False(await updates.InstallMajorAsync("1.0.0")); // nothing offered yet
 
         await updates.CheckAsync();
-        Assert.True(await updates.InstallMajorAsync());
+        Assert.True(await updates.InstallMajorAsync("1.0.0"));
         Assert.Null(pendingAtBackup);
         Assert.Equal("1.0.0", client.PendingVersion);
         Assert.True(client.Applied);
@@ -280,14 +280,16 @@ public sealed class UpdatesViewModelTests
         var updates = new UpdatesViewModel(client, a => a());
         await updates.CheckAsync();
 
+        // Also when another check already put 1.0.1 on the card while the confirmation for 1.0.0 was open.
         client.MajorOut = "1.0.1";
-        Assert.False(await updates.InstallMajorAsync());
+        await updates.CheckAsync();
+        Assert.False(await updates.InstallMajorAsync("1.0.0"));
         Assert.Equal("1.0.1", updates.MajorVersion);
         Assert.False(client.Applied);
-        Assert.True(await updates.InstallMajorAsync());
+        Assert.True(await updates.InstallMajorAsync("1.0.1"));
 
         client.MajorOut = null;
-        Assert.False(await updates.InstallMajorAsync());
+        Assert.False(await updates.InstallMajorAsync("1.0.1"));
         Assert.False(updates.HasMajorOffer);
         Assert.Contains("no longer available", updates.Status, StringComparison.Ordinal);
     }
@@ -298,11 +300,60 @@ public sealed class UpdatesViewModelTests
         var client = new FakeUpdates { MajorOut = "1.0.0", ApplyFails = new InvalidOperationException("Update.exe is missing.") };
         var updates = new UpdatesViewModel(client, a => a());
         await updates.CheckAsync();
-        Assert.False(await updates.InstallMajorAsync());
+        Assert.False(await updates.InstallMajorAsync("1.0.0"));
         Assert.StartsWith("Couldn't install version 1.0.0: Update.exe is missing.", updates.Status, StringComparison.Ordinal);
         Assert.True(updates.HasMajorOffer);
         Assert.False(updates.CanRestart);
         Assert.True(updates.CanCheck);
+    }
+
+    [Fact]
+    public async Task ABackupThatFailsStopsTheMajorInstall()
+    {
+        var client = new FakeUpdates { MajorOut = "1.0.0" };
+        var updates = new UpdatesViewModel(client, a => a(), backUp: () => Task.FromResult(false));
+        await updates.CheckAsync();
+        Assert.False(await updates.InstallMajorAsync("1.0.0"));
+        Assert.StartsWith("Couldn't save a backup", updates.Status, StringComparison.Ordinal);
+        Assert.Null(client.PendingVersion);
+        Assert.False(client.Applied);
+        Assert.True(updates.HasMajorOffer);
+    }
+
+    [Fact]
+    public async Task TheChoicesCannotChangeWhileAnInstallRuns()
+    {
+        var path = TempChannelFile();
+        var client = new FakeUpdates { MajorOut = "1.0.0" };
+        var backup = new TaskCompletionSource<bool>();
+        var updates = new UpdatesViewModel(client, a => a(), new UpdateChannelStore(path), () => backup.Task);
+        await updates.CheckAsync();
+        Assert.True(updates.CanChoose);
+
+        var install = updates.InstallMajorAsync("1.0.0");
+        Assert.False(updates.CanChoose);
+        updates.ChannelIndex = 1;
+        updates.MajorIndex = 2;
+        Assert.Equal((0, 0), (updates.ChannelIndex, updates.MajorIndex));
+        Assert.Equal(UpdateChannel.Stable, client.Channel);
+
+        backup.SetResult(true);
+        Assert.True(await install);
+        Assert.True(updates.CanChoose);
+    }
+
+    [Fact]
+    public async Task AChoiceMadeInCadWhileTheEditorIsOpenCounts()
+    {
+        var path = TempChannelFile();
+        new UpdateChannelStore(path).SaveMajor(MajorUpdates.Install);
+        var client = new FakeUpdates { Newer = "0.18.0" };
+        var updates = new UpdatesViewModel(client, a => a(), new UpdateChannelStore(path));
+        await updates.CheckAsync();
+        new UpdateChannelStore(path).SaveMajor(MajorUpdates.Ask);
+        await updates.RestartAsync();
+        Assert.Equal(MajorUpdates.Ask, client.Major);
+        Assert.Equal(0, updates.MajorIndex);
     }
 
     [Fact]

@@ -74,7 +74,12 @@ public static partial class Program
         {
             var signals = new WaitHandle[] { show, about };
             while (true)
-                App.Instance?.BringToFront(about: WaitHandle.WaitAny(signals) == 1);
+            {
+                var toAbout = WaitHandle.WaitAny(signals) == 1;
+                // Still starting: the window reads ShowAbout when it is first shown.
+                if (App.Instance?.BringToFront(toAbout) != true && toAbout)
+                    ShowAbout = true;
+            }
         }) { IsBackground = true, Name = "editor show" };
         watcher.Start();
 

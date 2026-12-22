@@ -15,12 +15,12 @@ public sealed partial class UpdatesViewModel : ObservableObject
     private bool _checking;
 
     private readonly UpdateChannelStore? _store;
-    private readonly Func<Task>? _backUp;
+    private readonly Func<Task<bool>>? _backUp;
 
     /// <param name="client">Null outside an install (Debug, a published folder).</param>
     /// <param name="store">The per-user channel file (D-108); null keeps the choice in memory only (tests).</param>
-    /// <param name="backUp">Saves a copy of the flows before a major update (D-170); never throws.</param>
-    public UpdatesViewModel(IUpdateClient? client, Action<Action> post, UpdateChannelStore? store = null, Func<Task>? backUp = null)
+    /// <param name="backUp">Saves a copy of the flows before a major update (D-170); false = it failed, and nothing is installed.</param>
+    public UpdatesViewModel(IUpdateClient? client, Action<Action> post, UpdateChannelStore? store = null, Func<Task<bool>>? backUp = null)
     {
         _client = client is { IsInstalled: true } ? client : null;
         _post = post;
@@ -47,7 +47,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         get => _channelIndex;
         set
         {
-            if (value is < 0 or > 1 || value == _channelIndex)
+            if (value is < 0 or > 1 || value == _channelIndex || RefusedWhileBusy())
                 return;
             var channel = (UpdateChannel)value;
             try
@@ -84,7 +84,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         get => _majorIndex;
         set
         {
-            if (value is < 0 or > 2 || value == _majorIndex)
+            if (value is < 0 or > 2 || value == _majorIndex || RefusedWhileBusy())
                 return;
             var major = (MajorUpdates)value;
             try
@@ -103,12 +103,35 @@ public sealed partial class UpdatesViewModel : ObservableObject
                 return;
             _client.Major = major;
             MajorVersion = _client.MajorOffer;
-            if (_checking)
-                return;
             // What was found or downloaded under the old choice may be a major update: only what still installs stays offered.
             _offered = _client.PendingVersion;
             Show(_offered is { } pending ? Ready(pending) : Idle());
         }
+    }
+
+    /// <summary>False while a check or an install runs: it must end under the choices it started with.</summary>
+    [ObservableProperty]
+    public partial bool CanChoose { get; private set; } = true;
+
+    private bool RefusedWhileBusy([System.Runtime.CompilerServices.CallerMemberName] string? property = null)
+    {
+        if (!_checking)
+            return false;
+        OnPropertyChanged(property); // puts the drop-down back
+        return true;
+    }
+
+    /// <summary><c>cad update</c> may have changed the choices since this window opened; what was agreed to there counts here too.</summary>
+    private void ReloadChoices()
+    {
+        if (_store is null || _client is null)
+            return;
+        var (channel, major) = (_store.Load(), _store.LoadMajor());
+        (_client.Channel, _client.Major) = (channel, major);
+        (_channelIndex, _majorIndex) = ((int)channel, (int)major);
+        OnPropertyChanged(nameof(ChannelIndex));
+        OnPropertyChanged(nameof(ChannelLabel));
+        OnPropertyChanged(nameof(MajorIndex));
     }
 
     /// <summary>The major update waiting for a yes, or null (D-170). It has its own card and button; Install never takes it.</summary>
@@ -144,8 +167,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
     {
         if (_client is null || _checking)
             return;
-        _checking = true;
-        Show(("Checking for updates…", false, false));
+        Begin("Checking for updates…");
         try
         {
             var found = await _client.FindAsync(CancellationToken.None).ConfigureAwait(false);
@@ -159,7 +181,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         }
         finally
         {
-            _checking = false;
+            End();
         }
     }
 
@@ -189,9 +211,8 @@ public sealed partial class UpdatesViewModel : ObservableObject
     {
         if (_client is null || !CanRestart || _checking)
             return false;
-        _checking = true;
         var shown = _offered;
-        Show(("Looking for the newest version…", false, false));
+        Begin("Looking for the newest version…");
         try
         {
             string? found = null;
@@ -236,7 +257,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         }
         finally
         {
-            _checking = false;
+            End();
         }
     }
 
@@ -244,12 +265,12 @@ public sealed partial class UpdatesViewModel : ObservableObject
     /// The major update's own Install, after the user confirmed: finds it again, saves a copy of the flows, downloads and hands it
     /// to the updater like <see cref="RestartAsync"/>. A newer one than the one shown is named first and waits for the next click.
     /// </summary>
-    public async Task<bool> InstallMajorAsync()
+    /// <param name="shown">The version the user said yes to; the card may name another by now.</param>
+    public async Task<bool> InstallMajorAsync(string shown)
     {
-        if (_client is null || MajorVersion is not { } shown || _checking)
+        if (_client is null || !HasMajorOffer || _checking)
             return false;
-        _checking = true;
-        Show(($"Looking for version {shown}…", false, false));
+        Begin($"Looking for version {shown}…");
         try
         {
             var found = await _client.FindMajorAsync(CancellationToken.None).ConfigureAwait(false);
@@ -260,8 +281,12 @@ public sealed partial class UpdatesViewModel : ObservableObject
                     : $"Version {found} is out now, not {shown}. Install now installs version {found}.", true, _offered is not null));
                 return false;
             }
-            if (_backUp is not null)
-                await _backUp().ConfigureAwait(false);
+            if (_backUp is not null && !await _backUp().ConfigureAwait(false))
+            {
+                Post(($"Couldn't save a backup of your flows, so version {found} wasn't installed. To install without one, turn automatic backups off in Settings.",
+                    true, _offered is not null));
+                return false;
+            }
             Post(($"Downloading version {found}…", false, false));
             await _client.DownloadAsync(percent => Post(($"Downloading version {found}… {percent} %", false, false)), CancellationToken.None).ConfigureAwait(false);
             _client.ApplyAfterExit();
@@ -274,8 +299,22 @@ public sealed partial class UpdatesViewModel : ObservableObject
         }
         finally
         {
-            _checking = false;
+            End();
         }
+    }
+
+    private void Begin(string status)
+    {
+        _checking = true;
+        CanChoose = false;
+        ReloadChoices();
+        Show((status, false, false));
+    }
+
+    private void End()
+    {
+        _checking = false;
+        _post(() => CanChoose = !_checking);
     }
 
     private void PostOffer(string? version) => _post(() => MajorVersion = version);

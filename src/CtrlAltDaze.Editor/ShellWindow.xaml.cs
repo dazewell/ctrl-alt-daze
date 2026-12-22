@@ -1748,7 +1748,7 @@ public sealed partial class ShellWindow : Window
     private async void OnInstallMajorUpdate(object sender, RoutedEventArgs e)
     {
         if (ViewModel.Updates.MajorVersion is not { } version || !await ConfirmMajorUpdateAsync(version)
-            || !await ConfirmLosingChangesAsync() || !await ViewModel.Updates.InstallMajorAsync())
+            || !await ConfirmLosingChangesAsync() || !await ViewModel.Updates.InstallMajorAsync(version))
             return;
         _closeAnyway = true;
         Close();

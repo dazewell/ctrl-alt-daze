@@ -68,6 +68,10 @@ public sealed class UpdateChannelStore(string filePath, IBackupFiles? files = nu
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return MajorUpdates.Ask; }
     }
 
+    /// <summary>Whether a major update found earlier still is one to ask about: the choice is Ask, and Stable doesn't get a release candidate.</summary>
+    public bool StillOffers(string version) =>
+        LoadMajor() == MajorUpdates.Ask && (Load().IncludesPreReleases() || !version.Contains('-', StringComparison.Ordinal));
+
     private string? ReadText() => _files.TryReadAll(FilePath) is { } bytes ? System.Text.Encoding.UTF8.GetString(bytes) : null;
 
     /// <exception cref="IOException">Or <see cref="UnauthorizedAccessException"/>: the old choice stays.</exception>
