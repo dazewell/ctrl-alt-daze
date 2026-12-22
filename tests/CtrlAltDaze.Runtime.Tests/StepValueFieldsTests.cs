@@ -50,6 +50,39 @@ public sealed class StepValueFieldsTests : IDisposable
         Assert.Equal(2, url.Split('&').Length); // the value's own & did not start a parameter
     }
 
+    /// <summary>D-014: an answer that is one line of a Sensitive value is as Sensitive as the whole.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnAnswerFromASensitiveValueStaysOutOfHistory(bool fromInput)
+    {
+        const string secret = "alpha-key = k1-secret\nbeta-key = k2-secret";
+        var source = fromInput ? "$keys" : "p.output";
+        var load = ConfigYaml.Load($$"""
+            flows:
+              f:
+                inputs:
+                  keys: { kind: text, name: Keys }
+                nodes:
+                  - {{Producer}}
+                  - { id: q, step: prompt.ask, after: [p], with: { mode: choose, question: Which?, choices: ["{{{source}}}"] } }
+                  - { id: say, step: notify, after: [q], with: { text: "Using {q.answer} for {q.answerText}" } }
+            """);
+        Assert.Empty(load.Problems);
+        var presenter = new FakePrompt { Script = _ => new("1", CtrlAltDaze.Runtime.Menus.MenuCloseReason.Picked) };
+        string? said = null;
+        var runner = new FlowRunner([new Recorder("process.run", c => c.SetValue("output", secret)), new PromptProvider(presenter, (_, _) => { }),
+            new Recorder("notify", c => { said = ((ScalarParam)c.Node.With["text"]).Text; c.SetSummary(said); })], _time);
+
+        var result = await Bound(runner.RunAsync(load.Config!.Flows[0], load.Config.Library, [], TestContext.Current.CancellationToken, "Alt+Z",
+            fromInput ? new Dictionary<string, string> { ["keys"] = secret } : null));
+
+        Assert.Equal("Using k2-secret for beta-key", said); // the step itself gets it
+        var kept = System.Text.Json.JsonSerializer.Serialize(result.Nodes);
+        Assert.DoesNotContain("k2-secret", kept, StringComparison.Ordinal);
+        Assert.DoesNotContain("beta-key", kept, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task AnArgumentTakesAValueAsOneItemWithItsPercentSignsGuarded()
     {

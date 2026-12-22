@@ -31,11 +31,15 @@ public sealed record StepContext(Flow Flow, StepNode Node, ProviderDescriptor De
     /// <summary>The answer a person gave (<see cref="ProviderDescriptor.Answers"/>, D-173): what decides which links fire. Null = none.</summary>
     public string? Answer { get; private set; }
 
+    /// <summary>The words of <see cref="Answer"/>.</summary>
+    public string? AnswerText { get; private set; }
+
     /// <summary>Every step that asks ends here, so all of them give the same two values.</summary>
     public void SetAnswer(StepAnswer answer)
     {
         ArgumentNullException.ThrowIfNull(answer);
         Answer = answer.Value;
+        AnswerText = answer.Text;
         SetValue(Prompts.AnswerValue, answer.Value);
         SetValue(Prompts.AnswerTextValue, answer.Text);
     }

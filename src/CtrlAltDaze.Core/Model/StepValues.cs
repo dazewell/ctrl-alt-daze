@@ -136,7 +136,18 @@ public static class StepValues
         if (depth < MaxDepth && (step.Step is ProviderCatalog.MakeTextId or ProviderCatalog.ExtractId || ProviderCatalog.Checks.Contains(step.Step))
             && step.With.Any(e => descriptor.FindParam(e.Key) is { } spec && TextsOf(e.Value, spec).Any(t => UsesSensitive(flow, t, flows, catalog, depth + 1))))
             return [.. Of(descriptor).Select(v => v.Name == ErrorName ? v : v with { Sensitive = true })];
+        // One line of a Sensitive value picked as an answer (D-171): only the whole value would be masked otherwise. The question isn't given back.
+        if (depth < MaxDepth && AnswerTexts(step).Any(t => UsesSensitive(flow, t, flows, catalog, depth + 1)))
+            return [.. Of(descriptor).Select(v => v.Name is Prompts.AnswerValue or Prompts.AnswerTextValue ? v with { Sensitive = true } : v)];
         return Of(descriptor);
+    }
+
+    /// <summary>The written answers of an Ask, as text that may name values; empty for any other step.</summary>
+    public static IEnumerable<string> AnswerTexts(StepNode step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        return step.Step == ProviderCatalog.PromptAskId && step.With.TryGetValue("choices", out var value) && value is ListParam list
+            ? list.Items.OfType<ScalarParam>().Select(i => i.Text) : [];
     }
 
     /// <summary>The two settings Check value compares.</summary>
