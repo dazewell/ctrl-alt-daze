@@ -173,7 +173,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (Editor?.FlowId == flowId)
             return;
-        _ = Flows.EndUndoAsync(); // opening a flow ends the chance to undo a Delete (D-076)
+        Flows.OnFlowOpening(flowId);
         _quiet++; // closing the old flow on the way is not a place of its own
         try
         {

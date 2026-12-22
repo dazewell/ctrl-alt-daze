@@ -756,7 +756,7 @@ public static class ProviderCatalog
             new(FlowInputs.Param, ParamKind.TextMap, "Inputs")
             {
                 Fixed = true, // each entry is checked and filled against the called flow's input (CheckPassedInputs, CallAsync)
-                Help = "Which device each of its inputs gets. Inputs not given use that flow's defaults.",
+                Help = "What each of its inputs gets. Inputs not given use that flow's defaults.",
                 Examples = [new("Another device", "output: sony")],
             },
             // Repeat (T27.6, D-151): only while it waits; the last round decides the step.

@@ -799,8 +799,29 @@ public sealed partial class FlowsPageViewModel : ObservableObject, IDisposable
         _ = EndUndoAsync();
         var next = recipe.AddTo(_session.Current, picks, out var id);
         Commit(c => c with { Flows = next.Flows });
-        if (_session.Current.Flows.Any(x => x.Id == id))
+        if (_session.Current.Flows.All(x => x.Id != id))
+            return;
+        _opensWithUndo = id;
+        try
+        {
             FlowCreated?.Invoke(id);
+        }
+        finally
+        {
+            _opensWithUndo = null;
+        }
+    }
+
+    private string? _opensWithUndo;
+
+    /// <summary>
+    /// A flow opens: the chance to undo ends (D-076). Not for the one a recipe just added: back on the list, Undo still takes out everything it
+    /// brought. An edit to any flow ends that too (<see cref="OnSessionChanged"/>), so Undo never drops work.
+    /// </summary>
+    internal void OnFlowOpening(string flowId)
+    {
+        if (flowId != _opensWithUndo)
+            _ = EndUndoAsync();
     }
 
     /// <summary>"Controller menu" (DESIGN §3.7): a large menu of the first four flows,. It has no trigger yet: give it a shortcut (D-086).</summary>

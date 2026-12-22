@@ -2330,7 +2330,7 @@ sets a name last decides whether it is kept; an Ask's flag and `cad flag` don't 
 ## D-182 · 2026-12-22 · Recipes: YAML in the editor, every one checked by a test
 User (2026-12-22): approved the v2 plan (stage 4, recipes). Builds T27.1.
 **Decision:** `Recipes/RecipeBook` holds 20 flows as config YAML with `need-<key>` where a device goes. New flow › From a recipe has a search box and a box per device; "Choose later" leaves the
-setting empty, and the flow says what is missing. Ids and names that exist get a number. Added as one undo step.
+setting empty, and the flow says what is missing. Ids and names that exist get a number. Added as one undo step, which lasts while its flow opens and until something is edited.
 - A test loads and validates each against the live step catalog with no warning allowed, so a renamed step can't leave a dead recipe behind.
 - **Safe to add blind:** one that starts by itself only shows a message, none takes a hotkey, and one with a power action asks first.
 - Rejected: files beside the app or online (a second thing to version), and recipes as steps ("a flow someone else owns" can't be edited).

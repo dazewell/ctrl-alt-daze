@@ -129,6 +129,45 @@ public sealed class RecipeTests
         Assert.Equal([RecipeNeedViewModel.Later], new RecipePickerViewModel(Library.Empty) { Selected = Get("headphones") }.Needs[0].Options);
     }
 
+    /// <summary>Found live: opening the new flow ended the Undo. With the real shell, back on the list it is still there, until an edit.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UndoIsStillThereAfterTheNewFlowOpenedButNotAfterAnEdit(bool edit)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "CtrlAltDaze.Tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            using var time = new ManualTime();
+            var path = Path.Combine(folder, "config.yaml");
+            File.WriteAllText(path, "version: 1\nflows:\n  a:\n    name: A\n    nodes:\n      - { id: n, step: notify, with: { text: x } }\n");
+            using var session = new ConfigSession(new ConfigStore(path, Path.Combine(folder, "backups"), time), time, a => a());
+            session.Load();
+            using var shell = new ShellViewModel(session, new FakeEngine(), a => a(), folder);
+
+            shell.Flows.AddRecipe(Get("close-programs"), new Dictionary<string, string>());
+
+            Assert.Equal("close-programs", shell.Editor!.FlowId);
+            if (edit)
+                session.UpdateDraft("close-programs", f => f with { Name = "Mine" });
+            shell.CloseFlow();
+            Assert.Equal(!edit, shell.Flows.CanUndo);
+            if (edit)
+                return;
+            shell.Flows.UndoCommand.Execute(null);
+            Assert.Equal(["a"], session.Current.Flows.Select(f => f.Id));
+
+            shell.Flows.AddRecipe(Get("close-programs"), new Dictionary<string, string>());
+            shell.OpenFlow("a"); // any other flow still ends it
+            Assert.False(shell.Flows.CanUndo);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void AddingOneFromTheListIsOneUndoStepAndOpensIt()
     {

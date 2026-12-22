@@ -422,7 +422,8 @@ public sealed partial class ShellWindow : Window
             return;
         if (ViewModel.Target(forward) is not { } target) // the engine's file may have changed while the prompt was up
             return;
-        _ = ViewModel.Flows.EndUndoAsync(); // leaving the page ends the chance to undo a Delete (D-076)
+        if (target.FlowId is not null || target.Page != EditorPage.Flows) // back to the list keeps what it can still undo (a recipe's flows, D-182)
+            _ = ViewModel.Flows.EndUndoAsync(); // leaving the page ends the chance to undo a Delete (D-076)
         ViewModel.Go(forward);
         if (target.FlowId is null)
         {
