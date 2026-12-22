@@ -298,6 +298,8 @@ public sealed partial class FlowCanvas
 
         public (string Text, bool Critical) Look { get; }
 
+        public bool IsWhole { get; private set; }
+
         public void Show(XamlCanvas layer, CorePoint at, double room)
         {
             if (!ReferenceEquals(_frame.Parent, layer))
@@ -306,6 +308,7 @@ public sealed partial class FlowCanvas
                 layer.Children.Add(_frame);
             }
             _at = at;
+            IsWhole = double.IsInfinity(room);
             _chip.MaxWidth = Math.Min(room, FrameWidth);
             XamlCanvas.SetLeft(_frame, at.X - FrameWidth / 2);
             XamlCanvas.SetTop(_frame, at.Y - FrameHeight / 2);
@@ -316,17 +319,16 @@ public sealed partial class FlowCanvas
         public bool Contains(CorePoint p) => Math.Abs(p.X - _at.X) <= _chip.ActualWidth / 2 && Math.Abs(p.Y - _at.Y) <= _chip.ActualHeight / 2;
     }
 
-    /// <summary>The line at <paramref name="p"/>: near its curve, else the one whose words are there.</summary>
+    /// <summary>
+    /// The line at <paramref name="p"/>: the one whose words are there (one shown whole lies on top), else the nearest
+    /// curve. Words first: they are drawn over the lines, so a neighbour's curve under them must not win.
+    /// </summary>
     private CanvasEdgeViewModel? EdgeAt(CorePoint p, double band = 12)
     {
-        if (_viewModel?.HitTestEdge(p, band) is { } near)
-            return near;
-        foreach (var (key, chip) in _chips)
-        {
-            if (chip.Contains(p))
-                return _viewModel?.Edges.FirstOrDefault(e => e.From == key.Item1 && e.To == key.Item2);
-        }
-        return null;
+        var said = _chips.Where(c => c.Value.Contains(p)).OrderByDescending(c => c.Value.IsWhole).Select(c => c.Key).ToList();
+        return said is [var (from, to), ..] && _viewModel?.Edges.FirstOrDefault(e => e.From == from && e.To == to) is { } edge
+            ? edge
+            : _viewModel?.HitTestEdge(p, band);
     }
 
     private static Windows.Foundation.Point P(CorePoint p) => new(p.X, p.Y);
