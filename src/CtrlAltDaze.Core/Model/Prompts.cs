@@ -17,16 +17,21 @@ public static class Prompts
     /// <summary>The value an Ask gives: the answer chosen.</summary>
     public const string AnswerValue = "answer";
 
-    /// <summary>Every answer this Ask can give, when all are written; null when one comes from a value. Yes or No fails on No, so later steps see Yes.</summary>
-    public static IReadOnlyList<string>? KnownAnswers(StepNode ask)
+    /// <summary>The value holding the answer's words, when they differ from what it gives.</summary>
+    public const string AnswerTextValue = "answerText";
+
+    /// <summary>
+    /// Everything this Ask's <paramref name="value"/> can be, when all answers are written; null when one comes from a value. A No with
+    /// no link of its own fails the step, so later steps see only Yes.
+    /// </summary>
+    public static IReadOnlyList<string>? KnownAnswers(Flow flow, StepNode ask, string value = AnswerValue)
     {
         ArgumentNullException.ThrowIfNull(ask);
-        if (!ask.With.TryGetValue("mode", out var mode) || mode is not ScalarParam { Text: var kind } || kind.Trim() != Choose)
-            return ["Yes"];
-        if (!ask.With.TryGetValue("choices", out var value) || value is not ListParam list)
+        if (StepAnswers.Of(ask, Library.Empty) is not { Count: > 0 } answers)
             return null;
-        List<string> answers = [.. list.Items.OfType<ScalarParam>().Select(i => i.Text.Trim()).Where(t => t.Length > 0)];
-        return answers.Count == 0 || answers.Any(a => StepValues.Parse(a).Count > 0) ? null : answers;
+        var confirm = !(ask.With.TryGetValue("mode", out var mode) && mode is ScalarParam { Text: var kind } && kind.Trim() == Choose);
+        return [.. answers.Where(a => !confirm || a.Value != StepAnswers.No || StepAnswers.HasOwnLink(flow, ask.Id, StepAnswers.No))
+            .Select(a => value == AnswerTextValue ? a.Text : a.Value)];
     }
 
     /// <summary>A choose prompt lists 2 to this many labels (the flow menu's own limit).</summary>

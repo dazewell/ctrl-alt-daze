@@ -48,7 +48,10 @@ public static class LibraryEdits
             LibraryKind.Display => library with { Displays = [.. library.Displays.Select(d => d.Key == key ? d with { Key = newKey } : d)] },
             _ => library with { Android = [.. library.Android.Select(d => d.Key == key ? d with { Key = newKey } : d)] },
         };
-        var flows = config.Flows.Select(f => Uses(f, config, kind, key)
+        // Links for an answer of a Pick that offers the item follow its new key (D-172).
+        Flow Answers(Flow f) => f.Nodes.OfType<StepNode>().Where(s => PickResults.IsPick(s) && PickResults.KindOf(s) is { } picked && Refers(kind, picked))
+            .Aggregate(f, (at, pick) => StepAnswers.Rename(at, pick.Id, key, newKey));
+        var flows = config.Flows.Select(Answers).Select(f => Uses(f, config, kind, key)
             ? f with
             {
                 Inputs = new(f.Inputs.Select(i => Refers(kind, i.Value.Kind) && i.Value.Default == key

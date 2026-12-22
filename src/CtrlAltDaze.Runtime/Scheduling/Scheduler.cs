@@ -27,6 +27,8 @@ public enum StepResult
 /// <item>FailedIgnored (policy ignore, "may fail"): success, failure, always.</item>
 /// <item>Failed: failure, always. With an outgoing failure edge the failure is handled (D-024); without one,
 /// policy stop ends the run and skip just lets the edges die.</item>
+/// <item>Succeeded with an answer (D-172): of the success edges, those that name it; when none does, the plain ones. The others are
+/// branches not taken, as after a handled failure.</item>
 /// <item>Skipped, NotNeeded: always.</item>
 /// </list>
 /// A fallback step (<see cref="FlowShape.Fallbacks"/>) that would be skipped ends NotNeeded instead (D-065). A
@@ -51,6 +53,7 @@ public sealed class Scheduler
     private readonly HashSet<string> _excused = []; // skipped only because a handled failure didn't fire success
     private readonly HashSet<string> _notRun = [];
     private readonly HashSet<string> _off = [];
+    private readonly Dictionary<string, string> _answers = []; // step → what a person answered
 
     /// <param name="flow">A flow that passed <c>ConfigValidator</c>.</param>
     /// <param name="startAt">"Run from this step" (T27.4): the step (or card) to start at. Its unit and everything after it run;
@@ -171,7 +174,7 @@ public sealed class Scheduler
             {
                 if (target.Id == first.Id)
                     continue;
-                _fired[(target.Id, index)] = Fires(NodeOutcome.Succeeded, target.After[index].When);
+                _fired[(target.Id, index)] = Fires(NodeOutcome.Succeeded, target.After[index]);
                 Evaluate(target);
             }
         }
@@ -179,7 +182,10 @@ public sealed class Scheduler
     }
 
     /// <summary>Records a step's result; returns the steps that may start now (none once stopped or cancelled).</summary>
-    public IReadOnlyList<string> Complete(string stepId, StepResult result)
+    /// <param name="stepId">The step.</param>
+    /// <param name="result">How it ended.</param>
+    /// <param name="answer">What a person answered, for a step that ends with an answer (D-172); null = none.</param>
+    public IReadOnlyList<string> Complete(string stepId, StepResult result, string? answer = null)
     {
         if (!_running.Remove(stepId))
             throw new InvalidOperationException($"Step \"{stepId}\" isn't running.");
@@ -192,6 +198,8 @@ public sealed class Scheduler
             _ => NodeOutcome.Failed,
         };
         _outcomes[stepId] = outcome;
+        if (answer is not null && result == StepResult.Succeeded)
+            _answers[stepId] = answer;
         if (_cardOf.TryGetValue(stepId, out var card))
             CompleteMemberOf(card);
         else
@@ -237,18 +245,25 @@ public sealed class Scheduler
         }
         foreach (var (target, index) in _outgoing[unit.Id])
         {
-            _fired[(target.Id, index)] = Fires(outcome, target.After[index].When);
+            _fired[(target.Id, index)] = Fires(outcome, target.After[index]);
             Evaluate(target);
         }
     }
 
-    private static bool Fires(NodeOutcome outcome, EdgeWhen when) => when switch
+    private bool Fires(NodeOutcome outcome, Edge edge) => edge.When switch
     {
         EdgeWhen.Always => true,
-        EdgeWhen.Success => outcome is NodeOutcome.Succeeded or NodeOutcome.FailedIgnored,
+        EdgeWhen.Success => outcome is NodeOutcome.Succeeded or NodeOutcome.FailedIgnored && FitsAnswer(edge),
         EdgeWhen.Failure => outcome is NodeOutcome.Failed or NodeOutcome.FailedIgnored,
         _ => false,
     };
+
+    /// <summary>A link that names answers fires for those; a plain one for every answer no other link names, and for none.</summary>
+    private bool FitsAnswer(Edge edge)
+    {
+        var answer = _answers.GetValueOrDefault(edge.From);
+        return edge.Answers.Count > 0 ? answer is not null && edge.Answers.Any(a => StepAnswers.Same(a, answer)) : !StepAnswers.HasOwnLink(Flow, edge.From, answer);
+    }
 
     private void Evaluate(Node target)
     {
@@ -260,19 +275,27 @@ public sealed class Scheduler
         // A dead edge from a real failure or a plain skip kills the unit at once (AND, D-003). Dead edges from a branch
         // that was just not taken (a handled failure, an unneeded fallback) are alternatives: once every edge has
         // settled the unit runs if any other edge fired, and is skipped only when none did (D-112).
-        if (dead.Any(i => !IsUntakenBranch(target.After[i].From)))
+        if (dead.Any(i => !IsUntakenBranch(target.After[i])))
             Skip(target);
         else if (!states.Contains(null))
         {
-            if (dead.Count == states.Count)
+            // A link for another answer is a condition, unless the ways from that step meet again here (D-172).
+            if (dead.Count == states.Count || dead.Any(i => IsOtherAnswer(target.After[i]) && !Enumerable.Range(0, states.Count)
+                    .Any(other => states[other] == true && FlowShape.MeetsAgain(Flow, target with { After = [target.After[i], target.After[other]] }, target.After[i]))))
                 Skip(target);
             else
                 StartUnit(target);
         }
     }
 
-    private bool IsUntakenBranch(string from) =>
-        _outcomes[from] == NodeOutcome.NotNeeded || _excused.Contains(from) || IsHandled(from, _outcomes[from]);
+    // The last part: the step worked, so a "when it works" link only stayed quiet because it is for another answer (D-172).
+    private bool IsUntakenBranch(Edge edge) =>
+        _outcomes[edge.From] == NodeOutcome.NotNeeded || _excused.Contains(edge.From) || IsHandled(edge.From, _outcomes[edge.From])
+        || IsOtherAnswer(edge);
+
+    /// <summary>A "when it works" link that didn't fire although the step worked.</summary>
+    private bool IsOtherAnswer(Edge edge) =>
+        edge.When == EdgeWhen.Success && _outcomes[edge.From] is NodeOutcome.Succeeded or NodeOutcome.FailedIgnored;
 
     private void Skip(Node unit)
     {

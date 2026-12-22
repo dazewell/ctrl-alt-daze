@@ -258,13 +258,16 @@ public sealed class RetryDocument
     public string? Delay { get; set; }
 }
 
-/// <summary>An <c>after:</c> item: a bare id, or <c>{ id, when }</c> (<see cref="AfterConverter"/>).</summary>
+/// <summary>An <c>after:</c> item: a bare id, or <c>{ id, when }</c> or <c>{ id, answer }</c> (<see cref="AfterConverter"/>).</summary>
 [YamlSerializable]
 public sealed class AfterDocument
 {
     public string? Id { get; set; }
 
     public string? When { get; set; }
+
+    /// <summary>The answers the link is for (D-172): one, or a list.</summary>
+    public List<string>? Answers { get; set; }
 
     /// <summary>Set by <see cref="AfterConverter"/> when the entry has the wrong shape; never written.</summary>
     public string? Malformed { get; set; }

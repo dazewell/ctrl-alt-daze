@@ -21,7 +21,14 @@ public enum FailurePolicy
 }
 
 /// <summary>An incoming edge, stored on its target node as <c>after:</c> (ARCHITECTURE → Config).</summary>
-public sealed record Edge(string From, EdgeWhen When = EdgeWhen.Success);
+public sealed record Edge(string From, EdgeWhen When = EdgeWhen.Success)
+{
+    /// <summary>
+    /// The answers this link is for (D-172): it fires only when <see cref="From"/>, a step that ends with an answer, got one of
+    /// them (<see cref="StepAnswers"/>). Empty = any; only a <see cref="EdgeWhen.Success"/> link names answers.
+    /// </summary>
+    public ValueList<string> Answers { get; init; } = [];
+}
 
 /// <summary>A step or a card. Ids are unique within a flow.</summary>
 public abstract record Node(string Id)

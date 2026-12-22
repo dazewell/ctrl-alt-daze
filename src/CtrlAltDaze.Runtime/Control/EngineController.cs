@@ -744,7 +744,7 @@ public sealed class EngineController(Func<ConfigSnapshot> config, FlowLauncher l
             }
             if (context.Node.Step == ProviderCatalog.PromptAskId)
             {
-                context.SetSummary(PromptProvider.DrySummary(context.Node));
+                context.SetSummary(PromptProvider.DryRun(context));
                 return Task.CompletedTask;
             }
             if (context.Node.Step == ProviderCatalog.PromptPickId)

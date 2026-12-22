@@ -411,6 +411,9 @@ public static class StepValues
             return excusable[unit] = (flow.FindNode(unit)?.After ?? []).Any(e => Untakeable(e.From));
         }
         var memo = new Dictionary<string, Known>(StringComparer.Ordinal);
+        // One answer's link, or a plain link beside such links, is an alternative too: the step it leaves worked (D-172).
+        bool Alternative(string unit, Edge edge) => Untakeable(edge.From)
+            || edge.When == EdgeWhen.Success && StepAnswers.Branches(flow, edge.From) && FlowShape.MeetsAgain(flow, flow.FindNode(unit)!, edge);
         Known At(string unit)
         {
             if (memo.TryGetValue(unit, out var known))
@@ -420,9 +423,12 @@ public static class StepValues
             var edges = flow.FindNode(unit)?.After ?? [];
             foreach (var edge in edges)
             {
-                if (edges.Count == 1 || !Untakeable(edge.From))
+                if (edges.Count == 1 || !Alternative(unit, edge))
                     known = Stronger(known, Via(edge));
             }
+            // At least one of them fired, so what every one of them proves holds, whichever it was.
+            if (edges.Count > 1)
+                known = Stronger(known, edges.Select(Via).Aggregate(Weaker));
             return memo[unit] = known;
         }
         Known Via(Edge edge)
@@ -456,6 +462,9 @@ public static class StepValues
 
     /// <summary>Both hold (every sure edge fired); Succeeded and Failed of one step can't meet, so either wins.</summary>
     private static Known Stronger(Known a, Known b) => a == Known.Nothing || a == Known.Ran && b != Known.Nothing ? b : a;
+
+    /// <summary>One of them holds, not known which.</summary>
+    private static Known Weaker(Known a, Known b) => a == b ? a : a == Known.Nothing || b == Known.Nothing ? Known.Nothing : Known.Ran;
 
     // ---- Validation (DESIGN §4.6) ----
 
@@ -553,8 +562,8 @@ public static class StepValues
 
     /// <summary>Every text a reference can give, when that is known before the run: an Ask's written answers. Null = not known.</summary>
     private static IReadOnlyList<string>? KnownAnswers(Flow flow, ValueRef r) =>
-        r.Source == ValueSource.Step && flow.FindNode(r.Name) is StepNode { Step: ProviderCatalog.PromptAskId } ask && r.Value == Prompts.AnswerValue
-            ? Prompts.KnownAnswers(ask) : null;
+        r.Source == ValueSource.Step && flow.FindNode(r.Name) is StepNode { Step: ProviderCatalog.PromptAskId } ask && r.Value is Prompts.AnswerValue or Prompts.AnswerTextValue
+            ? Prompts.KnownAnswers(flow, ask, r.Value) : null;
 
     /// <summary>Whether the reference names something real (so outside a setting that takes values it is worth a word).</summary>
     private static bool Exists(Flow flow, ValueRef r, IReadOnlyList<ProviderDescriptor> catalog, Func<string, Flow?>? flows) => r.Source switch

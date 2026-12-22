@@ -8,7 +8,7 @@ namespace CtrlAltDaze.Runtime.Providers;
 /// <summary>
 /// <c>prompt.ask</c> (M20, D-107): asks the person a Yes/No or a choose-one question on the no-activate menu window
 /// (the same <see cref="IMenuPresenter"/> seam as <c>menu.show</c>, so it never takes focus and a controller works).
-/// Yes goes on and No fails the step like a check step; a chosen answer turns on the flag <c>name:answer</c>. No answer
+/// Yes goes on and No fails the step like a check step, unless a link is for No (D-172); a chosen answer turns on the flag <c>name:answer</c>. No answer
 /// in time follows <c>onTimeout</c>: <c>stop</c> (the default, "No answer" in history), <c>use-default</c> or <c>skip</c>.
 /// </summary>
 /// <param name="presenter">The window, behind a <see cref="GatedMenuPresenter"/>.</param>
@@ -24,13 +24,13 @@ public sealed class PromptProvider(IMenuPresenter presenter, Action<string, bool
         ArgumentNullException.ThrowIfNull(context);
         var node = context.Node;
         var choose = Text(node, "mode") == Prompts.Choose;
-        var answers = choose ? AnswersOf(node) : [];
+        var answers = choose ? StepAnswers.Written(node) : [];
         if (choose && (answers.Count < 2 || answers.Count > Prompts.MaxChoices))
             throw new StepFailedException($"Choose needs 2 to {Prompts.MaxChoices} answers. Fix them in the Ask step.");
         var fallback = Text(node, "default");
         List<MenuItem> items = choose
-            ? [.. answers.Select((a, i) => new MenuItem(Key(i), a, MenuItemState.Ready))]
-            : [new(YesKey, "Yes", MenuItemState.Ready), new(NoKey, "No", MenuItemState.Ready)];
+            ? [.. answers.Select((a, i) => new MenuItem(Key(i), a.Text, MenuItemState.Ready))]
+            : [new(YesKey, StepAnswers.Yes, MenuItemState.Ready), new(NoKey, StepAnswers.No, MenuItemState.Ready)];
         var request = new MenuRequest(Text(node, "question") ?? "", items, MenuLayout.List, Large: false, TimeoutOf(node),
             DefaultKey(fallback, choose, answers));
 
@@ -64,51 +64,63 @@ public sealed class PromptProvider(IMenuPresenter presenter, Action<string, bool
             var yes = picked == YesKey;
             if (Text(node, "flag") is { Length: > 0 } yesNo)
                 setFlag?.Invoke(yesNo, yes);
-            context.SetValue("answer", yes ? "Yes" : "No");
-            if (!yes)
+            var word = yes ? StepAnswers.Yes : StepAnswers.No;
+            Answered(context, new(word, word));
+            if (!yes && !context.HasLinkFor(word))
                 throw new StepFailedException("You answered No.");
-            context.SetSummary("Answered Yes");
+            context.SetSummary("Answered " + word);
             return;
         }
         var chosen = answers[int.Parse(picked, CultureInfo.InvariantCulture)];
         if (Text(node, "flag") is { Length: > 0 } flag)
         {
             foreach (var answer in answers)
-                setFlag?.Invoke(flag + ":" + answer, answer == chosen);
+                setFlag?.Invoke(flag + ":" + answer.Value, answer == chosen);
         }
-        context.SetValue("answer", chosen);
-        context.SetSummary($"Chose {chosen}");
+        Answered(context, chosen);
+        context.SetSummary($"Chose {chosen.Text}");
+    }
+
+    private static void Answered(StepContext context, StepAnswer answer)
+    {
+        context.SetValue(Prompts.AnswerValue, answer.Value);
+        context.SetValue(Prompts.AnswerTextValue, answer.Text);
+        context.SetAnswer(answer.Value);
     }
 
     /// <summary>What a dry run says: nothing is shown, and the default (else the first answer, else Yes) is assumed.</summary>
-    public static string DrySummary(StepNode node)
+    public static string DryRun(StepContext context)
     {
-        ArgumentNullException.ThrowIfNull(node);
-        var answers = Text(node, "mode") == Prompts.Choose ? AnswersOf(node) : [];
+        ArgumentNullException.ThrowIfNull(context);
+        var node = context.Node;
+        var answers = Text(node, "mode") == Prompts.Choose ? StepAnswers.Written(node) : [];
         var fallback = Text(node, "default");
         var assumed = answers.Count == 0
-            ? string.Equals(fallback, NoKey, StringComparison.OrdinalIgnoreCase) ? "No" : "Yes"
-            : answers.FirstOrDefault(a => a.Equals(fallback, StringComparison.OrdinalIgnoreCase)) ?? answers[0];
-        return $"Would ask \"{Text(node, "question")}\", assuming {assumed}";
+            ? string.Equals(fallback, NoKey, StringComparison.OrdinalIgnoreCase) ? new(StepAnswers.No, StepAnswers.No) : new(StepAnswers.Yes, StepAnswers.Yes)
+            : answers.FirstOrDefault(a => Is(a, fallback)) ?? answers[0];
+        context.SetAnswer(assumed.Value); // the links it would take run in the dry run too
+        return $"Would ask \"{Text(node, "question")}\", assuming {assumed.Text}";
     }
 
     /// <summary>The menu key of the default answer, or null when none is set (or it isn't one of the answers).</summary>
-    private static string? DefaultKey(string? fallback, bool choose, List<string> answers)
+    private static string? DefaultKey(string? fallback, bool choose, IReadOnlyList<StepAnswer> answers)
     {
         if (string.IsNullOrEmpty(fallback))
             return null;
         if (!choose)
             return fallback.Equals(YesKey, StringComparison.OrdinalIgnoreCase) ? YesKey : fallback.Equals(NoKey, StringComparison.OrdinalIgnoreCase) ? NoKey : null;
-        var at = answers.FindIndex(a => a.Equals(fallback, StringComparison.OrdinalIgnoreCase));
-        return at < 0 ? null : Key(at);
+        for (var i = 0; i < answers.Count; i++)
+        {
+            if (Is(answers[i], fallback))
+                return Key(i);
+        }
+        return null;
     }
 
-    private static string Key(int index) => index.ToString(CultureInfo.InvariantCulture);
+    /// <summary>A default names an answer by its words or by what it gives.</summary>
+    private static bool Is(StepAnswer answer, string? named) => named is not null && (StepAnswers.Same(answer.Text, named) || StepAnswers.Same(answer.Value, named));
 
-    private static List<string> AnswersOf(StepNode node) =>
-        node.With.TryGetValue("choices", out var value) && value is ListParam list
-            ? [.. list.Items.OfType<ScalarParam>().Select(i => i.Text.Trim()).Where(t => t.Length > 0)]
-            : [];
+    private static string Key(int index) => index.ToString(CultureInfo.InvariantCulture);
 
     private static string? Text(StepNode node, string name) =>
         node.With.TryGetValue(name, out var value) && value is ScalarParam scalar ? scalar.Text.Trim() : null;

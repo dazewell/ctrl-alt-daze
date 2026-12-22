@@ -731,6 +731,7 @@ public static class ProviderCatalog
             },
         ])
         {
+            Answers = true,
             Values = [new ValueSpec("picked", ValueKind.Text, "Picked flow") { Help = "The name of the flow that was picked" }],
         },
         // No resources: the prompt waits for a person, never for a device (D-107).
@@ -739,12 +740,12 @@ public static class ProviderCatalog
             new("mode", ParamKind.Choice, "Kind")
             {
                 Fixed = true, Choices = [Prompts.Confirm, Prompts.Choose], Captions = ["Yes or No", "Choose"], Default = Prompts.Confirm,
-                Help = "Yes or No: Yes goes on, No fails the step (a \"when it fails\" branch can follow). Choose: pick one of 2 to 12 answers.",
+                Help = "Yes or No: Yes goes on; No fails the step, unless a connection is for No. Choose: pick one of 2 to 12 answers.",
             },
             new("question", ParamKind.Text, "Question") { Required = true },
             new("choices", ParamKind.TextList, "Answers")
             {
-                Ordered = true, Help = "Choose only: 2 to 12 answers, in order. Keys 1 to 9 pick the first nine.",
+                Ordered = true, Help = "Choose only: 2 to 12 answers, in order. \"1 hour = 1h\" shows 1 hour and gives 1h. Keys 1 to 9 pick the first nine.",
             },
             new("flag", ParamKind.Text, "Remember the answer in flag")
             {
@@ -766,7 +767,12 @@ public static class ProviderCatalog
             },
         ])
         {
-            Values = [new ValueSpec("answer", ValueKind.Text, "Answer") { Help = "Yes or No, or the answer chosen" }],
+            Answers = true,
+            Values =
+            [
+                new ValueSpec(Prompts.AnswerValue, ValueKind.Text, "Answer") { Help = "Yes or No, or the value of the answer chosen" },
+                new ValueSpec(Prompts.AnswerTextValue, ValueKind.Text, "Answer as shown") { Help = "The words of the answer chosen, like \"1 hour\" when it gives 1h" },
+            ],
         },
         // A person picks a Library item; later steps use it as "$result:<id>" (D-117). No resources, like Ask.
         new(PromptPickId, "Pick device", PickGlyph, TimeSpan.FromMinutes(11),
@@ -792,6 +798,7 @@ public static class ProviderCatalog
             },
         ])
         {
+            Answers = true,
             Values = [new ValueSpec("device", ValueKind.Device, "Device") { Help = "The Library name of the one picked" }],
         },
         // T24.1, D-133: no resources, nothing to wait for; the guard after a check.

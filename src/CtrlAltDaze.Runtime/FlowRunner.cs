@@ -199,7 +199,7 @@ public sealed class FlowRunner
                 if (!scheduler.IsCancelled)
                     scheduler.Cancel();
             }
-            var next = scheduler.Complete(id, run.Result).ToList();
+            var next = scheduler.Complete(id, run.Result, run.Answer).ToList();
             ReportFinished(); // before the next steps start, so a listener sees a step finish before its dependents begin
             Launch(next);
             ReportFinished();
@@ -256,9 +256,10 @@ public sealed class FlowRunner
     /// <param name="Summary">What the step said about itself (<see cref="StepContext.SetSummary"/>), last try's.</param>
     /// <param name="Quiet">The step ended the run on purpose, or the called flow ended quietly: this run ends quietly too.</param>
     /// <param name="SkippedBecause">"Only if" wasn't met: the probe's sentence (D-081). The result is Succeeded.</param>
+    /// <param name="Answer">What a person answered, last try's: decides which links fire (D-172).</param>
     private readonly record struct StepRun(StepResult Result, int Attempts, string? Error, TimeSpan Duration, TimeSpan Start,
         List<TimeSpan> Retries, CalledRun? Called = null, bool Quiet = false, string? Summary = null, string? SkippedBecause = null, bool Stopped = false,
-        ShownValue[]? Values = null, ShownValue[]? Used = null, bool NotMet = false);
+        ShownValue[]? Values = null, ShownValue[]? Used = null, bool NotMet = false, string? Answer = null);
 
     /// <summary>One try of an ordinary step: null <paramref name="Error"/> = it worked; <paramref name="EndsFlow"/> = see <see cref="StepEndsFlowException"/>.</summary>
     /// <param name="NotMet">A check read its fact and it isn't as asked (<see cref="CheckNotMetException"/>), as opposed to failing to read it.</param>
@@ -288,13 +289,14 @@ public sealed class FlowRunner
         var stopped = false;
         string? summary = null;
         string? skipped = null;
+        string? answer = null;
         var notMet = false;
         var written = node;
         StepRun Done(StepResult result, int attempts, string? error)
         {
             var (shownValues, shownUsed) = skipped is null ? Snapshot(flow, written, node, values, library) : (null, null);
             return new(result, attempts, error, _time.GetElapsedTime(started), offset, retries, called, quiet, summary, skipped, stopped,
-                shownValues, shownUsed, result == StepResult.Failed && notMet);
+                shownValues, shownUsed, result == StepResult.Failed && notMet, answer);
         }
         string? unpicked = null;
         // Values go in now (D-117, D-129): the lock, the provider and a called flow see plain text and Library keys.
@@ -404,6 +406,7 @@ public sealed class FlowRunner
                 error = StepValues.Mask(attemptResult.Error, secrets);
                 summary = StepValues.Mask(context.Summary, secrets);
                 skipped = attemptResult.SkippedBecause;
+                answer = skipped is null ? context.Answer : null;
                 if (skipped is null) // an unmet "Only if" gives nothing (DESIGN §4.5), though its probe may have read values
                 {
                     GiveValues(values, node.Id, descriptor, context, error is null);

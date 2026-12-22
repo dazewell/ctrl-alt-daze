@@ -62,6 +62,7 @@ public sealed class PickProvider(IMenuPresenter presenter) : IStepProvider
         var fallback = PickResults.DefaultKey(context.Library, kind, Text(context.Node, "default"));
         var item = items.FirstOrDefault(i => i.FlowId == fallback) ?? items[0];
         context.SetResult(item.FlowId);
+        context.SetAnswer(item.FlowId);
         var question = Text(context.Node, "question") is { Length: > 0 } q ? q : QuestionFor(kind);
         return $"Would ask \"{question}\", assuming {item.Name}";
     }
@@ -73,6 +74,7 @@ public sealed class PickProvider(IMenuPresenter presenter) : IStepProvider
     private static void Picked(StepContext context, MenuItem item)
     {
         context.SetResult(item.FlowId);
+        context.SetAnswer(item.FlowId);
         context.SetSummary($"Picked {item.Name}");
     }
 

@@ -41,6 +41,7 @@ public sealed class MenuProvider(IMenuPresenter presenter, IFlowStarter flows) :
             throw new StepFailedException($"{item.Name} can't run right now.");
         _lastPicked[key] = picked;
         context.SetValue("picked", item.Name);
+        context.SetAnswer(picked);
 
         if (context.Flow.Id.StartsWith(EngineController.TestPrefix, StringComparison.Ordinal))
         {

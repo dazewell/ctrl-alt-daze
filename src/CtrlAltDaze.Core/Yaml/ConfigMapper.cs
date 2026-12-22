@@ -114,6 +114,7 @@ public static class ConfigMapper
             {
                 Id = e.From,
                 When = e.When == EdgeWhen.Success ? null : EnumText(e.When),
+                Answers = e.Answers.Count == 0 ? null : [.. e.Answers],
             })],
             OnFailure = node.OnFailure is { } policy ? EnumText(policy) : null, // an explicit stop is kept (D-080)
         };
@@ -497,7 +498,7 @@ public static class ConfigMapper
                 else if (string.IsNullOrWhiteSpace(item.Id))
                     Error(path + ".after", "An after entry needs the id of a step or card.");
                 else
-                    after.Add(new Edge(item.Id, Enum(item.When, path + ".after", EdgeWhen.Success)));
+                    after.Add(new Edge(item.Id, Enum(item.When, path + ".after", EdgeWhen.Success)) { Answers = [.. item.Answers ?? []] });
             }
             FailurePolicy? onFailure = TryEnum(document.OnFailure, path + ".onFailure", FailurePolicy.Stop, out var policy) && document.OnFailure is not null
                 ? policy : null;

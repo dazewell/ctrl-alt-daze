@@ -556,6 +556,8 @@ public static partial class ConfigValidator
                 List<string> answers = step.With.TryGetValue("choices", out var list) && list is ListParam { Items: var items }
                     ? [.. items.OfType<ScalarParam>().Select(i => i.Text.Trim())]
                     : [];
+                var shown = answers.Select(a => StepAnswers.Parse(a).Text).ToList();
+                bool IsAnswer(string text) => answers.Select(StepAnswers.Parse).Any(a => StepAnswers.Same(a.Text, text) || StepAnswers.Same(a.Value, text));
                 if (choose)
                 {
                     // One value can give several answers, one per line (D-170): counted when the step runs.
@@ -564,7 +566,7 @@ public static partial class ConfigValidator
                         Bad("choices", $"Choose needs 2 to {Prompts.MaxChoices} answers.");
                     else if (answers.Any(a => a.Length == 0))
                         Bad("choices", "An answer can't be empty.");
-                    else if (answers.Distinct(StringComparer.OrdinalIgnoreCase).Count() != answers.Count)
+                    else if (shown.Distinct(StringComparer.OrdinalIgnoreCase).Count() != shown.Count)
                         Bad("choices", "Two answers are the same.");
                 }
                 else if (answers.Count > 0)
@@ -580,7 +582,7 @@ public static partial class ConfigValidator
                     else if (!choose && StepValues.Parse(fallback).Count == 0 && !fallback.Equals("yes", StringComparison.OrdinalIgnoreCase) && !fallback.Equals("no", StringComparison.OrdinalIgnoreCase))
                         Bad("default", "The default answer is yes or no.");
                 }
-                if (choose && !string.IsNullOrEmpty(fallback) && !answers.Append(fallback).Any(a => StepValues.Parse(a).Count > 0) && !answers.Contains(fallback, StringComparer.OrdinalIgnoreCase))
+                if (choose && !string.IsNullOrEmpty(fallback) && !answers.Append(fallback).Any(a => StepValues.Parse(a).Count > 0) && !IsAnswer(fallback))
                     Bad("default", $"\"{fallback}\" isn't one of the answers.");
                 if (!choose && onTimeout == Prompts.Skip && Text("flag") is { Length: > 0 })
                     problems.Add(new(Severity.Warning, $"{path}.onTimeout", "Carrying on without an answer leaves the flag as it was.", flow.Id));
@@ -923,7 +925,23 @@ public static partial class ConfigValidator
                     Error(path, $"\"{edge.From}\" is in card \"{card}\"; wait for the card instead.");
                 else if (!seen.Add(edge.From))
                     Error(path, $"\"{edge.From}\" is listed twice.");
+                else if (edge.Answers.Count > 0)
+                    CheckAnswers(edge, path);
             }
+        }
+
+        /// <summary>A link for some answers (D-172): it leaves a step that ends with an answer, on "when it works", and names answers it can give.</summary>
+        private void CheckAnswers(Edge edge, string path)
+        {
+            if (!StepAnswers.Gives(_nodes[edge.From], catalog))
+                Error(path, $"\"{edge.From}\" doesn't end with an answer, so nothing can depend on which one. Remove \"answer\" from this link.");
+            else if (edge.When != EdgeWhen.Success)
+                Error(path, "A link for an answer can't also be for a failure or for whatever happens.");
+            else if (edge.Answers.Any(string.IsNullOrWhiteSpace))
+                Error(path, "Say which answer this link is for.");
+            else if (StepAnswers.Of((StepNode)_nodes[edge.From], library) is { } known
+                && edge.Answers.FirstOrDefault(a => !known.Any(k => StepAnswers.Same(k.Value, a))) is { } gone)
+                Add(Severity.Warning, path, $"\"{gone}\" isn't one of the answers of \"{StepValues.NameOf((StepNode)_nodes[edge.From])}\", so this link never runs.");
         }
 
         /// <summary>The flow's outputs (T23.7): at most <see cref="FlowOutputs.MaxCount"/>, each named and checked like text that takes values.</summary>
