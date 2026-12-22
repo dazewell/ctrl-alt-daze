@@ -25,7 +25,7 @@ public class PreviousValueTests
     private static Runtime.Providers.StepContext OnTv(string step, bool wants, params (string, string)[] with) =>
         Steps.Context(step, [("device", "tv"), .. with]) with
         {
-            Library = new Library { Android = [new AndroidDevice("tv", "10.0.0.2")] }, WantsValue = _ => wants,
+            Library = new Library { Android = [new AndroidDevice("tv", "10.0.0.2", [], null)] }, WantsValue = _ => wants,
         };
 
     [Fact]

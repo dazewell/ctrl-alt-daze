@@ -179,7 +179,7 @@ public sealed class LaterFlowTests : IDisposable
     {
         // FlowCalls is what the engine uses: a start used to drop text inputs and run with their defaults.
         var restore = _flows["restore"];
-        var snapshot = new ConfigSnapshot { Flows = [new FlowState("restore", restore, restore, Library.Empty)] };
+        var snapshot = ConfigSnapshot.Empty with { Flows = [new FlowState(restore.Id, restore, []) { Written = restore }] };
         var calls = new FlowCalls(() => snapshot);
         var seen = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         calls.Launcher = new FlowLauncher(new FlowRunner(

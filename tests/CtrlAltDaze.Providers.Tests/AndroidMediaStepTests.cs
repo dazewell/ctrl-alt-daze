@@ -120,7 +120,7 @@ public class AndroidMediaStepTests
     public async Task BrightnessIsAPercentOf255WithAutoOff()
     {
         var adb = new ScriptedAdb(_ => new(0, "", ""));
-        await Run(new AndroidSetBrightnessProvider(Remote(adb)), Context("android.setBrightness", ("percent", "50")));
+        await Run(new AndroidSetBrightnessProvider(Remote(adb)), Context("android.setBrightness", ("percent", "50")) with { WantsValue = _ => false });
         Assert.Equal(["settings put system screen_brightness_mode 0 && settings put system screen_brightness 128"], adb.Shells);
     }
 

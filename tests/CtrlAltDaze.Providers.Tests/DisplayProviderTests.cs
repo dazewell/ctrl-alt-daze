@@ -49,7 +49,7 @@ public class DisplayProviderTests
         var displays = new FakeDisplays();
         var token = TestContext.Current.CancellationToken;
         StepContext Layout(params (string Name, string Value)[] with) =>
-            Steps.Context("display.layout", with) with { Library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] } };
+            Steps.Context("display.layout", with) with { WantsValue = _ => false, Library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] } };
 
         await new DisplayLayoutProvider(displays).ExecuteAsync(Layout(("layout", "desk")), token);
         await new DisplayLayoutProvider(displays).ExecuteAsync(Layout(("layout", "desk"), ("remember", "false")), token);
@@ -147,7 +147,7 @@ public class DisplayProviderTests
             Library = new Library { Displays = [new DisplayLayout("desk", ["mon"], OneScreen)] },
         };
         await new DisplayLayoutProvider(displays).ExecuteAsync(context, TestContext.Current.CancellationToken);
-        Assert.Equal(["layout desk"], displays.Calls);
+        Assert.Equal(["check desk", "layout desk"], displays.Calls); // what was there is read first (D-177)
     }
 
     [Fact]

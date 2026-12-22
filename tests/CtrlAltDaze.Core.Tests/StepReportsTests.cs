@@ -106,6 +106,19 @@ public class StepReportsTests
             StepValues.RunNamesFor(flow with { Triggers = [new EventTrigger("file.created")] }));
     }
 
+    [Fact]
+    public void AfterShowsOnlyWithoutWaitingAndTheWarningOnlyWithATime()
+    {
+        var type = Type("flow.run");
+        bool Shows(string param, params (string, string)[] with) =>
+            type.Shows(type.FindParam(param)!, new(with.Select(w => KeyValuePair.Create(w.Item1, (ParamValue)new ScalarParam(w.Item2)))));
+
+        Assert.False(Shows("after"));
+        Assert.True(Shows("after", ("wait", "false")));
+        Assert.False(Shows("warn", ("wait", "false")));
+        Assert.True(Shows("warn", ("wait", "false"), ("after", "{ask.answer}")));
+    }
+
     [Theory]
     [InlineData("wait: false, after: 1h", null)]
     [InlineData("wait: false, after: cancel", null)]

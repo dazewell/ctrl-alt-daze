@@ -739,7 +739,7 @@ public static class ProviderCatalog
             },
             new(LaterTime.WarnParam, ParamKind.Boolean, "Warn a minute before")
             {
-                Default = "true", When = new("wait", ["false"]), Help = "A message a minute before, when After is longer than that.",
+                Default = "true", When = new(LaterTime.Param, ["", "0"]) { Not = true }, Help = "A message a minute before, when After is longer than that.",
             },
         ])
         {

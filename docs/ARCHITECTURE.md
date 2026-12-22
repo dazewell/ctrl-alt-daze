@@ -580,6 +580,7 @@ Steps give typed values; later steps' text uses them as `{step.value|fallback}`.
 1. Add a descriptor in `Core/Catalog/` (id, glyph, title, params as `ParamSpec`, default timeout, resources).
 2. Implement `IStepProvider` in `Providers/<Area>/` (`ValidateAsync`, `IsAlreadyDoneAsync?`, `ExecuteAsync(ctx,
    params, ct)`, optional `IEnumerator` for pickers); interop behind a small interface with a fake.
+   Settings worth handing on go in the descriptor's `Reports` (the runner gives them); what was there before is `previous`, read through `Before` (D-177).
 3. Register in the engine composition root. A test asserts every descriptor has exactly one implementation.
 4. Tests: descriptor/param validation, YAML round-trip of a sample node, runner behaviour with the fake.
 No change to Runner, YAML mapper or editor: the inspector renders from `ParamSpec`. A step that gives a value declares it in `Values` and sets it with `ctx.SetValue/SetNumber/SetDevice`; a text setting that should take values sets `TakesValues` (Step values). A free-text param should say

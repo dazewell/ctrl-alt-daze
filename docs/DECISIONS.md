@@ -2283,3 +2283,25 @@ read what the step may, and every step rule checks them.
 **Decision:** `choices:` on a `kind: text` input, written like an Ask's ("1 hour = 1h"). With `ask: true` the launcher offers them on the same window as device inputs and the
 answer's value fills `{$name}`. A caller or `cad run flow name=value` may still pass any text and then isn't asked. Lifts T23.7's "text is never asked": the limit was typing
 (it takes focus, D-107), not asking. An answer the flow itself lists isn't masked as text from outside (D-014).
+
+## D-177 · 2026-12-22 · Steps report back: `Reports` for what a step set, `previous` for what was there
+User (2026-12-22): approved the v2 plan (stage 3). Extends D-130's "Previous default" to every step that changes something readable.
+**Decision:** a descriptor's `Reports` names settings that are also values (`{volume.percent}`), given by the runner from the filled step (`StepReports`), so
+a provider writes no code. What was there before is always called `previous`, read by the provider only when a later step uses it, and written so
+that the same setting of a later step puts it back (yes/no, "Extend", screens one per line, a Library layout).
+- **Fail-soft:** a state that can't be read leaves `previous` missing; the step still does its job (`Before`).
+- A reported setting filled from a Sensitive value is Sensitive (D-014). Messages, keys and web requests report nothing: no later step needs them back.
+- No `previous`: Android mute and TV input, and Bluetooth/Android connections (no cheap or reliable read). Rejected: an undo step (it would need a state store per step type).
+
+## D-178 · 2026-12-22 · Events name what they are about: `@device`, `@network`, `@file`, `@fileName`, `@endedFlow`
+**Decision:** by event name, from the one detail an event carries (`StartedBy`); empty for any other start. `@event` stays "whatever it was about", for a flow with
+several kinds of event and for Windows events. The editor offers only the ones the flow's own events bring.
+
+## D-179 · 2026-12-22 · Any flow can start later: "After" on Run flow, one timer per flow
+User (2026-12-22): approved the v2 plan ("any flow can start after a delay, with a warning and Cancel in the tray"). Generalizes D-168's power timer.
+**Decision:** `flow.run` with `wait: false` takes `after` and `warn`, read like Control power's (`LaterTime`), so an Ask answer fits. `LaterTimers` holds both: one timer per key
+(`power`, `flow:<id>`); setting it again replaces it, `cancel` or the tray's "Cancel Restore sound at 01:30" clears it. The run that set it ends at once.
+- **At the time** the flow starts in the version the config then holds, with the inputs filled when the timer was set. Off, gone or broken by then: a message says so.
+- **The PC slept past it:** skipped with a message (like D-168). Rejected: starting on wake (a flow that sleeps or shuts down the PC would do it to someone who just sat down).
+- In memory only: exiting the engine forgets it. Rejected for now: a delay on triggers (a one-step flow with After does it).
+- Found on the way: a flow started without waiting got its text inputs' defaults, not what was passed. The runner now fills them and `FlowCalls.Start` passes them on.
