@@ -152,7 +152,9 @@ public sealed partial class InspectorViewModel
 
     private void LoadManyFields(BulkEdit bulk)
     {
-        var specs = bulk.Params.Select(p => p.Spec).ToList();
+        // One that matters for none of the steps is left out, as for one step (D-174).
+        var specs = bulk.Params.Select(p => p.Spec)
+            .Where(spec => bulk.Nodes.OfType<StepNode>().Any(s => ProviderCatalog.Find(s.Step)?.Shows(spec, s.With) != false)).ToList();
         if (!specs.SequenceEqual(_manySpecs))
         {
             ClearManyFields();

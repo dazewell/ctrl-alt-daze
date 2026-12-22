@@ -25,7 +25,7 @@ public class StepValueFieldsTests
     [InlineData("script.powershell", "output", ValueKind.Text, true)]
     [InlineData("http.request", "status", ValueKind.Number, false)]
     [InlineData("http.request", "body", ValueKind.Text, true)]
-    [InlineData("menu.show", "picked", ValueKind.Text, false)]
+    [InlineData("menu.show", "answerText", ValueKind.Text, false)]
     [InlineData("pc.idle", "idle", ValueKind.Text, false)]
     [InlineData("file.space", "free", ValueKind.Number, false)]
     [InlineData("display.count", "count", ValueKind.Number, false)]

@@ -993,11 +993,11 @@ Rules: start T29.1 only with zero open PRs and paused child sessions (every open
 Open (the user): the order against the M20 release candidate (T20.13); `.dcflow` in T27.2 → `.cadflow`?
 Not checked for the name: trademark registers, Microsoft Store, NuGet (GitHub, winget, web search and ctrlaltdaze.com were clear on 2026-11-13).
 
-## M31 v2: shared blocks that work with every step (user, 2026-12-22; D-171..D-173)
+## M31 v2: shared blocks that work with every step (user, 2026-12-22; D-171..D-175)
 The user approved the whole plan; no config migration ("v2 means all new configs"). One PR (#293, `claude/project-thread-p565cm`); **it merges only after
 the final v1 release with the breaking-release marking (M30) is out.** Reviews: Codex and CodeRabbit in turn.
 - [x] T31.1 Values in any setting, one value button, panels that fold into one line (D-171, D-172).
-- [~] T31.2 A path for each answer (D-173: done); one Ask and one Check in the steps list; one condition picker for steps, flows and events.
+- [~] T31.2 A path for each answer (D-173) and one Ask and one Check in the steps list (D-174): done; one condition picker for steps, flows and events.
 - [ ] T31.3 Steps report what they set and what was there before; events name their device, network, file or flow; any flow can start after a delay with a
   warning and Cancel. Proof: mute for a chosen time, then restore.
 - [ ] T31.4 Run a flow once per item of a list; recipes; chosen values survive a restart. Proof: close every program in a list.

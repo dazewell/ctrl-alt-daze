@@ -384,17 +384,20 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             {
                 case StepNode step:
                     LoadStep(step);
+                    LoadFamily(step);
                     LoadGivenValues(step);
                     LoadAnswers(step);
                     break;
                 case GroupNode card:
                     LoadCard(card);
+                    LoadFamily(null);
                     LoadAnswers(null);
                     LoadGivenValues(null);
                     break;
                 default:
                     LoadAnswers(null);
                     LoadGivenValues(null);
+                    LoadFamily(null);
                     ClearFields();
                     if (flow is not null)
                         LoadFlow(flow);
@@ -439,7 +442,6 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
                 field.DevicePicked += OnDevicePicked;
                 Fields.Add(field);
             }
-            HasFields = Fields.Count > 0;
             foreach (var kind in Fields.Where(f => f.IsDevice).Select(f => f.Spec.Library).OfType<LibraryKind>().Distinct())
                 _ = RefreshDevicesAsync(kind);
             foreach (var kind in Fields.Select(f => f.Spec.Suggest).Where(s => s?.Source == SuggestSource.Devices && s.Kind != ParamSuggest.AndroidApps).Select(s => s!.Kind).Distinct())

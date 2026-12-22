@@ -376,9 +376,14 @@
                     </InfoBar>
                 </StackPanel>
 
+                <!-- Which way (D-174): "What to check", "Answers from", "On". -->
+                <ComboBox Header="{x:Bind ViewModel.WaysTitle, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Ways, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.WayIndex, Mode=TwoWay}"
+                          AutomationProperties.Name="{x:Bind ViewModel.WaysTitle, Mode=OneWay}" HorizontalAlignment="Stretch"
+                          IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasWays, Mode=OneWay}" />
+
                 <!-- Settings -->
                 <TextBlock Text="Settings" Style="{StaticResource InspectorSection}" Visibility="{x:Bind ViewModel.HasFields, Mode=OneWay}" />
-                <ItemsControl motion:Motion.AnimateItems="True" ItemsSource="{x:Bind ViewModel.Fields, Mode=OneWay}" IsTabStop="False" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">
+                <ItemsControl motion:Motion.AnimateItems="True" ItemsSource="{x:Bind ViewModel.ShownFields, Mode=OneWay}" IsTabStop="False" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="12" motion:Motion.Animate="True" />

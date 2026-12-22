@@ -146,6 +146,12 @@ public sealed record ParamSpec(string Name, ParamKind Kind, string Title)
     /// </summary>
     public bool TakesValues => !Fixed && Kind != ParamKind.LibraryRef;
 
+    /// <summary>
+    /// When the setting matters (D-174): <c>choices</c> only when <c>mode</c> is Choose. The panel leaves it out otherwise, unless it is
+    /// set. Null = always.
+    /// </summary>
+    public ShownWhen? When { get; init; }
+
     /// <summary>How filled values are written into this setting (D-129, DESIGN §4.8); only where <see cref="TakesValues"/>.</summary>
     public FillRule Fill { get; init; }
 
@@ -155,6 +161,13 @@ public sealed record ParamSpec(string Name, ParamKind Kind, string Title)
     public int? Min { get; init; }
 
     public int? Max { get; init; }
+}
+
+/// <summary>A setting matters while <paramref name="Param"/> (as set, else its default) is one of <paramref name="Values"/>.</summary>
+public sealed record ShownWhen(string Param, ValueList<string> Values)
+{
+    /// <summary>Turned around: while it is none of them.</summary>
+    public bool Not { get; init; }
 }
 
 /// <summary>How a value is written into a setting that takes values (DESIGN §4.8): so a device name stays data, never syntax.</summary>

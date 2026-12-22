@@ -463,7 +463,7 @@ selected item, so `ItemInvoked` handles it (`SelectionChanged` doesn't fire). Al
   when the menu asks, cached per flow version and Line up (the sweeps are quadratic in edges, too dear for every Sync). `FlowCommands` (add, insert on an edge, delete with bridging, copy,
   paste) backs the edit commands (D-039).
 - Flow editor commands: undo/redo are whole-flow snapshots in the canvas VM (D-039). Palette and quick-add
-  (`/`, double-click, the empty state's button, "Add a step…" menus) share `StepPaletteViewModel.Search`; the palette
+  (`/`, double-click, the empty state's button, "Add a step…" menus) share `StepPaletteViewModel.Search` (lists `Entries`: one per `Catalog/StepFamilies` family, D-174; `All` = every type); the palette
   drags into the canvas with OLE drag-drop (text `daze-step:<id>`), the only drag that crosses controls; it lands at
   the pointer (`AddStepAt`, D-120): on a step's zone (`ZoneAt`) it is the step drag's edit, elsewhere it is centred
   there as a hand placement (`LandingAt`, the same rect the dashed `LandingOutline` shows; `FreeSpot.Nearest` moves it

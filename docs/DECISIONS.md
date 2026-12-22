@@ -2239,3 +2239,13 @@ steps get. Yes/No keeps "No fails the step" unless a link is for No.
   Removing an answer keeps its link with a warning: dropping it would run its steps for every answer. A new value renames the links in the same undo.
 - **Why not** checks per answer (N answers = N checks, the menu that started this), a separate Switch step (the answer is already on the ask), or
   answers on any value (that is `value.check`; revisit if a real flow branches three ways on a value that nobody picked).
+
+## D-174 · 2026-12-22 · One entry per job: step families; settings show only when they matter
+User (2026-12-22): approved the v2 plan ("shorter steps list 69 → 42").
+**Decision:** `StepFamilies` groups step types that do one job: Ask (yes/no, own list, devices, flows), Check (all 23), and volume, mute and media on this PC or
+an Android device. The list shows one entry; the panel's first box switches the way and keeps every setting that means the same (`StepFamilies.Switch`).
+Every step that asks gives `answer` and `answerText`, so steps after it survive a switch (`picked` of Show menu is gone). `ParamSpec.When` hides a setting
+that doesn't matter now (Up to, Default answer, Repeat's rows), but never one that is set.
+- **Families live in the catalog, not in YAML:** `power.battery` says more than `check: battery`, and the engine, `cad check`, step defaults and history stay
+  as they are. Rejected: one `check` step with a kind (every provider, lock and dry run would branch on it).
+- A new check must join `StepFamilies.Check` (a test fails otherwise).

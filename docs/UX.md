@@ -162,6 +162,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 - Glyphs (Segoe Fluent Icons; verify in the gallery): Audio E767, Bluetooth E702, Display E7F4, Process E756,
   Script E943, HTTP E774, Android E8B2, Service E912, Wait E823, Message E8BD, Flag E7C1, Network (Wi-Fi, cable, internet,
   metered, VPN) E701, Power E83F, This PC (idle, locked) E7F8, Time E787, Free space EDA2 (D-118).
+- One entry per job (D-174): Ask, Check, Set volume, Mute or unmute and Control media each stand for several step types; the panel's first box picks the
+  way ("Answers from", "What to check", "On") and keeps what still fits. Search also finds each way ("battery" → Check battery).
 - Palette groups, in order: Audio, Bluetooth, Displays, Android, Programs, Services, Files, Web, Network, This PC
   (power, idle, locked, time), Flow; checks last in each group. Check settings read as plain choices ("Is: Plugged in /
   On battery"); the result line shows the check's own sentence ("On Wi-Fi Home", "The battery is at 35%").

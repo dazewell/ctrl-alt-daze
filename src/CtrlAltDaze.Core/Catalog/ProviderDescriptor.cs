@@ -30,6 +30,21 @@ public sealed record ProviderDescriptor(string Id, string Title, string Glyph, T
     public string Area => Id.Split('.')[0];
 
     public ParamSpec? FindParam(string name) => Params.FirstOrDefault(p => p.Name == name);
+
+    /// <summary>
+    /// Whether <paramref name="spec"/> matters with these settings (<see cref="ParamSpec.When"/>). A setting that is set always shows, so
+    /// nothing written is hidden; one that depends on a setting that doesn't matter doesn't either.
+    /// </summary>
+    public bool Shows(ParamSpec spec, ValueDictionary<ParamValue> with)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        if (spec.When is not { } when || with.ContainsKey(spec.Name) || FindParam(when.Param) is not { } decides)
+            return true;
+        if (!Shows(decides, with))
+            return false;
+        var now = with.TryGetValue(decides.Name, out var value) && value is ScalarParam scalar ? scalar.Text.Trim() : decides.Default ?? "";
+        return StepValues.Parse(now).Count > 0 || when.Values.Contains(now, StringComparer.OrdinalIgnoreCase) != when.Not;
+    }
 }
 
 /// <summary>

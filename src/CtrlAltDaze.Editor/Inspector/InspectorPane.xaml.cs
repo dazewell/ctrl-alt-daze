@@ -670,7 +670,7 @@ public sealed partial class InspectorPane : UserControl
     {
         menu.Items.Clear();
         var add = new MenuFlyoutSubItem { Text = "A new step", Icon = new FontIcon { Glyph = "\uE710" } };
-        foreach (var area in StepPaletteViewModel.All.GroupBy(i => i.Area))
+        foreach (var area in StepPaletteViewModel.Entries.GroupBy(i => i.Area))
         {
             var group = new MenuFlyoutSubItem { Text = area.Key };
             foreach (var item in area)

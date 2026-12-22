@@ -66,7 +66,15 @@ public static class ProviderCatalog
         Sensitive = true, Help = "What it printed (the last 1,000 characters). Only read when a later step uses it",
     };
 
-    public static ValueList<ProviderDescriptor> All { get; } = [.. Declared().Select(d => ResultSteps.Contains(d.Id) ? d with { Values = [.. d.Values, Result] } : d)];
+    public static ValueList<ProviderDescriptor> All { get; } = [.. Declared().Select(d => ResultSteps.Contains(d.Id) ? d with { Values = [.. d.Values, Result] }
+        : d.Answers ? d with { Values = [.. d.Values, .. AnswerValues] } : d)];
+
+    /// <summary>What every step that asks gives (D-174), so changing where the answers come from keeps the steps after it working.</summary>
+    private static ValueSpec[] AnswerValues =>
+    [
+        new(Prompts.AnswerValue, ValueKind.Text, "Answer") { Help = "Yes or No, the value of the answer chosen, or the short name of the device or flow picked" },
+        new(Prompts.AnswerTextValue, ValueKind.Text, "Answer as shown") { Help = "The words of the answer chosen, like \"1 hour\" when it gives 1h" },
+    ];
 
     private static ValueList<ProviderDescriptor> Declared() =>
     [
@@ -193,7 +201,7 @@ public static class ProviderCatalog
             new("args", ParamKind.TextList, "Arguments") { Fill = FillRule.Argument, Help = "One argument per line. A value from an earlier step stays one argument, whatever it holds." },
             new("cwd", ParamKind.FolderPath, "Start in") { Fill = FillRule.Argument },
             new("wait", ParamKind.Boolean, "Wait until it exits") { Default = "true" },
-            new("exitCodes", ParamKind.TextList, "Exit codes that mean success") { Default = "0" },
+            new("exitCodes", ParamKind.TextList, "Exit codes that mean success") { When = new("wait", ["true"]), Default = "0" },
         ])
         {
             Conditions = [new ConditionSpec("notRunning", "It isn't running", "process.running", false)],
@@ -628,8 +636,7 @@ public static class ProviderCatalog
             },
             new("until", ParamKind.Text, "Up to")
             {
-                
-                Help = "For \"between two texts\": the text after the part you want. Empty = to the end. Upper and lower case count.",
+                When = new("by", ["between"]), Help = "The text after the part you want. Empty = to the end. Upper and lower case count.",
                 Examples = [new("Between tags", "</b>")],
             },
         ])
@@ -657,7 +664,7 @@ public static class ProviderCatalog
                 Default = "is",
                 Help = "Fails when it isn't, so a link for \"if it fails\" is the else. Numbers compare as numbers (5 is 5.0); at least and below need numbers.",
             },
-            new("to", ParamKind.Text, "To") { Help = "What to compare with. Not used by Is empty and Isn't empty." },
+            new("to", ParamKind.Text, "To") { When = new("is", ["isEmpty", "isNotEmpty"]) { Not = true }, Help = "What to compare with." },
             new("ignoreCase", ParamKind.Boolean, "Ignore upper and lower case") { Default = "true" },
         ])
         { Keywords = "if compare equal condition branch text number answer status contains" },
@@ -693,17 +700,18 @@ public static class ProviderCatalog
             // Repeat (T27.6, D-151): only while it waits; the last round decides the step.
             new(FlowRepeat.RepeatParam, ParamKind.WholeNumber, "Repeat (times)")
             {
-                Default = "1", Min = 1, Max = FlowRepeat.MaxRounds,
-                Help = "Runs it up to this many times (1 to 50). Needs \"Wait for it to finish\". Each time has its own time limit.",
+                Default = "1", Min = 1, Max = FlowRepeat.MaxRounds, When = new("wait", ["true"]),
+                Help = "Runs it up to this many times (1 to 50). Each time has its own time limit.",
             },
             new(FlowRepeat.UntilParam, ParamKind.Choice, "Stop repeating when")
             {
                 Choices = [FlowRepeat.UntilWorks, FlowRepeat.UntilFails], Captions = ["It works", "It doesn't work"], Default = FlowRepeat.UntilWorks,
+                When = new(FlowRepeat.RepeatParam, ["1"]) { Not = true },
                 Help = "It works: try again until it does. It doesn't work: run it every time until one fails. The last time decides this step.",
             },
             new(FlowRepeat.PauseParam, ParamKind.Duration, "Wait between")
             {
-                Default = "0s", Help = "0 to 10m before each time after the first.",
+                Default = "0s", When = new(FlowRepeat.RepeatParam, ["1"]) { Not = true }, Help = "0 to 10m before each time after the first.",
             },
         ]),
         // No resources yet: T12.4 decides how menus serialize (the presenter's gate, DESIGN §3.2).
@@ -732,7 +740,6 @@ public static class ProviderCatalog
         ])
         {
             Answers = true,
-            Values = [new ValueSpec("picked", ValueKind.Text, "Picked flow") { Help = "The name of the flow that was picked" }],
         },
         // No resources: the prompt waits for a person, never for a device (D-107).
         new(PromptAskId, "Ask", AskGlyph, TimeSpan.FromMinutes(11),
@@ -745,7 +752,7 @@ public static class ProviderCatalog
             new("question", ParamKind.Text, "Question") { Required = true },
             new("choices", ParamKind.TextList, "Answers")
             {
-                Ordered = true, Help = "Choose only: 2 to 12 answers, in order. \"1 hour = 1h\" shows 1 hour and gives 1h. Keys 1 to 9 pick the first nine.",
+                Ordered = true, When = new("mode", [Prompts.Choose]), Help = "2 to 12 answers, in order. \"1 hour = 1h\" shows 1 hour and gives 1h. Keys 1 to 9 pick the first nine.",
             },
             new("flag", ParamKind.Text, "Remember the answer in flag")
             {
@@ -763,16 +770,11 @@ public static class ProviderCatalog
             },
             new("default", ParamKind.Text, "Default answer")
             {
-                Help = "Used when nobody answers and \"No answer\" says so: yes or no, or one of the answers.",
+                When = new("onTimeout", [Prompts.UseDefault]), Help = "Yes or no, or one of the answers.",
             },
         ])
         {
             Answers = true,
-            Values =
-            [
-                new ValueSpec(Prompts.AnswerValue, ValueKind.Text, "Answer") { Help = "Yes or No, or the value of the answer chosen" },
-                new ValueSpec(Prompts.AnswerTextValue, ValueKind.Text, "Answer as shown") { Help = "The words of the answer chosen, like \"1 hour\" when it gives 1h" },
-            ],
         },
         // A person picks a Library item; later steps use it as "$result:<id>" (D-117). No resources, like Ask.
         new(PromptPickId, "Pick device", PickGlyph, TimeSpan.FromMinutes(11),

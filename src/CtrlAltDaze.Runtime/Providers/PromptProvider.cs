@@ -65,7 +65,7 @@ public sealed class PromptProvider(IMenuPresenter presenter, Action<string, bool
             if (Text(node, "flag") is { Length: > 0 } yesNo)
                 setFlag?.Invoke(yesNo, yes);
             var word = yes ? StepAnswers.Yes : StepAnswers.No;
-            Answered(context, new(word, word));
+            context.SetAnswer(new(word, word));
             if (!yes && !context.HasLinkFor(word))
                 throw new StepFailedException("You answered No.");
             context.SetSummary("Answered " + word);
@@ -77,15 +77,8 @@ public sealed class PromptProvider(IMenuPresenter presenter, Action<string, bool
             foreach (var answer in answers)
                 setFlag?.Invoke(flag + ":" + answer.Value, answer == chosen);
         }
-        Answered(context, chosen);
+        context.SetAnswer(chosen);
         context.SetSummary($"Chose {chosen.Text}");
-    }
-
-    private static void Answered(StepContext context, StepAnswer answer)
-    {
-        context.SetValue(Prompts.AnswerValue, answer.Value);
-        context.SetValue(Prompts.AnswerTextValue, answer.Text);
-        context.SetAnswer(answer.Value);
     }
 
     /// <summary>What a dry run says: nothing is shown, and the default (else the first answer, else Yes) is assumed.</summary>
@@ -98,7 +91,7 @@ public sealed class PromptProvider(IMenuPresenter presenter, Action<string, bool
         var assumed = answers.Count == 0
             ? string.Equals(fallback, NoKey, StringComparison.OrdinalIgnoreCase) ? new(StepAnswers.No, StepAnswers.No) : new(StepAnswers.Yes, StepAnswers.Yes)
             : answers.FirstOrDefault(a => Is(a, fallback)) ?? answers[0];
-        context.SetAnswer(assumed.Value); // the links it would take run in the dry run too
+        context.SetAnswer(assumed); // the links it would take run in the dry run too
         return $"Would ask \"{Text(node, "question")}\", assuming {assumed.Text}";
     }
 
