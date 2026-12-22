@@ -496,6 +496,20 @@ public sealed class FlowInputsEditorTests : IDisposable
     }
 
     [Fact]
+    public void AStepCalledThisRunDoesntHideTheItem()
+    {
+        OpenCloseAll();
+        _canvas.Edit(f => f with { Nodes = [.. f.Nodes.Select(n => n is StepNode { Id: "ask" } s ? s with { Name = "This run" } : n)] });
+        _canvas.Select("each");
+        Field("forEach").Text = "a";
+
+        CallInput("program").Text = "x";
+        CallInput("program").InsertValue(CallInput("program").ValueGroups[0].Rows.Single(), 0, 1);
+
+        Assert.Equal("{@item}", Passed("each", "program"));
+    }
+
+    [Fact]
     public void AnotherFlowGetsTheItemInItsOwnInput()
     {
         OpenCloseAll();

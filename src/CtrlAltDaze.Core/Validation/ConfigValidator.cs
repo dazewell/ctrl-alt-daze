@@ -618,7 +618,8 @@ public static partial class ConfigValidator
                     Say(Severity.Error, "For each needs \"Wait for it to finish\" on.");
                 if (FlowRepeat.Repeats(step))
                     Say(Severity.Error, "Use For each or Repeat, not both. To repeat each item, put a Run flow step with Repeat in the flow it runs.");
-                var written = FlowEach.Written(step).Where(t => StepValues.Parse(t).Count == 0).Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+                var written = FlowEach.Written(step).Where(t => StepValues.Parse(t).Count == 0)
+                    .Select(t => string.Concat(StepValues.Split(t).Select(p => p.Text)).Trim()).Where(t => t.Length > 0).ToList();
                 if (FlowEach.TooMany(written.Count) is { } tooMany)
                     Say(Severity.Error, tooMany);
                 if (CalledFlow(step) is not { } target || flows.FirstOrDefault(f => f.Id == target) is not { } called)

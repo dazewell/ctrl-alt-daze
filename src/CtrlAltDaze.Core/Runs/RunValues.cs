@@ -182,5 +182,13 @@ public sealed class RunValues
         }
     }
 
+    /// <summary>Whether what <paramref name="reference"/> names was as long as this run keeps, so its end may be missing.</summary>
+    public bool MayBeCut(ValueRef reference) => reference.Source switch
+    {
+        ValueSource.Step => TryGet(reference.Name, reference.Value, out var given) && given.Text.Length >= (IsLong(reference.Name, reference.Value) ? MaxLongValueLength : MaxValueLength),
+        ValueSource.Input => TryGetInput(reference.Name, out var given) && given.Text.Length >= MaxValueLength,
+        _ => false,
+    };
+
     public static string Cut(string text, int max = MaxValueLength) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
 }

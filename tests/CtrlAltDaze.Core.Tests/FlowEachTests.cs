@@ -145,4 +145,14 @@ public class FlowEachTests
         Assert.Empty(load.Problems);
         Assert.Equal(warnings, ConfigValidator.Validate(load.Config!).Count(p => p.Message.Contains("isn't written to disk", StringComparison.Ordinal)));
     }
+
+    /// <summary>A name that looks like a value is written with "{{", as anywhere else; the check reads it the way the run does.</summary>
+    [Fact]
+    public void AnItemWrittenAsPlainTextIsCheckedAsTheRunReadsIt()
+    {
+        var config = Config(", forEach: [\"{{ask.answer}\"], inputs: { dev: \"{@item}\" }");
+        config = config with { Library = config.Library with { Bluetooth = [.. config.Library.Bluetooth.Select(b => b.Key == "buds" ? b with { Name = "{ask.answer}" } : b)] } };
+
+        Assert.Equal([], ConfigValidator.Validate(config).Select(p => p.ToString()));
+    }
 }

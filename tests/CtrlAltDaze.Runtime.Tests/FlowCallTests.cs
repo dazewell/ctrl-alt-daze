@@ -793,4 +793,30 @@ public sealed class FlowCallTests : IDisposable
         Assert.Equal(FlowOutcome.Succeeded, result.Outcome);
         Assert.Empty(_did);
     }
+
+    [Fact]
+    public async Task AListThatWasCutRunsNothingInsteadOfHalfOfIt()
+    {
+        DefineEach("[\"{$list}\"]");
+        _flows["top"] = _flows["top"] with { Inputs = new([KeyValuePair.Create("list", new FlowInput(null, "List", string.Join('\n', Enumerable.Repeat(new string('x', 60), 20))))]) };
+
+        var call = NodeOf(await Run("top"), "call");
+
+        Assert.Equal((NodeOutcome.Failed, FlowEach.TooLong), (call.Outcome, call.Error));
+        Assert.Empty(_did);
+    }
+
+    [Fact]
+    public async Task OneItemThatWorkedOnlyInPartMakesTheWholePartial()
+    {
+        _provider.On("maybe", (c, _) => ((ScalarParam)c.Node.With["text"]).Text == "a" ? FakeProvider.Fail("no") : Task.CompletedTask);
+        Define(FlowYaml("top", "Top", Call("call", "one", "", ", forEach: [a, b], inputs: { item: \"{@item}\" }"))
+            + "  one:\n    inputs:\n      item: { kind: text, name: Item }\n    nodes:\n      - { id: maybe, step: notify, with: { text: \"{$item}\" }, onFailure: skip }\n"
+            + "      - { id: more, step: notify, with: { text: x } }\n");
+
+        var result = await Run("top");
+
+        Assert.Equal((NodeOutcome.Succeeded, FlowOutcome.PartiallySucceeded), (NodeOf(result, "call").Outcome, NodeOf(result, "call").Called!.Outcome));
+        Assert.Equal(FlowOutcome.PartiallySucceeded, result.Outcome);
+    }
 }

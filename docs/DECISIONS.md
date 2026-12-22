@@ -2310,7 +2310,7 @@ User (2026-12-22): approved the v2 plan ("any flow can start after a delay, with
 User (2026-12-22): approved the v2 plan (stage 4, "repeat for each item"). Proof: close every program in a list.
 **Decision:** settings on `flow.run`, not a new kind of step or link: `forEach` (a list; an entry that is a value gives one item per line of it) and `stopAt`
 (`never`, `fails`, `works`). `{@item}` exists only in that step's inputs: anywhere in a text input, or as the whole of a device input (a Library key or unique name).
-- **One after the other**, each a nested call with the step's own time limit, at most 50 like Repeat (D-151); a longer list fails before anything runs. Empty at run time = done, "Nothing in the list".
+- **One after the other**, each a nested call with the step's own time limit, at most 50 like Repeat (D-151); a longer list, or one cut because the run keeps no more of it, fails before anything runs. Empty at run time = done, "Nothing in the list".
 - **Try again** only does the items that didn't work. Default: do them all, then fail naming up to three that didn't.
 - **Gives lists**: each output of the called flow, plus `itemsWorked` and `itemsFailed`, one line per item, so another For each can take them.
 - An item is plain text: `{ask.answer}` typed in an item's value is never read as a value again. Items of a list that may be private are called "item 3" (D-014).
@@ -2322,7 +2322,7 @@ User (2026-12-22): approved the v2 plan (stage 4, "repeat for each item"). Proof
 User (2026-12-22): approved the v2 plan ("chosen values can be kept after a restart"). Amends D-029: a flag may now outlive the engine.
 **Decision:** `value.save` and `value.saved` (a text by name, shared by all flows) next to the flags, and one setting, `remember`, on `value.save` and `flag.set`. The step that
 sets a name last decides whether it is kept; an Ask's flag and `cad flag` don't say, so they leave it as it is.
-- `KeptFile` (`kept.json` beside the history, or beside a config given on the command line): read on first use, written only when a kept one changes, so idle stays zero. At most 500.
+- `KeptFile` (`kept.json` beside the history, or `<config>.kept.json` beside a config given on the command line): read on first use, written only when a kept one changes, so idle stays zero. At most 500.
 - **Fail-soft:** not JSON = set aside as `.bad` and started empty; not readable now = never written over; not writable = the value is set and the step fails saying it won't be there after a restart.
 - **Never a private value or name on disk** (D-014; the name is in the file too): the step fails, the validator warns. In memory it stays private wherever it is read.
 - Rejected: keeping everything (old state surprises after a restart), a declared list of variables (one more thing to set up before the first use), and storing them in the config (it is the user's file, backed up and shared).

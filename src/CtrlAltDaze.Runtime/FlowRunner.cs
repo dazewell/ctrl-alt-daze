@@ -354,6 +354,8 @@ public sealed class FlowRunner
             if (FlowEach.TooMany(items.Count) is { } tooMany)
                 return Done(StepResult.Failed, 1, tooMany);
             var texts = FlowEach.Written(written);
+            if (texts.Select(StepValues.WholeRef).OfType<ValueRef>().Any(values.MayBeCut))
+                return Done(StepResult.Failed, 1, FlowEach.TooLong);
             each = new EachRun(items, FlowEach.StopAt(node), repeat.Pause, ReadsSensitive(values, texts) || StepValues.UsesSensitive(flow, texts, _catalog, CalledFlows));
         }
         var attempts = 1 + Math.Max(0, node.RetryCount ?? 0);
@@ -724,6 +726,9 @@ public sealed class FlowRunner
         /// <summary>Why it didn't work, last time; null = it worked or wasn't reached.</summary>
         public string? Error { get; set; }
         public List<(string Name, string Text, bool Sensitive)> Outputs { get; } = [];
+
+        /// <summary>Its run, last time.</summary>
+        public CalledRun? Called { get; set; }
     }
 
     /// <summary>A step's For each (D-180), across its tries.</summary>
@@ -795,7 +800,7 @@ public sealed class FlowRunner
             called = call.Called ?? called;
             if (call.Quiet)
                 return new(null, called, true);
-            (item.Worked, item.Error) = (call.Error is null, call.Error);
+            (item.Worked, item.Error, item.Called) = (call.Error is null, call.Error, call.Called);
             if (!item.Worked)
                 failed ??= call.Called;
             if (each.StopAt == (item.Worked ? FlowEach.AtSuccess : FlowEach.AtFailure))
@@ -810,9 +815,11 @@ public sealed class FlowRunner
         Give(FlowEach.WorkedValue, each.Items.Where(i => i.Worked).Select(i => i.Text), each.Private);
         Give(FlowEach.FailedValue, each.Items.Where(i => i.Error is not null).Select(i => i.Text), each.Private);
         foreach (var output in each.Items.SelectMany(i => i.Outputs).GroupBy(o => o.Name)) // after ours: the flow's own name wins
-            Give(output.Key, output.Select(o => o.Text), output.Any(o => o.Sensitive));
+            Give(output.Key, output.Select(o => o.Text), each.Private || output.Any(o => o.Sensitive)); // part of a private item in one can't be told apart
         var error = each.Finish(flowToken.IsCancellationRequested && !each.IsDone);
-        return new(error, error is null ? called : failed ?? called, false); // Runs opens a run that explains the error
+        // Runs opens a run that explains the error, or else one that worked only in part: the step is as good as its worst item.
+        var partly = each.Items.Select(i => i.Called).FirstOrDefault(c => c?.Outcome == FlowOutcome.PartiallySucceeded);
+        return new(error, error is null ? partly ?? called : failed ?? called, false);
     }
 
     /// <summary>

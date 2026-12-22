@@ -38,7 +38,8 @@ internal sealed record EnginePaths(string Config, string History, string Logs, s
     }
 
     /// <summary>Kept flags and values (D-181): with the history, or beside a config given on the command line, so trying one never touches the user's.</summary>
-    public string Kept => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(ConfigArgument ?? History))!, CtrlAltDaze.Providers.Basic.KeptFile.FileName);
+    public string Kept => ConfigArgument is { } config ? Path.ChangeExtension(Path.GetFullPath(config), CtrlAltDaze.Providers.Basic.KeptFile.FileName) // work.yaml → work.kept.json
+        : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(History))!, CtrlAltDaze.Providers.Basic.KeptFile.FileName);
 }
 
 /// <summary>

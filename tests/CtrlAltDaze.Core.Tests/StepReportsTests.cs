@@ -153,6 +153,7 @@ public class StepReportsTests
     [InlineData("audio.mute, with: { muted: true }", "audio.mute, with: { muted: \"{was.previous}\" }", 0)]
     [InlineData("audio.mute, with: { muted: true }", "flag.set, with: { name: f, value: \"{was.previous}\" }", 1)]
     [InlineData("display.topology, with: { mode: extend }", "display.topology, with: { mode: \"{was.previous}\" }", 0)]
+    [InlineData("process.close, with: { program: a }", "process.close, with: { program: a, force: \"{was.previous}\" }", 1)] // Yes or No is no time
     public void PuttingBackWhatWasThereIsNoProblem(string first, string back, int warnings)
     {
         var load = ConfigYaml.Load($"flows:\n  f:\n    nodes:\n      - {{ id: was, step: {first} }}\n      - {{ id: back, step: {back}, after: [was] }}\n");

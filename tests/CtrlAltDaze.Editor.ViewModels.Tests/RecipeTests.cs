@@ -78,6 +78,16 @@ public sealed class RecipeTests
         Assert.Equal(recipe.Needs.Count > 0, ConfigValidator.Validate(config).Any(p => p.Severity == Severity.Error));
     }
 
+    [Fact]
+    public void ADeviceLeftForLaterInAListIsSaidToBeMissing()
+    {
+        var config = Get("first-headphones").AddTo(new Configuration { Library = Devices }, new Dictionary<string, string> { ["first"] = "buds" }, out _);
+
+        var problem = Assert.Single(ConfigValidator.Validate(config));
+        Assert.Equal(Severity.Error, problem.Severity);
+        Assert.Contains("Then try", problem.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>What starts by itself only shows a message, and nothing takes a shortcut from the person's own flows.</summary>
     [Fact]
     public void NothingThatStartsByItselfChangesThePc()

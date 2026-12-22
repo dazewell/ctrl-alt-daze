@@ -54,18 +54,19 @@ public sealed record Recipe(string Id, string Title, string Help, string Flows)
         }
         id = made.Flows[0].Id;
         var chosen = Needs.ToDictionary(n => n.Placeholder, n => picks.GetValueOrDefault(n.Key), StringComparer.Ordinal);
-        return config with { Flows = [.. config.Flows, .. made.Flows.Select(f => Fill(f, chosen))] };
+        return config with { Flows = [.. config.Flows, .. made.Flows.Select(f => Fill(f, chosen, Needs.ToDictionary(n => n.Placeholder, n => n.Label, StringComparer.Ordinal)))] };
     }
 
     /// <summary>The recipe as written. A test loads every one, so a problem here is a bug, not something to show.</summary>
     internal Configuration Load() => ConfigYaml.Load("version: 1\nflows:\n" + Flows).Config ?? throw new InvalidOperationException($"Recipe {Id} doesn't load.");
 
-    private static Flow Fill(Flow flow, Dictionary<string, string?> chosen)
+    private static Flow Fill(Flow flow, Dictionary<string, string?> chosen, Dictionary<string, string> labels)
     {
         ParamValue? Filled(ParamValue value) => value switch
         {
             ScalarParam { Text: var text } when chosen.TryGetValue(text, out var key) => key is null ? null : new ScalarParam(key),
-            ListParam list => new ListParam([.. list.Items.Select(Filled).OfType<ParamValue>()]),
+            // An entry of a list keeps its place under the need's words ("Then try"), which no device is called: the flow says it is missing.
+            ListParam list => new ListParam([.. list.Items.Select(i => Filled(i) ?? new ScalarParam(labels[((ScalarParam)i).Text]))]),
             MapParam map => new MapParam(new(map.Entries.Select(e => (e.Key, Value: Filled(e.Value))).Where(e => e.Value is not null).Select(e => KeyValuePair.Create(e.Key, e.Value!)))),
             _ => value,
         };

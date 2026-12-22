@@ -569,8 +569,9 @@ public static class StepValues
         return problems;
     }
 
-    /// <summary>What was there before (D-177), given back to a step of the same type: always one of the words that setting takes.</summary>
-    private static bool PutsBack(Flow flow, string stepId, ValueRef r) => r.Source == ValueSource.Step && r.Value == StepReports.Previous
+    /// <summary>What was there before (D-177), given back to a word or on/off setting of the same type of step: always one it takes.</summary>
+    private static bool PutsBack(Flow flow, string stepId, ParamSpec spec, ValueRef r) => spec.Kind is ParamKind.Boolean or ParamKind.Choice
+        && r.Source == ValueSource.Step && r.Value == StepReports.Previous
         && flow.FindNode(r.Name) is StepNode was && flow.FindNode(stepId) is StepNode back && was.Step == back.Step;
 
     /// <summary>
@@ -608,7 +609,7 @@ public static class StepValues
                 if (answers.FirstOrDefault(a => SettingReader.Read(spec, a, out _) is null) is { } misfit)
                     problems.Add(new(Severity.Warning, $"The answer \"{misfit}\" doesn't fit {spec.Title}, which needs {SettingReader.Needs(spec)}. The step fails when it is chosen.", only));
             }
-            else if (kind == ValueKind.Text && why is null && !PutsBack(flow, stepId, only))
+            else if (kind == ValueKind.Text && why is null && !PutsBack(flow, stepId, spec, only))
                 problems.Add(new(Severity.Warning, $"{only} is text: the step fails when it runs if it isn't {SettingReader.Needs(spec)}.", only));
         }
         if (only.Fallback is { } fallback && fallback.Trim().Length > 0)

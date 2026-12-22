@@ -80,17 +80,19 @@ public sealed class KeptFile(string path, Action<string, Exception?>? log = null
         };
         try
         {
-            if (File.Exists(path))
+            // Not File.Exists: it also says no when the file can't be looked at, and an empty start would then write over it.
+            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+            foreach (var (name, entries) in read)
             {
-                using var document = JsonDocument.Parse(File.ReadAllBytes(path));
-                foreach (var (name, entries) in read)
-                {
-                    if (!document.RootElement.TryGetProperty(name, out var section))
-                        continue;
-                    foreach (var entry in section.EnumerateObject())
-                        entries[entry.Name] = entry.Value.GetString() ?? "";
-                }
+                if (!document.RootElement.TryGetProperty(name, out var section))
+                    continue;
+                foreach (var entry in section.EnumerateObject())
+                    entries[entry.Name] = entry.Value.GetString() ?? "";
             }
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Nothing kept yet.
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)
         {

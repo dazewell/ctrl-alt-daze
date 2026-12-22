@@ -61,6 +61,9 @@ public static class FlowEach
     /// <summary><paramref name="text"/> is the item and nothing else: what a device input takes.</summary>
     public static bool IsWholeItem(string? text) => StepValues.WholeRef(text) is { } only && IsItem(only);
 
+    /// <summary>Why a list that was longer than a run keeps isn't used: half a list would look like the whole one.</summary>
+    public const string TooLong = "The For each list is too long to read whole, so nothing was run. Make it shorter.";
+
     public static string? TooMany(int count) => count <= MaxItems ? null
         : string.Create(CultureInfo.InvariantCulture, $"For each takes at most {MaxItems} items; this list has {count}.");
 

@@ -334,8 +334,9 @@ public static class ValueText
             if (_idOf.TryGetValue(label, out var id) && _flow.FindNode(id) is StepNode step)
             {
                 var d = _catalog.FirstOrDefault(x => x.Id == step.Step);
-                return d is null ? null
-                    : StepValues.Of(_flow, step, d, _flows, _catalog).FirstOrDefault(v => v.Title == title) is { } v ? new(ValueSource.Step, id, v.Name, null, 0, 0) : null;
+                if (d is not null && StepValues.Of(_flow, step, d, _flows, _catalog).FirstOrDefault(v => v.Title == title) is { } v)
+                    return new(ValueSource.Step, id, v.Name, null, 0, 0);
+                // Else a step may only be called "This run" or "Input": those still name theirs.
             }
             if (label == RunLabel)
                 return StepValues.RunNames.FirstOrDefault(n => StepValues.RunTitle(n) == title) is { } run
