@@ -1,4 +1,3 @@
-using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Editor.ViewModels.Recipes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -17,7 +16,7 @@ internal sealed class RecipeDialog
     private readonly ContentDialog _dialog;
     private bool _filling;
 
-    private RecipeDialog(Library library, XamlRoot root)
+    private RecipeDialog(Core.Model.Library library, XamlRoot root)
     {
         _viewModel = new RecipePickerViewModel(library);
         AutomationProperties.SetName(_search, "Search recipes");
@@ -52,7 +51,7 @@ internal sealed class RecipeDialog
     }
 
     /// <summary>The recipe and its devices, or null when cancelled.</summary>
-    public static async Task<(Recipe Recipe, IReadOnlyDictionary<string, string> Picks)?> ShowAsync(Library library, XamlRoot root)
+    public static async Task<(Recipe Recipe, IReadOnlyDictionary<string, string> Picks)?> ShowAsync(Core.Model.Library library, XamlRoot root)
     {
         var picker = new RecipeDialog(library, root);
         return await picker._dialog.ShowAsync() == ContentDialogResult.Primary && picker._viewModel.Selected is { } recipe
