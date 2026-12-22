@@ -103,8 +103,10 @@ public sealed class TriggerServiceTests : IDisposable
     }
 
     /// <summary>D-175: a condition of an event can ask about that event.</summary>
-    [Fact]
-    public async Task AnEventsConditionSeesWhatTheEventBrought()
+    [Theory]
+    [InlineData("{@event}")]
+    [InlineData("{@device}")]
+    public async Task AnEventsConditionSeesWhatTheEventBrought(string reads)
     {
         List<string> seen = [];
         var check = new PromptRunTests.Recorder("value.check", c =>
@@ -115,7 +117,7 @@ public sealed class TriggerServiceTests : IDisposable
         });
         using var service = Service();
         service.Guard = new FlowGuard(new FlowRunner([check], TimeProvider.System), _log.Add);
-        var condition = new StepNode("if1", "value.check") { With = new(new Dictionary<string, ParamValue> { ["value"] = new ScalarParam("{@event}"), ["to"] = new ScalarParam("Dock") }) };
+        var condition = new StepNode("if1", "value.check") { With = new(new Dictionary<string, ParamValue> { ["value"] = new ScalarParam(reads), ["to"] = new ScalarParam("Dock") }) };
         service.Apply([_known["f"] = On("f", "device.added") with { Triggers = [new EventTrigger("device.added") { OnlyIf = [condition] }] }]);
         var done = new TaskCompletionSource();
         _launcher.RunCompleted += _ => done.TrySetResult();

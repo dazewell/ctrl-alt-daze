@@ -33,8 +33,8 @@ public sealed class FlowGuard(FlowRunner runner, Action<string>? log = null, Tim
     /// <summary>Null = start; else why it was held back, in the first unmet check's words (list order), Sensitive masked by the runner.</summary>
     /// <param name="flow">The flow version about to start, with the step defaults applied.</param>
     /// <param name="trigger">What started it ("Every day at 08:00", "Tray"), for the log and the note.</param>
-    /// <param name="eventDetail">What the event brought, for a check on <c>{@event}</c>; empty otherwise.</param>
-    public async Task<string?> HeldBackAsync(Flow flow, Library library, string trigger, CancellationToken cancellationToken, string eventDetail = "")
+    /// <param name="eventDetail">What the event brought, for a check on <c>{@event}</c>, <c>{@device}</c> and the like; empty otherwise.</param>
+    public async Task<string?> HeldBackAsync(Flow flow, Library library, string trigger, CancellationToken cancellationToken, StartedBy eventDetail = default)
     {
         var held = await ReadAsync(flow, library, trigger, eventDetail, cancellationToken).ConfigureAwait(false);
         if (held is null)
@@ -45,7 +45,7 @@ public sealed class FlowGuard(FlowRunner runner, Action<string>? log = null, Tim
         return held;
     }
 
-    private async Task<string?> ReadAsync(Flow flow, Library library, string trigger, string eventDetail, CancellationToken cancellationToken)
+    private async Task<string?> ReadAsync(Flow flow, Library library, string trigger, StartedBy eventDetail, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(flow);
         if (flow.OnlyIf.Count == 0)

@@ -272,7 +272,7 @@ public sealed class TriggerService : IDisposable
             if (Guard is { } guard && FlowChecks.For(flow, subscription.Trigger) is var guarded && FlowGuard.Applies(guarded, byHand: false))
             {
                 // Only now, once per admitted event: nothing is read while idle (D-009). A held-back start leaves the cooldown free.
-                if (await guard.HeldBackAsync(guarded, called.Library, TriggerText.Describe(subscription.Trigger), _closed.Token, e.Detail ?? "").ConfigureAwait(false) is not null)
+                if (await guard.HeldBackAsync(guarded, called.Library, TriggerText.Describe(subscription.Trigger), _closed.Token, new(e.Detail, e.Name)).ConfigureAwait(false) is not null)
                     return;
                 // The checks took time: the config may have changed or the service closed meanwhile. Start the version there now.
                 if (_closed.IsCancellationRequested)
