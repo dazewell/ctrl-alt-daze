@@ -74,8 +74,8 @@ public sealed class PromptProvider(IMenuPresenter presenter, Action<string, bool
         var chosen = answers[int.Parse(picked, CultureInfo.InvariantCulture)];
         if (Text(node, "flag") is { Length: > 0 } flag)
         {
-            foreach (var answer in answers)
-                setFlag?.Invoke(flag + ":" + answer.Value, answer == chosen);
+            foreach (var value in answers.Select(a => a.Value).Distinct()) // two answers may give the same value
+                setFlag?.Invoke(flag + ":" + value, value == chosen.Value);
         }
         context.SetAnswer(chosen);
         context.SetSummary($"Chose {chosen.Text}");

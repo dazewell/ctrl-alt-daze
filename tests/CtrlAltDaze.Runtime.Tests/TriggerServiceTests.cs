@@ -102,6 +102,33 @@ public sealed class TriggerServiceTests : IDisposable
         return flow;
     }
 
+    /// <summary>D-175: a condition of an event can ask about that event.</summary>
+    [Fact]
+    public async Task AnEventsConditionSeesWhatTheEventBrought()
+    {
+        List<string> seen = [];
+        var check = new PromptRunTests.Recorder("value.check", c =>
+        {
+            seen.Add(((ScalarParam)c.Node.With["value"]).Text);
+            if (seen[^1] != "Dock")
+                throw new CheckNotMetException("Another device.");
+        });
+        using var service = Service();
+        service.Guard = new FlowGuard(new FlowRunner([check], TimeProvider.System), _log.Add);
+        var condition = new StepNode("if1", "value.check") { With = new(new Dictionary<string, ParamValue> { ["value"] = new ScalarParam("{@event}"), ["to"] = new ScalarParam("Dock") }) };
+        service.Apply([_known["f"] = On("f", "device.added") with { Triggers = [new EventTrigger("device.added") { OnlyIf = [condition] }] }]);
+        var done = new TaskCompletionSource();
+        _launcher.RunCompleted += _ => done.TrySetResult();
+
+        _devices.Raise("device.added", detail: "Mouse");
+        await SettleAsync(service);
+        Assert.Empty(_history.Recent);
+        _devices.Raise("device.added", detail: "Dock");
+        await done.Task.WaitAsync(FlowRunnerTests.Hung, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Mouse", "Dock"], seen);
+    }
+
     private static async Task SettleAsync(TriggerService service)
     {
         await service.IdleAsync();
