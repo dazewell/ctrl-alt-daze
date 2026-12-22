@@ -253,7 +253,22 @@ public sealed partial class ShellWindow : Window
         _ = ViewModel.Flows.RefreshRunsAsync();
         _ = ViewModel.Settings.RefreshAutostartAsync();
         if (Program.ShowAbout)
-            ShowAbout();
+            ShowAboutOnceLoaded();
+    }
+
+    /// <summary>Selecting About while the pane still applies Flows' own IsSelected leaves both highlighted, so it waits for the pane.</summary>
+    private void ShowAboutOnceLoaded()
+    {
+        if (Navigation.IsLoaded)
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, ShowAbout);
+        else
+            Navigation.Loaded += OnNavigationLoaded;
+
+        void OnNavigationLoaded(object sender, RoutedEventArgs args)
+        {
+            Navigation.Loaded -= OnNavigationLoaded;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, ShowAbout);
+        }
     }
 
     /// <summary>The tray's "Version 2.0.0 is out…" (D-170): About, with a fresh look for updates. An unsaved flow is asked about first.</summary>

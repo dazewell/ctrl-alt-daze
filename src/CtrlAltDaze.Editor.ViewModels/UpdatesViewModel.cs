@@ -198,7 +198,10 @@ public sealed partial class UpdatesViewModel : ObservableObject
             return Ready(pending);
         }
         _offered = null;
-        return ($"Up to date ({_client?.CurrentVersion}).", true, false);
+        // With a major update on its own card right below, a bare "Up to date" would contradict it.
+        return (_client is { MajorOffer: not null, CurrentVersion: { } current }
+            ? $"Up to date for version {current.Split('.')[0]} ({current})."
+            : $"Up to date ({_client?.CurrentVersion}).", true, false);
     }
 
     /// <summary>

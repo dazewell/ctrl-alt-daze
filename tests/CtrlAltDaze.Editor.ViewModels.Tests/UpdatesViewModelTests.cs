@@ -313,6 +313,7 @@ public sealed class UpdatesViewModelTests
         var client = new FakeUpdates { MajorOut = "1.0.0" };
         var updates = new UpdatesViewModel(client, a => a(), backUp: () => Task.FromResult(false));
         await updates.CheckAsync();
+        Assert.Equal("Up to date for version 0 (0.17.0).", updates.Status);
         Assert.False(await updates.InstallMajorAsync("1.0.0"));
         Assert.StartsWith("Couldn't save a backup", updates.Status, StringComparison.Ordinal);
         Assert.Null(client.PendingVersion);
