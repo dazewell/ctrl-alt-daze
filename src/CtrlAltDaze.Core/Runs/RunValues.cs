@@ -182,5 +182,5 @@ public sealed class RunValues
         }
     }
 
-    internal static string Cut(string text, int max = MaxValueLength) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
+    public static string Cut(string text, int max = MaxValueLength) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
 }

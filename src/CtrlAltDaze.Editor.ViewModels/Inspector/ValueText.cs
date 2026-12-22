@@ -101,6 +101,10 @@ public static class ValueText
         return result.ToString();
     }
 
+    /// <summary>The item of a For each (D-180), for the inputs of the step that has it.</summary>
+    public static ValueGroup ItemGroup { get; } = new("For each", FromRun,
+        [new(StepValues.RunTitle(StepValues.RunItem)!, "A different one each time the flow runs", FlowEach.ItemRef, $"{{{RunLabel}: {StepValues.RunTitle(StepValues.RunItem)}}}")]);
+
     /// <summary>Puts <paramref name="token"/> in <paramref name="text"/> in place of the selection; the caret goes after it.</summary>
     public static string Insert(string text, int selectionStart, int selectionLength, string token, out int caret)
     {

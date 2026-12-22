@@ -808,6 +808,23 @@ public sealed partial class ShellWindow : Window
         }
     }
 
+    /// <summary>New flow › From a recipe (D-182).</summary>
+    private async void OnNewFromRecipe(object sender, RoutedEventArgs e)
+    {
+        if (_asking)
+            return;
+        _asking = true;
+        try
+        {
+            if (await RecipeDialog.ShowAsync(ViewModel.Flows.Library, Content.XamlRoot) is { } chosen)
+                ViewModel.Flows.AddRecipe(chosen.Recipe, chosen.Picks);
+        }
+        finally
+        {
+            _asking = false;
+        }
+    }
+
     /// <summary>A click on Run, on or off, never opens the flow.</summary>
     private void OnRunHostTapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
 

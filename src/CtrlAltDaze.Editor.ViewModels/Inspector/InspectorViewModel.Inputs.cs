@@ -215,7 +215,7 @@ public sealed partial class InspectorViewModel
         var called = target is { Length: > 0 } ? _session.Current.Flows.FirstOrDefault(f => f.Id == target) : null;
         CalledFlowId = called?.Id;
         var given = FlowInputs.Given(step);
-        if (field.SetCallInputs(called?.Inputs.ToList() ?? [], (name, input) => new CallInputViewModel(name, input, OnCallInputPicked, OnCallInputTyped)))
+        if (field.SetCallInputs(called?.Inputs.ToList() ?? [], (name, input) => new CallInputViewModel(name, input, OnCallInputPicked, OnCallInputTyped, CallInputChoices)))
         {
             foreach (var kind in field.CallInputs.Where(r => r.IsDevice).Select(r => r.Kind).Distinct())
                 _ = RefreshDevicesAsync(kind);
@@ -229,17 +229,20 @@ public sealed partial class InspectorViewModel
             row.Error = errors.FirstOrDefault(p => p.Path == path + row.Name)?.Message;
             if (row.IsText)
             {
-                row.LoadText(current ?? "");
+                row.LoadText(Flow is { } own ? ValueText.ToDisplay(own, current, flows: CalledFlowOf) : current ?? "");
                 continue;
             }
             var kind = row.Kind;
             List<DeviceOption> options =
             [
                 new(DeviceSource.None, null, "Its default: " + LibraryDevices.NameOf(library, kind, row.Input.Default), "", LibraryDevices.Glyph(kind)),
-                .. LibraryDevices.Options(kind, library, _live.GetValueOrDefault(kind), current, required: true, canCapture: false,
+                .. FlowEach.IsOn(step) || FlowEach.IsWholeItem(current)
+                    ? [new DeviceOption(DeviceSource.Input, FlowEach.ItemRef, "The item", "A different one each time, by its Library name", LibraryDevices.Glyph(kind))]
+                    : (DeviceOption[])[],
+                .. LibraryDevices.Options(kind, library, _live.GetValueOrDefault(kind), FlowEach.IsWholeItem(current) ? null : current, required: true, canCapture: false,
                     Flow?.Inputs, FromThisFlowsInputs, DevicesBefore(kind)),
             ];
-            row.SetDevices(options, current);
+            row.SetDevices(options, FlowEach.IsWholeItem(current) ? FlowEach.ItemRef : current);
         }
         // An input passed that the called flow doesn't have (anymore): said under the field, there's no picker for it.
         if (field.Error is null && errors.FirstOrDefault(p => field.CallInputs.All(r => path + r.Name != p.Path)) is { } stale)
@@ -276,7 +279,37 @@ public sealed partial class InspectorViewModel
     {
         if (Node is not StepNode step || Fields.FirstOrDefault(f => f.IsCallInputs) is not { } field || !CanEdit)
             return;
-        PassInput(field, step, row.Name, text.Length == 0 ? null : text);
+        PassInput(field, step, row.Name, text.Length == 0 ? null : Flow is { } flow ? ValueText.FromDisplay(flow, text, flows: CalledFlowOf) : text);
+    }
+
+    /// <summary>The Insert value list of a text input: the item first when the step has For each, then what any setting of this step may use.</summary>
+    private IReadOnlyList<ValueGroup> CallInputChoices() => Flow is not { } flow || Node is not StepNode step ? []
+        : [.. FlowEach.IsOn(step) ? [ValueText.ItemGroup] : (ValueGroup[])[], .. ValueText.Choices(flow, step.Id, flows: CalledFlowOf)];
+
+    /// <summary>
+    /// For each turned on (or another flow picked) with no input that gets the item: the first input nothing was passed to gets it, a text one
+    /// before a device. Turned off: inputs that were the item go back to their default. One undo step with the edit itself.
+    /// </summary>
+    internal static StepNode PassItem(StepNode step, Configuration config)
+    {
+        var given = step.With.TryGetValue(FlowInputs.Param, out var value) && value is MapParam map ? map.Entries.ToList() : [];
+        static bool IsItem(ParamValue v) => v is ScalarParam { Text: var t } && FlowEach.IsWholeItem(t);
+        if (!FlowEach.IsOn(step))
+        {
+            if (given.RemoveAll(e => IsItem(e.Value)) == 0)
+                return step;
+        }
+        else
+        {
+            if (given.Any(e => e.Value is ScalarParam { Text: var t } && FlowEach.Uses(t))
+                || ConfigValidator.CalledFlow(step) is not { } id || config.Flows.FirstOrDefault(f => f.Id == id) is not { } called)
+                return step;
+            var free = called.Inputs.Where(i => given.All(g => g.Key != i.Key)).OrderBy(i => i.Value.IsText ? 0 : 1).Select(i => i.Key).FirstOrDefault();
+            if (free is null)
+                return step;
+            given.Add(KeyValuePair.Create(free, (ParamValue)FlowEach.ItemRef));
+        }
+        return WithParam(step, FlowInputs.Param, given.Count == 0 ? null : new MapParam(new(given)));
     }
 
     private void PassInput(ParamFieldViewModel field, StepNode step, string name, string? value)

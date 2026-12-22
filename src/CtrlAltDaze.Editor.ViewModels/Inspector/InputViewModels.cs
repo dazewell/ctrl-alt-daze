@@ -242,9 +242,12 @@ public sealed partial class CallInputViewModel : DevicePickerViewModel
 
     private readonly Action<CallInputViewModel, string>? _typed;
 
+    private readonly Func<IReadOnlyList<ValueGroup>>? _values;
+
     internal CallInputViewModel(string name, FlowInput input, Action<CallInputViewModel, DeviceOption> picked,
-        Action<CallInputViewModel, string>? typed = null)
+        Action<CallInputViewModel, string>? typed = null, Func<IReadOnlyList<ValueGroup>>? values = null)
     {
+        _values = values;
         Name = name;
         Input = input;
         _picked = picked;
@@ -268,6 +271,19 @@ public sealed partial class CallInputViewModel : DevicePickerViewModel
     /// <summary>What this call passes to a text input; empty = the called flow's default. Commits on leaving the box.</summary>
     [ObservableProperty]
     public partial string Text { get; set; } = "";
+
+    /// <summary>The Insert value list, read when it opens.</summary>
+    public IReadOnlyList<ValueGroup> ValueGroups => _values?.Invoke() ?? [];
+
+    public string InsertValueName => $"Insert a value into {Title}";
+
+    /// <summary>Puts a value's token at the caret; returns where the caret goes.</summary>
+    public int InsertValue(ValueChoice choice, int selectionStart, int selectionLength)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        Text = ValueText.Insert(Text, selectionStart, selectionLength, choice.Display, out var caret);
+        return caret;
+    }
 
     /// <summary>"Its default: Hi" under an empty box.</summary>
     public string TextPlaceholder => Input.Default.Length == 0 ? "Its default: nothing" : "Its default: " + Input.Default;

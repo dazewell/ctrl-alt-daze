@@ -277,8 +277,21 @@
                                                           ItemTemplate="{StaticResource DeviceTemplate}" HorizontalAlignment="Stretch" Tag="{x:Bind}"
                                                           DropDownOpened="OnPickerOpened" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
                                                 <!-- A text input (T23.7): text that may hold values of this flow's earlier steps, like {bt.device}. -->
-                                                <TextBox Visibility="{x:Bind IsText}" Text="{x:Bind Text, Mode=TwoWay}" PlaceholderText="{x:Bind TextPlaceholder}"
-                                                         KeyDown="OnCommitOnEnter" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
+                                                <Grid Visibility="{x:Bind IsText}" ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBox Text="{x:Bind Text, Mode=TwoWay}" PlaceholderText="{x:Bind TextPlaceholder}"
+                                                             KeyDown="OnCommitOnEnter" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
+                                                    <Button Grid.Column="1" Style="{StaticResource SubtleIconButton}" VerticalAlignment="Top" Tag="{x:Bind}"
+                                                            AutomationProperties.Name="{x:Bind InsertValueName}" ToolTipService.ToolTip="Insert a value from a step">
+                                                        <FontIcon Glyph="&#xE943;" FontSize="14" />
+                                                        <Button.Flyout>
+                                                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnCallInputValuesOpening" />
+                                                        </Button.Flyout>
+                                                    </Button>
+                                                </Grid>
                                                 <TextBlock Text="{x:Bind Error, Mode=OneWay}" Visibility="{x:Bind HasError, Mode=OneWay}" Style="{StaticResource FieldError}" />
                                             </StackPanel>
                                         </DataTemplate>

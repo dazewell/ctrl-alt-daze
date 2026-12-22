@@ -9,7 +9,7 @@ public static class ProviderCatalog
 {
     private const string Audio = "E767", Bluetooth = "E702", Display = "E7F4", Process = "E756", Script = "E943",
         Http = "E774", TelegramGlyph = "E724",Tv = "E8B2", Service = "E912", Wait = "E823", Message = "E8BD", Flag = "E7C1", File = "E8A5", RunFlow = "E768", MenuGlyph = "E700", AskGlyph = "E897", PickGlyph = "E8FD",
-        Network = "E701", Power = "E83F", Pc = "E7F8", Clock = "E787", Drive = "EDA2", TextGlyph = "E8D2", StopGlyph = "E71A";
+        Network = "E701", Power = "E83F", Pc = "E7F8", Clock = "E787", Drive = "EDA2", TextGlyph = "E8D2", StopGlyph = "E71A", Saved = "E74E";
 
     /// <summary>The fact id of <c>BluetoothConnectedProbe</c> (D-081).</summary>
     public const string BluetoothConnected = "bluetooth.connected";
@@ -28,6 +28,12 @@ public static class ProviderCatalog
         Default = "true",
         Help = "Off: Windows goes back to the screens it had before when the PC restarts or a screen is plugged in again. "
             + "Turn it off for a TV, so the PC always starts on your desk screen.",
+    };
+
+    /// <summary>D-181: flags and saved values are forgotten when the engine exits unless the step that sets them says so.</summary>
+    private static readonly ParamSpec Keep = new("remember", ParamKind.Boolean, "Keep after a restart")
+    {
+        Default = "false", Help = "Off: forgotten when Ctrl Alt Daze or the PC restarts. The step that set it last decides.",
     };
 
     /// <summary>UX §5.4.</summary>
@@ -687,8 +693,34 @@ public static class ProviderCatalog
         [
             new("name", ParamKind.Text, "Flag") { Required = true, Suggest = ParamSuggest.Config(ParamSuggest.Flags) },
             new("value", ParamKind.Boolean, "On") { Default = "true" },
+            Keep,
         ])
         { Reports = ["name", "value"], Values = [Previous(ValueKind.Text, "On before", "Yes or No; use it in a later Set flag to put it back")] },
+        // Saved values (D-181): a text any flow can read later; the same store as flags, on disk only when asked.
+        new(SaveValueId, "Save value", Saved, Short,
+        [
+            new("name", ParamKind.Text, "Name") { Required = true, Suggest = ParamSuggest.Config(ParamSuggest.SavedValues), Help = "Get saved value finds it by this name, in any flow." },
+            new("value", ParamKind.Text, "Value")
+            {
+                Help = "Usually a value from an earlier step. Empty = forget what was saved.",
+                Examples = [new("The answer of an Ask step", "{ask.answer}")],
+            },
+            Keep,
+        ])
+        {
+            Keywords = "remember store variable keep setting choice last persist",
+            Reports = ["value"],
+            Values = [Previous(ValueKind.Text, "Saved before", "What was saved under this name before; empty when nothing was")],
+        },
+        new(SavedValueId, "Get saved value", Saved, Short,
+        [
+            new("name", ParamKind.Text, "Name") { Required = true, Suggest = ParamSuggest.Config(ParamSuggest.SavedValues) },
+            new("default", ParamKind.Text, "When nothing is saved") { Help = "What it gives then. Empty = nothing." },
+        ])
+        {
+            Keywords = "remember read load variable keep setting choice last persist",
+            Values = [new ValueSpec("value", ValueKind.Text, "Saved value") { Help = "What was saved, else what \"When nothing is saved\" says" }],
+        },
         new("flag.check", "Check flag", Flag, Short,
         [
             new("name", ParamKind.Text, "Flag") { Required = true, Suggest = ParamSuggest.Config(ParamSuggest.Flags) },
@@ -706,6 +738,20 @@ public static class ProviderCatalog
                 Fixed = true, Default = "true",
                 Help = "On: steps after this wait for it, and its result decides what runs next. Off: it starts on its own, and this flow carries on at once.",
             },
+            // Once per item (D-180): one after the other, each a call of its own; {@item} in the inputs is the item.
+            new(FlowEach.Param, ParamKind.TextList, "For each")
+            {
+                LongText = true, When = new("wait", ["true"]),
+                Help = "Runs it once for each item, in order (up to 50). Put the item in one of its inputs below. An item that is a value gives one item per line of it.",
+                Examples = [new("Two programs", "notepad"), new("A list from an Ask step", "{ask.answer}")],
+            },
+            new(FlowEach.StopAtParam, ParamKind.Choice, "Stop before the end")
+            {
+                Choices = [FlowEach.Never, FlowEach.AtFailure, FlowEach.AtSuccess],
+                Captions = ["No, do every item", "When one doesn't work", "When one works"], Default = FlowEach.Never,
+                When = new(FlowEach.Param, [""]) { Not = true },
+                Help = "When one works: this step works as soon as one item does. Else it fails if any item didn't work. Try again only does the items that didn't.",
+            },
             // Input name → a Library key of that input's kind, or this flow's own $name (D-064); missing = its default.
             new(FlowInputs.Param, ParamKind.TextMap, "Inputs")
             {
@@ -716,7 +762,7 @@ public static class ProviderCatalog
             // Repeat (T27.6, D-151): only while it waits; the last round decides the step.
             new(FlowRepeat.RepeatParam, ParamKind.WholeNumber, "Repeat (times)")
             {
-                Default = "1", Min = 1, Max = FlowRepeat.MaxRounds, When = new("wait", ["true"]),
+                Default = "1", Min = 1, Max = FlowRepeat.MaxRounds, When = new(FlowEach.Param, [""]), // needs "wait" too, through For each
                 Help = "Runs it up to this many times (1 to 50). Each time has its own time limit.",
             },
             new(FlowRepeat.UntilParam, ParamKind.Choice, "Stop repeating when")
@@ -727,7 +773,7 @@ public static class ProviderCatalog
             },
             new(FlowRepeat.PauseParam, ParamKind.Duration, "Wait between")
             {
-                Default = "0s", When = new(FlowRepeat.RepeatParam, ["1"]) { Not = true }, Help = "0 to 10m before each time after the first.",
+                Default = "0s", When = new(FlowRepeat.RepeatParam, ["1"]) { Not = true, Or = new(FlowEach.Param, [""]) { Not = true } }, Help = "0 to 10m before each time after the first.",
             },
             // Later (D-179): only when it doesn't wait. One timer per flow; the run that set it ends at once.
             new(LaterTime.Param, ParamKind.Text, "After")
@@ -743,7 +789,7 @@ public static class ProviderCatalog
             },
         ])
         {
-            Keywords = "later delay timer schedule start call subflow",
+            Keywords = "later delay timer schedule start call subflow each every item list loop repeat",
             Values = [new ValueSpec("at", ValueKind.Text, "At") { Help = "The time it starts, like 01:30; empty when it starts now or is cancelled" }],
         },
         // No resources yet: T12.4 decides how menus serialize (the presenter's gate, DESIGN §3.2).
@@ -887,6 +933,9 @@ public static class ProviderCatalog
     public const string MakeTextId = "text.make";
 
     public const string ValueCheckId = "value.check";
+
+    /// <summary>Save value and Get saved value (D-181).</summary>
+    public const string SaveValueId = "value.save", SavedValueId = "value.saved";
 
     /// <summary>Get from text (T25.2).</summary>
     public const string ExtractId = "text.extract";

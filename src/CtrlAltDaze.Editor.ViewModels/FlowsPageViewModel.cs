@@ -787,6 +787,22 @@ public sealed partial class FlowsPageViewModel : ObservableObject, IDisposable
     /// <summary>A flow was just created from the list: the shell opens it in the editor.</summary>
     public event Action<string>? FlowCreated;
 
+    /// <summary>The Library a recipe's devices are chosen from.</summary>
+    public Library Library => _session.Current.Library;
+
+    /// <summary>"From a recipe" (D-182): its flows join the list in one Undo step, and the main one opens.</summary>
+    public void AddRecipe(Recipes.Recipe recipe, IReadOnlyDictionary<string, string> picks)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        if (!CanEdit)
+            return;
+        _ = EndUndoAsync();
+        var next = recipe.AddTo(_session.Current, picks, out var id);
+        Commit(c => c with { Flows = next.Flows });
+        if (_session.Current.Flows.Any(x => x.Id == id))
+            FlowCreated?.Invoke(id);
+    }
+
     /// <summary>"Controller menu" (DESIGN §3.7): a large menu of the first four flows,. It has no trigger yet: give it a shortcut (D-086).</summary>
     public const string ControllerMenuName = "Controller menu";
 

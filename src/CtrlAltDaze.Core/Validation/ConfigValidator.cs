@@ -46,6 +46,8 @@ public static partial class ConfigValidator
         CheckMenus(config.Flows, config.Settings.StepDefaults, problems);
         CheckPrompts(config.Flows, config.Settings.StepDefaults, problems);
         CheckRepeats(config.Flows, problems);
+        CheckEach(config.Flows, config.Library, problems);
+        CheckSavedValues(config.Flows, problems);
         CheckLaterTimes(config.Flows, problems);
         CheckPicks(config.Flows, config.Library, config.Settings.StepDefaults, problems);
         CheckTimeWindows(config.Flows, problems);
@@ -582,6 +584,55 @@ public static partial class ConfigValidator
         }
     }
 
+    /// <summary>Save value (D-181) never writes a private value to disk: said before the run where it can be known.</summary>
+    private static void CheckSavedValues(IReadOnlyList<Flow> flows, List<Problem> problems)
+    {
+        foreach (var flow in flows)
+        {
+            foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == ProviderCatalog.SaveValueId))
+            {
+                if (step.With.TryGetValue("remember", out var keep) && keep is ScalarParam { Text: var on } && bool.TryParse(on.Trim(), out var kept) && kept
+                    && step.With.TryGetValue("value", out var value) && value is ScalarParam { Text: var text }
+                    && StepValues.UsesSensitive(flow, [text], flows: id => flows.FirstOrDefault(f => f.Id == id)))
+                    problems.Add(new(Severity.Warning, $"flows.{flow.Id}.nodes.{step.Id}.with.remember",
+                        "This value may be private, so it isn't written to disk and the step fails. Turn off \"Keep after a restart\".", flow.Id));
+            }
+        }
+    }
+
+    /// <summary>"For each" on <c>flow.run</c> (D-180): only a call that waits, not with Repeat, a bounded list, and some input that gets the item.</summary>
+    private static void CheckEach(IReadOnlyList<Flow> flows, Library library, List<Problem> problems)
+    {
+        foreach (var flow in flows)
+        {
+            foreach (var step in flow.Nodes.OfType<StepNode>().Where(FlowEach.IsOn))
+            {
+                var path = $"flows.{flow.Id}.nodes.{step.Id}.with.{FlowEach.Param}";
+                void Say(Severity severity, string message) => problems.Add(new(severity, path, message, flow.Id));
+                if (!FlowOutputs.Waits(step))
+                    Say(Severity.Error, "For each needs \"Wait for it to finish\" on.");
+                if (FlowRepeat.Repeats(step))
+                    Say(Severity.Error, "Use For each or Repeat, not both. To repeat each item, put a Run flow step with Repeat in the flow it runs.");
+                var written = FlowEach.Written(step).Where(t => StepValues.Parse(t).Count == 0).Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+                if (FlowEach.TooMany(written.Count) is { } tooMany)
+                    Say(Severity.Error, tooMany);
+                if (CalledFlow(step) is not { } target || flows.FirstOrDefault(f => f.Id == target) is not { } called)
+                    continue;
+                var given = FlowInputs.Given(step);
+                if (called.Inputs.Count == 0)
+                    Say(Severity.Warning, $"{called.Name} has no inputs, so it can't get the item: every time does the same.");
+                else if (!given.Values.Any(FlowEach.Uses))
+                    Say(Severity.Warning, $"No input of {called.Name} gets the item, so every time does the same. Put {FlowEach.ItemRef} in one.");
+                foreach (var (name, text) in given)
+                {
+                    if (FlowEach.IsWholeItem(text) && called.Inputs.TryGetValue(name, out var input) && input.Kind is { } kind
+                        && written.FirstOrDefault(i => FlowEach.KeyOf(library, kind, i) is null) is { } unknown)
+                        Say(Severity.Error, Library.Missing(kind, unknown));
+                }
+            }
+        }
+    }
+
     /// <summary><c>prompt.ask</c> rules that read several settings (D-107): answers, the default, the wait against the step's time limit.</summary>
     private static void CheckPrompts(IReadOnlyList<Flow> flows, ValueDictionary<StepDefault> defaults, List<Problem> problems)
     {
@@ -768,6 +819,10 @@ public static partial class ConfigValidator
                                 problems.Add(new(problem.Severity, path, problem.Message, flow.Id));
                         }
                     }
+                    else if (FlowEach.Uses(value))
+                        message = !FlowEach.IsOn(step) ? StepValues.NoItem
+                            : FlowEach.IsWholeItem(value) ? null
+                            : $"{input.Label} needs {WithArticle(kind)}: use {FlowEach.ItemRef} on its own.";
                     else if (PickResults.StepIn(value) is not null)
                         message = PickResults.ResultProblem(flow, step.Id, value, kind);
                     else if (FlowInputs.NameIn(value) is { } own)

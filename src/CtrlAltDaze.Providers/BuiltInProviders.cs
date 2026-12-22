@@ -71,9 +71,10 @@ public static class BuiltInProviders
         ("time.check", "time.window", "inside"),
     ];
 
-    public static IReadOnlyList<IStepProvider> Create(TimeProvider time, INotifier notifier)
+    public static IReadOnlyList<IStepProvider> Create(TimeProvider time, INotifier notifier, KeptFile? kept = null)
     {
-        var flags = new FlagStore();
+        var flags = new FlagStore(kept);
+        var saved = new SavedValueStore(kept);
         var audio = new CoreAudioEndpoints();
         var bluetooth = new KsBluetoothAudio();
         var displays = new CcdDisplays();
@@ -92,6 +93,8 @@ public static class BuiltInProviders
             new TextExtractProvider(),
             new FlagSetProvider(flags),
             new FlagCheckProvider(flags),
+            new SaveValueProvider(saved),
+            new SavedValueProvider(saved),
             new ProcessRunProvider(),
             new ProcessOpenProvider(new ShellOpener()),
             new ProcessCloseProvider(new WindowsCloseTargets(), time),

@@ -527,6 +527,9 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             case { Source: SuggestSource.Config, Kind: ParamSuggest.Flags }:
                 field.SetSuggestions(FlagNames(_session.Current), "");
                 break;
+            case { Source: SuggestSource.Config, Kind: ParamSuggest.SavedValues }:
+                field.SetSuggestions(NamesIn(_session.Current, s => s is ProviderCatalog.SaveValueId or ProviderCatalog.SavedValueId), "");
+                break;
             case { Source: SuggestSource.Config, Kind: ParamSuggest.AndroidSequences }:
                 var device = AndroidDeviceOf(step);
                 field.SetSuggestions(device?.Sequences.Keys.Select(i => new SuggestionItem(i, "")) ?? [],
@@ -653,11 +656,14 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
     public const string FlowGone = "Isn't there anymore";
 
     /// <summary>Flag names the config's steps use, with "Used in 2 flows".</summary>
-    internal static List<SuggestionItem> FlagNames(Configuration config) =>
+    internal static List<SuggestionItem> FlagNames(Configuration config) => NamesIn(config, s => s.StartsWith("flag.", StringComparison.Ordinal));
+
+    /// <summary>The <c>name</c> settings of these step types in every flow, with how many flows use each.</summary>
+    private static List<SuggestionItem> NamesIn(Configuration config, Func<string, bool> isStep) =>
     [
         .. config.Flows
             .SelectMany(f => f.Nodes.OfType<StepNode>()
-                .Where(n => n.Step.StartsWith("flag.", StringComparison.Ordinal) && n.With.TryGetValue("name", out var v) && v is ScalarParam)
+                .Where(n => isStep(n.Step) && n.With.TryGetValue("name", out var v) && v is ScalarParam)
                 .Select(n => (Flow: f.Id, Name: ((ScalarParam)n.With["name"]).Text)))
             .Where(x => x.Name.Length > 0)
             .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
@@ -855,7 +861,11 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
         var written = WithParam(s, field.Name, value);
         if (s.Step == ProviderCatalog.PromptPickId && field.Name == "kind")
             written = DropStaleDefault(written);
-        return field.IsFlowRef && s.Step == ProviderCatalog.RunFlowId ? KeepPassedInputs(written, s, _session.Current) : written;
+        if (s.Step != ProviderCatalog.RunFlowId)
+            return written;
+        if (field.IsFlowRef)
+            return PassItem(KeepPassedInputs(written, s, _session.Current), _session.Current);
+        return field.Name == FlowEach.Param && FlowEach.IsOn(written) != FlowEach.IsOn(s) ? PassItem(written, _session.Current) : written;
     });
 
     /// <summary>The step with one setting written; null leaves it out.</summary>

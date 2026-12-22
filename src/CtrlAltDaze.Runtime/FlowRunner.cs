@@ -346,6 +346,16 @@ public sealed class FlowRunner
                 return new(StepResult.Failed, 1, repeatProblem, TimeSpan.Zero, offset, retries);
             repeat = plan;
         }
+        // For each (D-180): the list is read once; a retry only does the items that didn't work.
+        EachRun? each = null;
+        if (waits && FlowEach.IsOn(written))
+        {
+            var items = FlowEach.Items(node);
+            if (FlowEach.TooMany(items.Count) is { } tooMany)
+                return Done(StepResult.Failed, 1, tooMany);
+            var texts = FlowEach.Written(written);
+            each = new EachRun(items, FlowEach.StopAt(node), repeat.Pause, ReadsSensitive(values, texts) || StepValues.UsesSensitive(flow, texts, _catalog, CalledFlows));
+        }
         var attempts = 1 + Math.Max(0, node.RetryCount ?? 0);
         string? error = null;
         for (var attempt = 1; attempt <= attempts; attempt++)
@@ -370,7 +380,17 @@ public sealed class FlowRunner
             if (attempt > 1 || !announced)
                 Raise(new NodeStarted(runId, flow.Id, _time.GetUtcNow(), node.Id, attempt)
                     { ParentRunId = scope.ParentRunId, ParentNodeId = scope.ParentNodeId });
-            if (waits)
+            if (each is not null)
+            {
+                (error, var last, quiet) = await RunItemsAsync(each, scope, flow, node, timeout, values, library, flowToken).ConfigureAwait(false);
+                called = last ?? called;
+                summary = each.Summary;
+                if (quiet)
+                    return Done(StepResult.Cancelled, attempt, null);
+                if (flowToken.IsCancellationRequested && !each.IsDone)
+                    return Done(StepResult.Cancelled, attempt, error ?? "Cancelled.");
+            }
+            else if (waits)
             {
                 // Rounds (T27.6, D-151): each call has the step's time limit; the last round decides the step and its values stand.
                 var round = 0;
@@ -410,6 +430,8 @@ public sealed class FlowRunner
                     Trigger = scope.Trigger,
                     WantsValue = name => values.Wants(node.Id, name),
                     WantsLongValue = name => values.IsLong(node.Id, name),
+                    ReadsPrivate = name => written.With.TryGetValue(name, out var set) && set is ScalarParam { Text: var from }
+                        && (ReadsSensitive(values, [from]) || StepValues.UsesSensitive(flow, [from], _catalog, CalledFlows)),
                     Variables = node.Step == ProviderCatalog.PowerShellId ? StepValues.Variables(flow, node.Id, values, library, _catalog, CalledFlows) : null,
                     RunNested = Flows is null ? null : (target, token) => NestedAsync(scope, flow, node, target, c => called = c, token),
                 };
@@ -427,6 +449,8 @@ public sealed class FlowRunner
                         GiveReports(values, written, node, descriptor);
                     GiveValues(values, node.Id, descriptor, context, error is null);
                     MarkSensitiveReads(values, written);
+                    foreach (var name in context.PrivateValues)
+                        values.MarkSensitive(node.Id, name);
                 }
                 if (!DryRun && answer is not null && (values.IsMarkedSensitive(node.Id, Prompts.AnswerValue)
                     || StepValues.Find(flow, written, descriptor, Prompts.AnswerValue, CalledFlows, _catalog)?.Sensitive == true))
@@ -495,11 +519,12 @@ public sealed class FlowRunner
             out missing, descriptor);
         // A dry flow.run passing such a value: the called flow can't check a key nobody knows yet, so it dry-runs with that
         // input's default instead (the validator already checked the reference).
+        static bool Unknown(ParamValue v) => PickResults.StepIn(v) is not null || v is ScalarParam { Text: var t } && FlowEach.IsWholeItem(t); // an item (D-180) neither
         if (missing is null && resolved.Step == ProviderCatalog.RunFlowId
             && resolved.With.TryGetValue(FlowInputs.Param, out var given) && given is MapParam map
-            && map.Entries.Values.Any(v => PickResults.StepIn(v) is not null))
+            && map.Entries.Values.Any(Unknown))
         {
-            var kept = new MapParam(new(map.Entries.Where(e => PickResults.StepIn(e.Value) is null)));
+            var kept = new MapParam(new(map.Entries.Where(e => !Unknown(e.Value))));
             resolved = resolved with
             {
                 With = new(resolved.With.Select(e => KeyValuePair.Create(e.Key, e.Key == FlowInputs.Param ? kept : e.Value))),
@@ -605,21 +630,32 @@ public sealed class FlowRunner
     /// <param name="values">The caller's values: text inputs are filled from them, and a <c>flow.run</c> gives the called
     /// flow's outputs into them (T23.7). Null for a menu's call.</param>
     /// <param name="callerLibrary">The library the caller was validated with, for device names in filled text.</param>
+    /// <param name="each">For each (D-180): the item this call is for; the outputs then go to it, not into <paramref name="values"/>.</param>
     private async Task<CallTry> CallAsync(RunScope scope, Flow caller, StepNode node, string target,
         IReadOnlyDictionary<string, string> inputs, TimeSpan timeout, CancellationToken flowToken,
-        RunValues? values = null, Library? callerLibrary = null)
+        RunValues? values = null, Library? callerLibrary = null, EachItem? each = null)
     {
         var resolved = Flows!.Resolve(target);
         if (FlowCalls.Guard(scope.Chain, target, resolved.Name) is { } loop)
             return new(loop, null, false);
         if (resolved.Flow is not { } flow)
             return new(resolved.Refusal, null, false);
+        var itemIn = each is null ? [] : inputs.Where(i => FlowEach.Uses(i.Value)).Select(i => i.Key).ToList();
+        if (each is not null)
+        {
+            inputs = FlowEach.Pass(inputs, flow, resolved.Library, each.Text, out var noItem);
+            if (noItem is not null)
+                return new(noItem, null, false);
+        }
         // The caller's own $names are already resolved (RunCoreAsync).
         if (FlowInputs.Check(flow, resolved.Library, inputs, caller.Name) is { } missing)
             return new(missing, null, false);
         HashSet<string>? sensitive = null;
         if (values is not null && callerLibrary is not null)
             inputs = FillTexts(caller, node, flow, inputs, values, callerLibrary, out sensitive);
+        // One line of a private list is private too, though it isn't the whole value.
+        if (each is { Private: true })
+            (sensitive ??= new(StringComparer.Ordinal)).UnionWith(itemIn.Where(n => flow.Inputs[n].IsText));
         CancellationTokenSource timeoutCancel;
         try
         {
@@ -649,6 +685,11 @@ public sealed class FlowRunner
             // What the called flow gives back (T23.7); an output it no longer has stays missing: the fallback, else empty.
             foreach (var (name, text) in result.Outputs)
             {
+                if (each is not null)
+                {
+                    each.Outputs.Add((name, text, result.SensitiveOutputs.Contains(name)));
+                    continue;
+                }
                 values.SetText(node.Id, name, text);
                 if (result.SensitiveOutputs.Contains(name))
                     values.MarkSensitive(node.Id, name); // stays hidden in the caller's errors and summaries (D-014)
@@ -663,6 +704,110 @@ public sealed class FlowRunner
             _ when timeoutCancel.IsCancellationRequested => new($"{flow.Name} didn't finish in {Duration.Format(timeout)}.", called, false),
             _ => new(null, called, true), // ended quietly from inside (a menu with nothing picked, D-054)
         };
+    }
+
+    /// <summary>One item of a For each, and what the flow gave back for it.</summary>
+    private sealed class EachItem(string text, bool isPrivate, string label)
+    {
+        public string Text => text;
+        public bool Private => isPrivate;
+
+        /// <summary>What messages call it: the item, or "item 3" when it may be private (D-014).</summary>
+        public string Label => label;
+        public bool Worked { get; set; }
+
+        /// <summary>Why it didn't work, last time; null = it worked or wasn't reached.</summary>
+        public string? Error { get; set; }
+        public List<(string Name, string Text, bool Sensitive)> Outputs { get; } = [];
+    }
+
+    /// <summary>A step's For each (D-180), across its tries.</summary>
+    private sealed class EachRun(IReadOnlyList<string> items, string stopAt, TimeSpan pause, bool isPrivate)
+    {
+        /// <summary>Failures an error names one by one; the rest are counted.</summary>
+        private const int MaxNamed = 3;
+
+        public IReadOnlyList<EachItem> Items { get; } = [.. items.Select((t, i) => new EachItem(t, isPrivate, isPrivate ? $"item {i + 1}" : RunValues.Cut(t, 80)))];
+        public string StopAt => stopAt;
+        public TimeSpan Pause => pause;
+        public bool Private => isPrivate;
+        public string? Summary { get; private set; }
+
+        public bool IsDone => stopAt == FlowEach.AtSuccess ? Items.Any(i => i.Worked) : Items.All(i => i.Worked);
+
+        /// <summary>Sets <see cref="Summary"/>; returns why the step fails, or null.</summary>
+        public string? Finish(bool cancelled)
+        {
+            var (count, worked, failed) = (Items.Count, Items.Count(i => i.Worked), Items.Where(i => i.Error is not null).ToList());
+            if (count == 0)
+            {
+                Summary = "Nothing in the list";
+                return null;
+            }
+            Summary = cancelled ? $"Stopped after {worked + failed.Count} of {count}"
+                : stopAt == FlowEach.AtSuccess && worked > 0 ? $"Worked with {Items.First(i => i.Worked).Label}"
+                : worked == count ? count == 1 ? "Ran for 1 item" : $"Ran for {count} items"
+                : $"{worked} of {count} worked";
+            if (IsDone || failed.Count == 0)
+                return cancelled ? "Cancelled." : null;
+            var named = string.Join(" ", failed.Take(MaxNamed).Select(i => $"{i.Label}: {i.Error}"));
+            var more = failed.Count > MaxNamed ? $" And {failed.Count - MaxNamed} more." : "";
+            return stopAt switch
+            {
+                _ when count == 1 => named,
+                FlowEach.AtFailure => $"Stopped at {named}",
+                FlowEach.AtSuccess => $"None of the {count} worked. {named}{more}",
+                _ => $"{failed.Count} of {count} didn't work. {named}{more}",
+            };
+        }
+    }
+
+    /// <summary>
+    /// The items of a For each that haven't worked yet, one after the other (D-180): each a nested call with the step's time limit. Gives the
+    /// called flow's outputs as lists (one line per item that gave one) and which items worked. A menu closed inside ends the step's flow, as in any call.
+    /// </summary>
+    private async Task<CallTry> RunItemsAsync(EachRun each, RunScope scope, Flow flow, StepNode node, TimeSpan timeout, RunValues values, Library library,
+        CancellationToken flowToken)
+    {
+        CalledRun? called = null, failed = null;
+        var first = true;
+        foreach (var item in each.Items.Where(i => !i.Worked).ToList())
+        {
+            try
+            {
+                if (!first && each.Pause > TimeSpan.Zero)
+                    await Task.Delay(each.Pause, _time, flowToken).ConfigureAwait(false);
+                flowToken.ThrowIfCancellationRequested(); // no further item starts
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            first = false;
+            item.Outputs.Clear();
+            var call = await CallAsync(scope, flow, node, ConfigValidator.CalledFlow(node) ?? "", FlowInputs.Given(node), timeout, flowToken, values, library, item)
+                .ConfigureAwait(false);
+            called = call.Called ?? called;
+            if (call.Quiet)
+                return new(null, called, true);
+            (item.Worked, item.Error) = (call.Error is null, call.Error);
+            if (!item.Worked)
+                failed ??= call.Called;
+            if (each.StopAt == (item.Worked ? FlowEach.AtSuccess : FlowEach.AtFailure))
+                break;
+        }
+        void Give(string name, IEnumerable<string> lines, bool sensitive)
+        {
+            values.SetText(node.Id, name, string.Join('\n', lines.Select(l => l.ReplaceLineEndings(" ").Trim()).Where(l => l.Length > 0)));
+            if (sensitive)
+                values.MarkSensitive(node.Id, name);
+        }
+        Give(FlowEach.WorkedValue, each.Items.Where(i => i.Worked).Select(i => i.Text), each.Private);
+        Give(FlowEach.FailedValue, each.Items.Where(i => i.Error is not null).Select(i => i.Text), each.Private);
+        foreach (var output in each.Items.SelectMany(i => i.Outputs).GroupBy(o => o.Name)) // after ours: the flow's own name wins
+            Give(output.Key, output.Select(o => o.Text), output.Any(o => o.Sensitive));
+        var error = each.Finish(flowToken.IsCancellationRequested && !each.IsDone);
+        return new(error, error is null ? called : failed ?? called, false); // Runs opens a run that explains the error
     }
 
     /// <summary>

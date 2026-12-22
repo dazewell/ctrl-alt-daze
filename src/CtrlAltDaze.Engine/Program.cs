@@ -5,6 +5,7 @@ using CtrlAltDaze.Engine.Diagnostics;
 using CtrlAltDaze.Engine.Lifecycle;
 using CtrlAltDaze.Ipc;
 using CtrlAltDaze.Providers;
+using CtrlAltDaze.Providers.Basic;
 using CtrlAltDaze.Runtime.Lifecycle;
 using Windows.Win32;
 
@@ -70,13 +71,21 @@ public static class Program
 
         var paths = EnginePaths.Default(ConfigPathOf(arguments));
         Log.Info($"engine: config {paths.Config}");
-        using var host = new EngineHost(paths, notifier => BuiltInProviders.Create(TimeProvider.System, notifier), BuiltInProviders.Devices(), BuiltInProviders.Probes());
+        using var host = new EngineHost(paths, notifier => BuiltInProviders.Create(TimeProvider.System, notifier, new KeptFile(paths.Kept, LogKept)), BuiltInProviders.Devices(), BuiltInProviders.Probes());
         using var updates = installed
             ? new UpdateCheck(Path.Combine(AppContext.BaseDirectory, "cad.exe"), TimeProvider.System, host.OfferMajorUpdate)
             : null;
         host.Run(arguments.RunFlowId, arguments.RunInputs);
         Log.Info("engine: exit");
         return 0;
+    }
+
+    private static void LogKept(string message, Exception? e)
+    {
+        if (e is null)
+            Log.Info(message);
+        else
+            Log.Error(message, e);
     }
 
     private static string? StopOldEngine()
