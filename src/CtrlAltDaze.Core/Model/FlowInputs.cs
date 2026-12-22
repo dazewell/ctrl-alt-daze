@@ -47,12 +47,7 @@ public static class FlowInputs
             value is MapParam map && param == Param && step.Step == Catalog.ProviderCatalog.RunFlowId
                 ? new MapParam(new(map.Entries.Select(e => KeyValuePair.Create(e.Key, Passed(e.Value)))))
                 : Resolve(value);
-        return flow with
-        {
-            Nodes = [.. flow.Nodes.Select(n => n is StepNode step
-                ? step with { With = new(step.With.Select(e => KeyValuePair.Create(e.Key, Setting(step, e.Key, e.Value)))) }
-                : n)],
-        };
+        return FlowChecks.Map(flow, step => step with { With = new(step.With.Select(e => KeyValuePair.Create(e.Key, Setting(step, e.Key, e.Value)))) });
     }
 
     /// <summary>
@@ -112,7 +107,7 @@ public static class FlowInputs
     public static bool IsUsed(Flow flow, string name)
     {
         ArgumentNullException.ThrowIfNull(flow);
-        return flow.Nodes.OfType<StepNode>().Any(s => s.With.Any(e => NameIn(e.Value) == name
+        return FlowChecks.Steps(flow).Any(s => s.With.Any(e => NameIn(e.Value) == name
             || e.Key == Param && e.Value is MapParam map && map.Entries.Values.Any(v => NameIn(v) == name)))
             || flow.Inputs.TryGetValue(name, out var input) && input.IsText && TextUses(flow, name);
     }
@@ -142,17 +137,12 @@ public static class FlowInputs
             string? Written(ValueRef r) => r.Source == ValueSource.Input && r.Name == name ? StepValues.Escape(input.Default) : null;
             flow = StepValues.RewriteRefs(flow, (_, r) => Written(r), inOutputs: Written); // a call's text inputs too
         }
-        return flow with
+        return FlowChecks.Map(flow, step => step with
         {
-            Nodes = [.. flow.Nodes.Select(n => n is StepNode step && IsUsed(flow with { Nodes = [step] }, name)
-                ? step with
-                {
-                    With = new(step.With.Select(e => KeyValuePair.Create(e.Key, e.Key == Param && e.Value is MapParam map
-                        ? new MapParam(new(map.Entries.Select(m => KeyValuePair.Create(m.Key, Resolve(m.Value)))))
-                        : Resolve(e.Value)))),
-                }
-                : n)],
-        };
+            With = new(step.With.Select(e => KeyValuePair.Create(e.Key, e.Key == Param && e.Value is MapParam map
+                ? new MapParam(new(map.Entries.Select(m => KeyValuePair.Create(m.Key, Resolve(m.Value)))))
+                : Resolve(e.Value)))),
+        });
     }
 
     /// <summary>A new input's name from its kind ("audio", "bluetooth-2"), unique in the flow.</summary>

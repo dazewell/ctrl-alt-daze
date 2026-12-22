@@ -37,20 +37,27 @@ public sealed partial class InspectorViewModel
         WayIndex = _family is null || way is null ? -1 : _family.Variants.ToList().IndexOf(way);
         OnPropertyChanged(nameof(WayIndex)); // new items clear a ComboBox's selection
 
+        Show(ShownFields, Fields, step);
+        HasFields = ShownFields.Count > 0;
+    }
+
+    /// <summary>Makes <paramref name="list"/> the settings that matter with <paramref name="step"/>'s values as they are.</summary>
+    internal static void Show(ObservableCollection<ParamFieldViewModel> list, IEnumerable<ParamFieldViewModel> fields, StepNode? step)
+    {
         var descriptor = step is null ? null : ProviderCatalog.Find(step.Step);
+        var chosen = step is null ? null : StepFamilies.VariantOf(step)?.Param;
         List<ParamFieldViewModel> shown = step is null || descriptor is null ? []
-            : [.. Fields.Where(f => f.Name != way?.Param && !f.IsAnswers && descriptor.Shows(f.Spec, step.With))];
-        for (var i = ShownFields.Count - 1; i >= 0; i--)
+            : [.. fields.Where(f => f.Name != chosen && !f.IsAnswers && descriptor.Shows(f.Spec, step.With))];
+        for (var i = list.Count - 1; i >= 0; i--)
         {
-            if (!shown.Contains(ShownFields[i]))
-                ShownFields.RemoveAt(i);
+            if (!shown.Contains(list[i]))
+                list.RemoveAt(i);
         }
         for (var i = 0; i < shown.Count; i++) // what stays is not touched, so a box being typed in keeps its focus
         {
-            if (i >= ShownFields.Count || ShownFields[i] != shown[i])
-                ShownFields.Insert(i, shown[i]);
+            if (i >= list.Count || list[i] != shown[i])
+                list.Insert(i, shown[i]);
         }
-        HasFields = ShownFields.Count > 0;
     }
 
     partial void OnWayIndexChanged(int value)

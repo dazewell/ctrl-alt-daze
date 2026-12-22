@@ -27,6 +27,9 @@ public sealed partial class ParamFieldViewModel : ObservableObject
 
     public ParamSpec Spec { get; }
 
+    /// <summary>Writes <paramref name="value"/> where this field's step is: the selected one, or a condition.</summary>
+    internal void Write(ParamValue? value) => _write(this, value);
+
     public string Name => Spec.Name;
 
     public ParamKind Kind => Spec.Kind;

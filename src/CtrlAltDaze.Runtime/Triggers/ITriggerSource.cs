@@ -40,16 +40,3 @@ public interface ITriggerSource : IDisposable
     /// <summary>Releases everything <see cref="Load"/> took; <see cref="Load"/> may be called again.</summary>
     void Unload();
 }
-
-/// <summary>
-/// A machine condition a trigger's <c>only</c> names ("onBattery"), read when the trigger fires and only then (D-081
-/// style: read-only, nothing resident).
-/// </summary>
-public interface ITriggerCondition
-{
-    /// <summary>The id from <c>TriggerText.Conditions</c>.</summary>
-    string Id { get; }
-
-    /// <summary>Throw when the answer is unknown: the trigger then fires anyway.</summary>
-    Task<bool> HoldsAsync(CancellationToken cancellationToken);
-}

@@ -19,7 +19,8 @@ public static class ProviderCatalog
     private static readonly TimeSpan Short = TimeSpan.FromSeconds(10);
 
     /// <summary>The "Wait until" recipe in the check steps' help (T18.5, D-081).</summary>
-    private const string WaitUntilHelp = "Fails when it isn't. To wait until it is, set Try again and Wait between tries.";
+    /// <summary>For a check that is a step of its own; as an "Only if" condition (D-175) it neither fails nor waits.</summary>
+    public const string WaitUntilHelp = "Fails when it isn't. To wait until it is, set Try again and Wait between tries.";
 
     /// <summary>D-161: off applies the screens without Windows saving them, so a restart comes back to the saved ones.</summary>
     private static readonly ParamSpec Remember = new("remember", ParamKind.Boolean, "Keep after a restart")

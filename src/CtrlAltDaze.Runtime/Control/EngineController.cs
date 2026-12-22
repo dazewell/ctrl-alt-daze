@@ -117,7 +117,18 @@ public sealed class EngineController(Func<ConfigSnapshot> config, FlowLauncher l
     public Task<RunResult?> TriggerAsync(string flowId, string trigger) => GuardedAsync(flowId, trigger, byHand: true);
 
     /// <summary>A schedule's start (M20): "Only run if" always applies.</summary>
-    public Task<RunResult?> TriggerScheduledAsync(string flowId, string trigger) => GuardedAsync(flowId, trigger, byHand: false);
+    public Task<RunResult?> TriggerScheduledAsync(string flowId, Trigger trigger) => GuardedAsync(flowId, TriggerText.Describe(trigger), byHand: false, trigger);
+
+    /// <summary>"When Ctrl Alt Daze starts" (<see cref="EngineStartTrigger"/>): starts those flows; a flow that names it twice starts once.</summary>
+    public void TriggerEngineStart(IEnumerable<Flow> runnableFlows)
+    {
+        ArgumentNullException.ThrowIfNull(runnableFlows);
+        foreach (var flow in runnableFlows)
+        {
+            if (flow.Triggers.OfType<EngineStartTrigger>().FirstOrDefault() is { } start)
+                _ = TriggerScheduledAsync(flow.Id, start);
+        }
+    }
 
     /// <summary>Starts this version of the flow (the one the caller checked), not whatever the config holds now.</summary>
     public Task<RunResult?> TriggerAsync(FlowState state, string trigger) => TriggerAsync(state, state.FlowId, trigger, null);
@@ -126,20 +137,21 @@ public sealed class EngineController(Func<ConfigSnapshot> config, FlowLauncher l
     /// Reads "Only run if" first when it applies, then starts the version the config holds once the checks are done (they take
     /// time; a reload meanwhile wins). Held back = null, with the guard's log line and note.
     /// </summary>
-    private async Task<RunResult?> GuardedAsync(string flowId, string trigger, bool byHand)
+    private async Task<RunResult?> GuardedAsync(string flowId, string trigger, bool byHand, Trigger? by = null)
     {
         var state = config().Flows.FirstOrDefault(f => f.FlowId == flowId);
-        if (await HeldBackAsync(state, trigger, byHand, CancellationToken.None).ConfigureAwait(false) is not null)
+        if (await HeldBackAsync(state, trigger, byHand, CancellationToken.None, by).ConfigureAwait(false) is not null)
             return null;
-        if (state?.Running is { OnlyIf.Count: > 0 })
+        if (state?.Running is { OnlyIf.Count: > 0 } || by is { OnlyIf.Count: > 0 })
             state = config().Flows.FirstOrDefault(f => f.FlowId == flowId);
         return await TriggerAsync(state, flowId, trigger).ConfigureAwait(false);
     }
 
     /// <summary>The guard's answer for this start, null = start (no guard, nothing to read, or the checks hold).</summary>
-    private async Task<string?> HeldBackAsync(FlowState? state, string trigger, bool byHand, CancellationToken cancellationToken)
+    private async Task<string?> HeldBackAsync(FlowState? state, string trigger, bool byHand, CancellationToken cancellationToken, Trigger? by = null)
     {
-        if (Guard is not { } guard || state?.Running is not { Enabled: true } flow || !FlowGuard.Applies(flow, byHand))
+        if (Guard is not { } guard || state?.Running is not { Enabled: true } running
+            || FlowChecks.For(running, by) is var flow && !FlowGuard.Applies(flow, byHand))
             return null;
         return await guard.HeldBackAsync(StepDefaults.Apply(flow, state.Defaults), state.Library, trigger, cancellationToken).ConfigureAwait(false);
     }

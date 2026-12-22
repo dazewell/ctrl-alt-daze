@@ -12,7 +12,7 @@ public sealed class ScheduleSourceTests : IDisposable
 
     public void Dispose() => _clock.Dispose();
 
-    private ScheduleSource Source() => new(_clock, (id, text) => _fired.Add((id, text)), () => _paused, _log.Add);
+    private ScheduleSource Source() => new(_clock, (id, schedule) => _fired.Add((id, TriggerText.Describe(schedule))), () => _paused, _log.Add);
 
     private static Flow FlowWith(string id, params Trigger[] triggers) =>
         new(id, id, []) { Triggers = [.. triggers] };
@@ -25,7 +25,6 @@ public sealed class ScheduleSourceTests : IDisposable
     {
         using var source = Source();
         source.Apply([FlowWith("a",
-            At("22:30") with { Only = "onBattery" },
             new EveryTrigger(TimeSpan.FromHours(25)),
             new AtTrigger(new TimeOnly(22, 30), Days.None))]);
 

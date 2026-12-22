@@ -1,4 +1,5 @@
 using CtrlAltDaze.Core.Model;
+using CtrlAltDaze.Runtime.Providers;
 using CtrlAltDaze.Core.Runs;
 using CtrlAltDaze.Runtime.Control;
 using CtrlAltDaze.Runtime.Triggers;
@@ -20,7 +21,7 @@ public sealed class TriggerServiceTests : IDisposable
     private Library _library = Library.Empty;
     private readonly Dictionary<string, Flow> _known = [];
     private readonly List<string> _log = [];
-    private readonly FakeCondition _onBattery = new("onBattery");
+    private readonly OnBattery _onBattery = new();
     private bool _paused;
 
     public TriggerServiceTests()
@@ -62,15 +63,16 @@ public sealed class TriggerServiceTests : IDisposable
         }
     }
 
-    private sealed class FakeCondition(string id) : ITriggerCondition
+    /// <summary>The "Plugged in or on battery" check, asked for battery.</summary>
+    private sealed class OnBattery : IStepProvider
     {
         public bool Value;
         public bool Unknown;
 
-        public string Id => id;
+        public string Id => "power.source";
 
-        public Task<bool> HoldsAsync(CancellationToken cancellationToken) =>
-            Unknown ? throw new InvalidOperationException("unknown") : Task.FromResult(Value);
+        public Task ExecuteAsync(StepContext context, CancellationToken cancellationToken) =>
+            Unknown ? throw new InvalidOperationException("unknown") : Value ? Task.CompletedTask : throw new CheckNotMetException("The PC is plugged in.");
     }
 
     private sealed class FakeFlows(TriggerServiceTests owner) : IFlowStarter
@@ -86,15 +88,15 @@ public sealed class TriggerServiceTests : IDisposable
     }
 
     private TriggerService Service(TriggerOptions? options = null) =>
-        new([_session, _power, _network, _devices], _launcher, new FakeFlows(this), _time, () => _paused, [_onBattery], _log.Add, options);
+        new([_session, _power, _network, _devices], _launcher, new FakeFlows(this), _time, () => _paused, _log.Add, options) { Guard = new FlowGuard(new FlowRunner([_onBattery], TimeProvider.System), _log.Add) };
 
-    private Flow On(string id, string eventName, string? only = null, WhenRunning whenRunning = WhenRunning.Ignore, string? ssid = null, NetworkVia? via = null, string? device = null)
+    private Flow On(string id, string eventName, bool onBattery = false, WhenRunning whenRunning = WhenRunning.Ignore, string? ssid = null, NetworkVia? via = null, string? device = null)
     {
         var flow = Flow(Step("a")) with
         {
             Id = id,
             WhenRunning = whenRunning,
-            Triggers = [new EventTrigger(eventName) { Only = only, Ssid = ssid, Via = via, Device = device }],
+            Triggers = [new EventTrigger(eventName) { OnlyIf = onBattery ? [new StepNode("if1", "power.source")] : [], Ssid = ssid, Via = via, Device = device }],
         };
         _known[id] = flow;
         return flow;
@@ -136,7 +138,7 @@ public sealed class TriggerServiceTests : IDisposable
     public async Task ScreenAndAwayEventsStartFlowsAndLoadTheirSourceOnlyWhileSubscribed()
     {
         var screen = new FakeSource("display.off", "display.on", "session.away", "session.back");
-        using var service = new TriggerService([_session, screen], _launcher, new FakeFlows(this), _time, () => _paused, [_onBattery], _log.Add);
+        using var service = new TriggerService([_session, screen], _launcher, new FakeFlows(this), _time, () => _paused, _log.Add);
 
         service.Apply([On("f", "display.off")]);
         Assert.True(screen.Loaded);
@@ -219,7 +221,7 @@ public sealed class TriggerServiceTests : IDisposable
     [Fact]
     public async Task ABurstCountsOnce()
     {
-        using var service = Service(new TriggerOptions(TimeSpan.FromSeconds(2), TimeSpan.Zero, TimeSpan.FromSeconds(5)));
+        using var service = Service(new TriggerOptions(TimeSpan.FromSeconds(2), TimeSpan.Zero));
         service.Apply([On("f", "session.unlock")]);
 
         _session.Raise("session.unlock");
@@ -260,8 +262,8 @@ public sealed class TriggerServiceTests : IDisposable
     [Fact]
     public async Task AnEventThatStartedNothingDoesNotEatTheCooldown()
     {
-        using var service = Service(new TriggerOptions(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(5)));
-        service.Apply([On("f", "power.battery", only: "onBattery")]);
+        using var service = Service(new TriggerOptions(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)));
+        service.Apply([On("f", "power.battery", onBattery: true)]);
 
         _onBattery.Value = false;
         _power.Raise("power.battery");
@@ -279,7 +281,7 @@ public sealed class TriggerServiceTests : IDisposable
     [Fact]
     public async Task AnUnchangedReloadKeepsTheCooldown()
     {
-        using var service = Service(new TriggerOptions(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(5)));
+        using var service = Service(new TriggerOptions(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)));
         service.Apply([On("f", "session.unlock")]);
         _session.Raise("session.unlock");
         await _provider.Started("a");
@@ -296,7 +298,7 @@ public sealed class TriggerServiceTests : IDisposable
     [Fact]
     public async Task AReplacedTriggerAtTheSameIndexStartsWithoutACooldown()
     {
-        using var service = Service(new TriggerOptions(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(5)));
+        using var service = Service(new TriggerOptions(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)));
         service.Apply([On("f", "session.unlock")]);
         _session.Raise("session.unlock");
         await _provider.Started("a");
@@ -387,7 +389,7 @@ public sealed class TriggerServiceTests : IDisposable
     [Fact]
     public async Task ACooldownHoldsTheTriggerBack()
     {
-        using var service = Service(new TriggerOptions(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(5)));
+        using var service = Service(new TriggerOptions(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)));
         service.Apply([On("f", "session.unlock")]);
 
         _session.Raise("session.unlock");
@@ -422,14 +424,14 @@ public sealed class TriggerServiceTests : IDisposable
     [Fact]
     public async Task OnlyDecidesWhetherItStarts()
     {
-        using var service = Service(new TriggerOptions(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.FromSeconds(5)));
-        service.Apply([On("f", "session.unlock", only: "onBattery")]);
+        using var service = Service(new TriggerOptions(TimeSpan.Zero, TimeSpan.Zero));
+        service.Apply([On("f", "session.unlock", onBattery: true)]);
 
         _onBattery.Value = false;
         _session.Raise("session.unlock");
         await SettleAsync(service);
         Assert.Empty(_provider.Attempts);
-        Assert.Contains(_log, l => l.Contains("onBattery isn't true", StringComparison.Ordinal));
+        Assert.Contains(_log, l => l.Contains("Held back: The PC is plugged in.", StringComparison.Ordinal));
 
         _onBattery.Value = true;
         _session.Raise("session.unlock");
@@ -441,27 +443,13 @@ public sealed class TriggerServiceTests : IDisposable
     public async Task AnUnreadableConditionStartsAnyway()
     {
         using var service = Service();
-        service.Apply([On("f", "session.unlock", only: "onBattery")]);
+        service.Apply([On("f", "session.unlock", onBattery: true)]);
         _onBattery.Unknown = true;
 
         _session.Raise("session.unlock");
         await _provider.Started("a");
 
         Assert.Contains(_log, l => l.Contains("starting anyway", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task AnUnknownConditionSkipsTheTrigger()
-    {
-        using var service = Service();
-
-        service.Apply([On("f", "session.unlock", only: "onFire")]);
-        _session.Raise("session.unlock");
-        await SettleAsync(service);
-
-        Assert.False(_session.Loaded);
-        Assert.Empty(_provider.Attempts);
-        Assert.Contains(_log, l => l.Contains("onFire", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -482,7 +470,7 @@ public sealed class TriggerServiceTests : IDisposable
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _provider.On("a", (_, token) => gate.Task.WaitAsync(token));
-        using var service = Service(new TriggerOptions(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.FromSeconds(5)));
+        using var service = Service(new TriggerOptions(TimeSpan.Zero, TimeSpan.Zero));
         service.Apply([On("f", "session.unlock", whenRunning: WhenRunning.Ignore)]);
 
         _session.Raise("session.unlock");

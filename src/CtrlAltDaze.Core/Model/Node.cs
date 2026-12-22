@@ -59,6 +59,12 @@ public sealed record StepNode(string Id, string Step) : Node(Id)
     /// <summary>"Only if" (D-081): a <see cref="OnlyAlways"/> or a <c>ConditionSpec.Id</c> of the step type. Null = absent = always.</summary>
     public string? Only { get; init; }
 
+    /// <summary>
+    /// "Only if" with any check (D-175): all must hold, read once right before the step; else it is skipped and the flow carries on, as with
+    /// <see cref="Only"/>. The checks may use what earlier steps gave. A check that can't answer lets the step run (D-081).
+    /// </summary>
+    public ValueList<StepNode> OnlyIf { get; init; } = [];
+
     /// <summary>False = turned off (<c>enabled: false</c>, T25.4): the step does nothing and counts as done; its success
     /// and "always" links fire, its failure links never do, and it gives no values.</summary>
     public bool Enabled { get; init; } = true;

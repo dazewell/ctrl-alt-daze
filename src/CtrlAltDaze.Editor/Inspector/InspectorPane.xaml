@@ -321,6 +321,50 @@
                                 </Grid>
                             </StackPanel>
                         </DataTemplate>
+        <!-- "Only if" (D-175): the one list of conditions, the same on a step, an event and the flow. -->
+        <DataTemplate x:Key="ConditionsTemplate" x:DataType="vmi:ConditionsViewModel">
+            <StackPanel Spacing="8">
+                <ItemsControl ItemsSource="{x:Bind Rows}" IsTabStop="False" AutomationProperties.Name="Conditions" Visibility="{x:Bind HasRows, Mode=OneWay}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="16" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vmi:ConditionRowViewModel">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox ItemsSource="{x:Bind Ways}" SelectedIndex="{x:Bind WayIndex, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                                              AutomationProperties.Name="{x:Bind PickerName}" />
+                                    <Button Grid.Column="1" Command="{x:Bind RemoveCommand}" Style="{StaticResource SubtleIconButton}"
+                                            AutomationProperties.Name="{x:Bind RemoveName}" ToolTipService.ToolTip="Remove">
+                                        <FontIcon Glyph="&#xE711;" FontSize="14" />
+                                    </Button>
+                                </Grid>
+                                <ItemsControl ItemsSource="{x:Bind ShownFields}" ItemTemplate="{StaticResource ParamFieldTemplate}" IsTabStop="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="8" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                                <TextBlock Text="{x:Bind Problem, Mode=OneWay}" Visibility="{x:Bind HasProblem, Mode=OneWay}" Style="{StaticResource FieldError}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{x:Bind Problem, Mode=OneWay}" Visibility="{x:Bind HasProblem, Mode=OneWay}" Style="{StaticResource FieldError}" />
+                <DropDownButton Content="Add a condition" Tag="{x:Bind}" IsEnabled="{x:Bind CanAdd, Mode=OneWay}">
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="OnConditionMenuOpening" />
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+            </StackPanel>
+        </DataTemplate>
     </UserControl.Resources>
 
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
@@ -495,13 +539,17 @@
                         </StackPanel>
                     </Expander.Header>
                 <StackPanel Spacing="24">
-                <!-- Only if (D-081): the choices come from the step type's conditions; not shown when it has none. -->
+                <!-- Only if: the step type's own choices (D-081; not shown when it has none), then any other check (D-175). -->
+                <StackPanel Visibility="{x:Bind ViewModel.IsStep, Mode=OneWay}" Spacing="8">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Only if" Style="{StaticResource PanelSection}" />
+                    <TextBlock Text="Otherwise this step is skipped and the flow carries on." Style="{StaticResource SettingsCardDescription}" />
+                </StackPanel>
                 <StackPanel Visibility="{x:Bind ViewModel.HasOnlyIf, Mode=OneWay}" Spacing="4" motion:Motion.Animate="True"
                             Opacity="{x:Bind local:InspectorPane.DimStep(ViewModel.IsStep, ViewModel.OnlyIfIsSet), Mode=OneWay}">
-                    <ComboBox x:Name="OnlyIfBox" Header="Only if" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.OnlyIfOptions, Mode=OneWay}"
+                    <ComboBox x:Name="OnlyIfBox" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.OnlyIfOptions, Mode=OneWay}"
                               SelectedIndex="{x:Bind ViewModel.OnlyIfIndex, Mode=TwoWay}" AutomationProperties.Name="Only if"
                               IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" />
-                    <TextBlock Text="Otherwise this step is skipped and the flow carries on." Style="{StaticResource SettingsCardDescription}" />
                     <TextBlock Text="Default" Style="{StaticResource SettingsCardDescription}"
                                Visibility="{x:Bind local:InspectorPane.ShowDefault(ViewModel.IsStep, ViewModel.OnlyIfIsSet), Mode=OneWay}" />
                     <HyperlinkButton Command="{x:Bind ViewModel.ResetOnlyIfCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ResetOnlyIfTip, Mode=OneWay}"
@@ -512,6 +560,9 @@
                             <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                         </StackPanel>
                     </HyperlinkButton>
+                </StackPanel>
+                <ContentControl Content="{x:Bind ViewModel.StepConditions, Mode=OneWay}" ContentTemplate="{StaticResource ConditionsTemplate}"
+                                IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
                 </StackPanel>
 
                 <StackPanel Spacing="8">
@@ -968,8 +1019,6 @@
                                                  AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="Event query" />
                                         <ComboBox ItemsSource="{x:Bind FlowNames}" SelectedIndex="{x:Bind FlowChoice, Mode=TwoWay}"
                                                   Visibility="{x:Bind IsFlowEvent}" HorizontalAlignment="Stretch" Header="Which flow" AutomationProperties.Name="Which flow" />
-                                        <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.OnlyNames}" SelectedIndex="{x:Bind OnlyIndex, Mode=TwoWay}"
-                                                  HorizontalAlignment="Stretch" Header="Run it" AutomationProperties.Name="Run it" />
                                     </StackPanel>
 
                                     <!-- Missed runs are chosen per schedule when it is created (D-107). -->
@@ -979,6 +1028,11 @@
                                         <NumberBox Value="{x:Bind GraceMinutes, Mode=TwoWay}" Minimum="0" Maximum="1440" SpinButtonPlacementMode="Compact"
                                                    Header="Run it only if it is no more than this many minutes late" Visibility="{x:Bind ShowGrace, Mode=OneWay}"
                                                    AutomationProperties.Name="Minutes late" />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="Only if" Style="{StaticResource BodyTextBlockStyle}" />
+                                        <ContentControl Content="{x:Bind Conditions}" ContentTemplate="{StaticResource ConditionsTemplate}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
                                     </StackPanel>
 
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -1013,6 +1067,18 @@
                         </StackPanel>
                     </Expander.Header>
               <StackPanel Spacing="24">
+              <!-- Only run if (D-150, D-175): the flow's conditions, asked before it starts by itself. -->
+              <StackPanel Spacing="8">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Only run if" Style="{StaticResource PanelSection}" />
+                    <TextBlock Text="Asked each time a schedule or an event would start it. If one isn't so, it doesn't start." Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                </StackPanel>
+                <ContentControl Content="{x:Bind ViewModel.FlowConditions, Mode=OneWay}" ContentTemplate="{StaticResource ConditionsTemplate}"
+                                IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+                <CheckBox Content="Also when I start it myself" IsChecked="{x:Bind ViewModel.FlowOnlyIfByHand, Mode=TwoWay}"
+                          IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Visibility="{x:Bind ViewModel.FlowConditions.HasRows, Mode=OneWay}" />
+              </StackPanel>
+
               <!-- D-049, UX §5.4: "Shortcut" alone is a hotkey; the .lnk is always the desktop shortcut. -->
               <StackPanel Spacing="8">
                 <StackPanel Spacing="4">

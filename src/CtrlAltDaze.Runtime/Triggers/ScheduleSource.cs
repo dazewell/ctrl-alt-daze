@@ -12,7 +12,7 @@ namespace CtrlAltDaze.Runtime.Triggers;
 /// <param name="fire">Starts the flow (flow id, history text); the caller observes the task.</param>
 /// <param name="paused">Pause silences schedules too (they are skipped, not queued).</param>
 /// <param name="log">One line per skipped or disabled schedule.</param>
-public sealed class ScheduleSource(TimeProvider time, Action<string, string> fire, Func<bool> paused, Action<string> log) : IDisposable
+public sealed class ScheduleSource(TimeProvider time, Action<string, ScheduleTrigger> fire, Func<bool> paused, Action<string> log) : IDisposable
 {
     /// <summary>The grace of a rule that sets none.</summary>
     public static readonly TimeSpan DefaultGrace = TimeSpan.FromMinutes(10);
@@ -90,7 +90,7 @@ public sealed class ScheduleSource(TimeProvider time, Action<string, string> fir
 
     private void Tick()
     {
-        List<(string FlowId, string Text)> due = [];
+        List<(string FlowId, ScheduleTrigger Schedule)> due = [];
         var now = time.GetUtcNow();
         lock (_lock)
         {
@@ -130,17 +130,17 @@ public sealed class ScheduleSource(TimeProvider time, Action<string, string> fir
                 else if (late > (rule.Trigger.IfMissed == IfMissed.Skip ? Tolerance : grace + Tolerance))
                     log($"schedule: {rule.FlowName} ({text}) Skipped: the PC was asleep");
                 else
-                    due.Add((rule.FlowId, text));
+                    due.Add((rule.FlowId, rule.Trigger));
                 rule.Cursor = now;
                 Compute(rule, now);
             }
             ArmLocked(now);
         }
-        foreach (var (flowId, text) in due)
+        foreach (var (flowId, schedule) in due)
         {
             try
             {
-                fire(flowId, text);
+                fire(flowId, schedule);
             }
 #pragma warning disable CA1031 // fail-soft: one flow failing to start must not block the others
             catch (Exception e)

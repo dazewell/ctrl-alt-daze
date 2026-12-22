@@ -391,7 +391,7 @@ public static class StepValues
             return "missing";
         StepDefault? typeDefault = defaults is { } d && d.TryGetValue(producer.Step, out var found) ? found : null;
         var policy = producer.OnFailure ?? typeDefault?.OnFailure ?? FailurePolicy.Stop;
-        var only = (producer.Only ?? typeDefault?.Only) is { } o && o != StepNode.OnlyAlways;
+        var only = producer.OnlyIf.Count > 0 || (producer.Only ?? typeDefault?.Only) is { } o && o != StepNode.OnlyAlways;
         var card = flow.Nodes.OfType<GroupNode>().FirstOrDefault(c => c.Members.Contains(producerId));
         var cardIgnores = card?.OnFailure == FailurePolicy.Ignore;
 
@@ -702,7 +702,7 @@ public static class StepValues
         ArgumentNullException.ThrowIfNull(flow);
         catalog ??= ProviderCatalog.All;
         var uses = new List<Use>();
-        foreach (var step in flow.Nodes.OfType<StepNode>())
+        foreach (var step in FlowChecks.Steps(flow))
         {
             if (Descriptor(catalog, step) is not { } descriptor)
                 continue;
@@ -749,15 +749,10 @@ public static class StepValues
     {
         ArgumentNullException.ThrowIfNull(flow);
         catalog ??= ProviderCatalog.All;
-        var nodes = new List<Node>(flow.Nodes.Count);
-        var any = false;
-        foreach (var node in flow.Nodes)
+        StepNode Rewritten(StepNode step)
         {
-            if (node is not StepNode step || Descriptor(catalog, step) is not { } descriptor)
-            {
-                nodes.Add(node);
-                continue;
-            }
+            if (Descriptor(catalog, step) is not { } descriptor)
+                return step;
             Dictionary<string, ParamValue>? changed = null;
             foreach (var (name, setting) in step.With)
             {
@@ -785,20 +780,22 @@ public static class StepValues
                 if (!ReferenceEquals(next, setting))
                     (changed ??= new(step.With, StringComparer.Ordinal))[name] = next;
             }
-            if (changed is null)
-            {
-                nodes.Add(node);
-                continue;
-            }
-            any = true;
-            nodes.Add(step with { With = new(changed) });
+            return changed is null ? step : step with { With = new(changed) };
         }
+        // A step's checks are asked about as the step itself, so an edit of one step (a paste) reaches them.
+        var next = flow with
+        {
+            Nodes = [.. flow.Nodes.Select(n => n is not StepNode step ? n
+                : step.OnlyIf.Count == 0 ? Rewritten(step)
+                : Rewritten(step) with { OnlyIf = [.. step.OnlyIf.Select(c => Rewritten(c with { Id = step.Id }) with { Id = c.Id })] })],
+            Triggers = [.. flow.Triggers.Select(t => t.OnlyIf.Count == 0 ? t : t with { OnlyIf = [.. t.OnlyIf.Select(Rewritten)] })],
+            OnlyIf = [.. flow.OnlyIf.Select(Rewritten)],
+        };
         var outputs = flow.Outputs;
         if (inOutputs is not null && flow.Outputs.Any(o => !ReferenceEquals(Rewrite(o.Value, inOutputs), o.Value)))
             outputs = new(flow.Outputs.Select(o => KeyValuePair.Create(o.Key, Rewrite(o.Value, inOutputs))));
-        if (!any && outputs.Equals(flow.Outputs))
-            return flow;
-        return flow with { Nodes = any ? [.. nodes] : flow.Nodes, Outputs = outputs };
+        next = next with { Outputs = outputs };
+        return next.Equals(flow) ? flow : next;
     }
 
     /// <summary>
@@ -827,7 +824,7 @@ public static class StepValues
         ArgumentNullException.ThrowIfNull(flow);
         catalog ??= ProviderCatalog.All;
         var wanted = new HashSet<(string Step, string Value)>();
-        foreach (var step in flow.Nodes.OfType<StepNode>())
+        foreach (var step in FlowChecks.Steps(flow))
         {
             var descriptor = Descriptor(catalog, step);
             foreach (var (name, setting) in step.With)

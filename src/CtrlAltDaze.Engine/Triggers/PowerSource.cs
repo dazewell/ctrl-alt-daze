@@ -296,30 +296,3 @@ internal sealed unsafe partial class ResumeMonitor : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool UnregisterPowerSettingNotification(nint handle);
 }
-
-/// <summary><c>only: onBattery</c> / <c>onAC</c>: <c>GetSystemPowerStatus</c> when the trigger fires, nothing resident.</summary>
-internal sealed partial class PowerCondition(string id, bool wantBattery) : ITriggerCondition
-{
-    [StructLayout(LayoutKind.Sequential)]
-    private struct PowerStatus
-    {
-        public byte AcLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag;
-        public int BatteryLifeTime, BatteryFullLifeTime;
-    }
-
-    public string Id => id;
-
-    public static IReadOnlyList<ITriggerCondition> All() => [new PowerCondition("onBattery", true), new PowerCondition("onAC", false)];
-
-    public Task<bool> HoldsAsync(CancellationToken cancellationToken)
-    {
-        if (!GetSystemPowerStatus(out var status) || status.AcLineStatus == 255)
-            throw new InvalidOperationException("The power source isn't known.");
-        var onBattery = status.AcLineStatus == 0;
-        return Task.FromResult(onBattery == wantBattery);
-    }
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetSystemPowerStatus(out PowerStatus status);
-}

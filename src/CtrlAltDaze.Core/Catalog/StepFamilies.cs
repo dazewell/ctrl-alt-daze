@@ -10,6 +10,9 @@ public sealed record StepVariant(string Step, string Label)
 
     /// <summary>The value <see cref="Param"/> has in this variant.</summary>
     public string? Value { get; init; }
+
+    /// <summary>Its last choice reads on its own ("On battery"), so a one-line summary leaves the label out.</summary>
+    public bool SaysAll { get; init; }
 }
 
 /// <summary>
@@ -56,13 +59,13 @@ public static class StepFamilies
         new("network.wifi", "Wi-Fi"),
         new("network.cable", "The network cable"),
         new("network.vpn", "A VPN"),
-        new("network.metered", "A metered connection"),
+        new("network.metered", "A metered connection") { SaysAll = true },
         new(ProviderCatalog.ReachId, "An address answers"),
-        new("power.source", "Plugged in or on battery"),
+        new("power.source", "Plugged in or on battery") { SaysAll = true },
         new("power.battery", "The battery level"),
         new("time.check", "The time and day"),
         new("pc.idle", "How long nobody used the PC"),
-        new("pc.locked", "The PC is locked"),
+        new("pc.locked", "The PC is locked") { SaysAll = true },
         new("pc.lockKey", "A lock key"),
         new("flag.check", "A flag"),
     ])

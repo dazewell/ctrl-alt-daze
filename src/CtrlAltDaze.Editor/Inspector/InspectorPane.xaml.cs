@@ -47,6 +47,21 @@ public sealed partial class InspectorPane : UserControl
         }
     }
 
+    /// <summary>"Add a condition" (D-175): what to check, for the list the button stands under.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "XAML wires it on the instance")]
+    private void OnConditionMenuOpening(object? sender, object e)
+    {
+        if (sender is not MenuFlyout { Items.Count: 0, Target.Tag: ConditionsViewModel list } menu)
+            return;
+        for (var i = 0; i < ConditionsViewModel.Choices.Count; i++)
+        {
+            var way = i;
+            var item = new MenuFlyoutItem { Text = ConditionsViewModel.Choices[i] };
+            item.Click += (_, _) => list.Add(way);
+            menu.Items.Add(item);
+        }
+    }
+
     /// <summary>The window the file picker belongs to (unpackaged apps must say).</summary>
     public nint WindowHandle { get; set; }
 

@@ -185,7 +185,11 @@ public sealed class TriggerDocument
 
     public string? On { get; set; }
 
+    /// <summary>v1's <c>only: onBattery</c>: read to say what to write now, never written.</summary>
     public string? Only { get; set; }
+
+    /// <summary>Checks that must hold when this fires (D-175).</summary>
+    public List<NodeDocument>? OnlyIf { get; set; }
 
     public string? Ssid { get; set; }
 
@@ -245,6 +249,9 @@ public sealed class NodeDocument
     public RetryDocument? Retry { get; set; }
 
     public string? Only { get; set; }
+
+    /// <summary>Checks that must hold for the step to run (D-175), written like steps without edges.</summary>
+    public List<NodeDocument>? OnlyIf { get; set; }
 
     /// <summary>"false" turns the step off (T25.4); absent = on.</summary>
     public string? Enabled { get; set; }

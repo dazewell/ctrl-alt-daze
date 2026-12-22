@@ -2249,3 +2249,16 @@ that doesn't matter now (Up to, Default answer, Repeat's rows), but never one th
 - **Families live in the catalog, not in YAML:** `power.battery` says more than `check: battery`, and the engine, `cad check`, step defaults and history stay
   as they are. Rejected: one `check` step with a kind (every provider, lock and dry run would branch on it).
 - A new check must join `StepFamilies.Check` (a test fails otherwise).
+
+## D-175 · 2026-12-22 · One "Only if": a list of checks on a step, an event and a flow
+User (2026-12-22): approved the v2 plan ("one condition picker: any of the 23 checks on a step, a flow, an event"). Extends D-150 to steps and events;
+replaces the event's `only: onBattery|onAC` (D-107, no migration: v2). A step type's own `only` (D-081) stays: it asks the step's device without naming it again.
+**Decision:** `onlyIf:` holds check steps with their own settings, all of which must hold, at most 12. `FlowChecks` is the one place that knows where they are
+(`Steps`, `Map`), so a Library, flow, step or input rename and "is it used" reach them. `FlowChecks.Expand` makes a step's checks steps beside it: they may
+read what the step may, and every step rule checks them.
+- **When asked:** a step's right before it fills its settings (unmet = skipped, what follows runs, "Only if" in the run's row); an event's and a schedule's with
+  the flow's own, by the same `FlowGuard`. A check that can't answer never holds anything back (D-081). A dry run doesn't ask.
+- An old event `only:` is ignored with a warning that names `onlyIf`; it can't be read as "always" silently.
+- The editor has one list (`ConditionsViewModel`) for all three places: the Check step's picker and that check's settings. Rejected: "any of" and nested groups
+  (a flow's checks and answer paths already branch; revisit when a real flow needs it).
+- Found on the way: `on: engine.start` never started anything. `EngineController.TriggerEngineStart` runs once with the first config, unless paused.

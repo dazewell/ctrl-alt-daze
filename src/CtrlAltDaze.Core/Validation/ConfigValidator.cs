@@ -70,33 +70,56 @@ public static partial class ConfigValidator
     }
 
     /// <summary>
-    /// "Only run if" (T25.1, D-150): each entry must be a check step (<see cref="ProviderCatalog.Checks"/>). The checks are
-    /// validated by every step rule above, as a flow of their own with the flow's inputs (that is how the guard runs them), and
-    /// the problems are moved to <c>flows.&lt;id&gt;.onlyIf.&lt;check&gt;</c>. A problem there is a flow error, as for a step:
-    /// a broken guard must not let a flow start unguarded.
+    /// "Only if" of a step, an event and a flow (T25.1, D-150, D-175): each entry must be a check step
+    /// (<see cref="ProviderCatalog.Checks"/>). The checks are validated by every step rule above, in stand-in flows: a step's where the
+    /// step is (<see cref="FlowChecks.Expand"/>), so they may read what it may; an event's and a flow's as a flow of their own with the
+    /// flow's inputs (that is how the guard runs them). The problems move to <c>….onlyIf.&lt;check&gt;</c>. A problem there is a flow
+    /// error, as for a step: a broken guard must not let anything run unguarded.
     /// </summary>
     private static void CheckOnlyIf(Configuration config, IReadOnlyList<ProviderDescriptor> catalog, Func<string, bool>? folderExists, List<Problem> problems)
     {
-        var guarded = config.Flows.Where(f => f.OnlyIf.Count > 0).ToList();
-        if (guarded.Count == 0)
-            return;
-        foreach (var flow in guarded)
+        void Shape(Flow flow, ValueList<StepNode> checks, string path)
         {
-            foreach (var check in flow.OnlyIf.Where(c => !ProviderCatalog.Checks.Contains(c.Step) && catalog.Any(d => d.Id == c.Step)))
-                problems.Add(new(Severity.Error, $"flows.{flow.Id}.onlyIf.{check.Id}.step",
-                    $"\"Only run if\" takes checks only; {catalog.First(d => d.Id == check.Step).Title} changes something.", flow.Id));
+            if (checks.Count > FlowChecks.Max)
+                problems.Add(new(Severity.Error, path, $"At most {FlowChecks.Max} conditions.", flow.Id));
+            foreach (var check in checks.Where(c => !ProviderCatalog.Checks.Contains(c.Step) && catalog.Any(d => d.Id == c.Step)))
+                problems.Add(new(Severity.Error, $"{path}.{check.Id}.step", $"\"Only if\" takes checks only; {catalog.First(d => d.Id == check.Step).Title} changes something.", flow.Id));
         }
-        var checks = guarded.Select(f => GuardFlow(f)).ToList();
-        var found = Validate(config with { Flows = new(checks) }, catalog: catalog, folderExists: folderExists);
-        foreach (var problem in found)
+        // Validates stand-ins (one per flow at most) and moves what is wrong in their checks to where they are written.
+        void Move(IEnumerable<Flow> standIns, Func<Flow, string, string?> pathOf)
         {
-            if (problem.FlowId is not { } id)
-                continue;
-            var nodes = $"flows.{id}.nodes";
-            if (!problem.Path.StartsWith(nodes + ".", StringComparison.Ordinal))
-                continue; // the stand-in flow's own warnings (it has no hotkeys, triggers or outputs) aren't the flow's
-            problems.Add(problem with { Path = $"flows.{id}.onlyIf" + problem.Path[nodes.Length..] });
+            var flows = standIns.ToDictionary(f => f.Id);
+            if (flows.Count == 0)
+                return;
+            // The other flows stay, for a call's outputs, without conditions of their own.
+            var all = config.Flows.Select(f => flows.GetValueOrDefault(f.Id) ?? f with { OnlyIf = [], Triggers = [], Nodes = FlowChecks.Expand(f) == f ? f.Nodes : [.. f.Nodes.Select(n => n is StepNode s ? s with { OnlyIf = [] } : n)] });
+            foreach (var problem in Validate(config with { Flows = [.. all] }, catalog: catalog, folderExists: folderExists))
+            {
+                if (problem.FlowId is not { } id || !flows.TryGetValue(id, out var flow))
+                    continue;
+                var nodes = $"flows.{id}.nodes.";
+                // A stand-in's other warnings (it has no hotkeys, events or outputs) aren't the flow's.
+                if (problem.Path.StartsWith(nodes, StringComparison.Ordinal) && pathOf(flow, problem.Path[nodes.Length..]) is { } path)
+                    problems.Add(problem with { Path = $"flows.{id}.{path}" });
+            }
         }
+
+        foreach (var flow in config.Flows)
+        {
+            Shape(flow, flow.OnlyIf, $"flows.{flow.Id}.onlyIf");
+            foreach (var step in flow.Nodes.OfType<StepNode>())
+                Shape(flow, step.OnlyIf, $"flows.{flow.Id}.nodes.{step.Id}.onlyIf");
+            for (var i = 0; i < flow.Triggers.Count; i++)
+                Shape(flow, flow.Triggers[i].OnlyIf, $"flows.{flow.Id}.triggers[{i}].onlyIf");
+        }
+        Move(config.Flows.Where(f => f.OnlyIf.Count > 0).DistinctBy(f => f.Id).Select(GuardFlow), (_, rest) => "onlyIf." + rest);
+        Move(config.Flows.Where(f => FlowChecks.Expand(f) != f).DistinctBy(f => f.Id).Select(f => FlowChecks.Expand(f) with { OnlyIf = [], Triggers = [] }),
+            (_, rest) => FlowChecks.Split(rest) is { } at ? $"nodes.{at.Step}.onlyIf.{at.Check}" : null);
+        // Every event's checks in one stand-in per flow: "0/if/if1" is the first event's first check.
+        Move(config.Flows.Where(f => f.Triggers.Any(t => t.OnlyIf.Count > 0)).DistinctBy(f => f.Id).Select(f => GuardFlow(f with
+        {
+            OnlyIf = [.. f.Triggers.SelectMany((t, i) => t.OnlyIf.Select(c => c with { Id = FlowChecks.IdIn($"{i}", c.Id) }))],
+        })), (_, rest) => FlowChecks.Split(rest) is { } at ? $"triggers[{at.Step}].onlyIf.{at.Check}" : null);
     }
 
     /// <summary>
@@ -847,17 +870,12 @@ public static partial class ConfigValidator
                     EventTrigger { Via: { } via } when !Enum.IsDefined(via) => "via is wifi or cable.",
                     AtTrigger a when a.Days == Days.None => "Pick at least one day.",
                     EveryTrigger e when e.Interval < EveryTrigger.MinInterval || e.Interval > EveryTrigger.MaxInterval => "An interval is from a minute to 24 hours.",
-                    ScheduleTrigger { Only: not null } => "only goes with an event, not a schedule.",
                     EveryTrigger e when (e.From is null) != (e.To is null) || (e.From is not null && e.From == e.To) => "between needs two different times.",
                     ScheduleTrigger { Grace: { } g } when g < TimeSpan.Zero => "grace can't be negative.",
-                    { Only: { } only } when !string.IsNullOrWhiteSpace(only) && !TriggerText.IsCondition(only) =>
-                        $"only \"{only}\" isn't a condition I know ({string.Join(", ", TriggerText.Conditions)}).",
                     _ => null,
                 };
                 if (why is not null)
                     Add(Severity.Warning, path, why + " This trigger is ignored.");
-                else if (trigger.Only is { } only && string.IsNullOrWhiteSpace(only))
-                    Add(Severity.Warning, path + ".only", "only is empty.");
                 else if (flow.Triggers.Take(i).Contains(trigger))
                     Add(Severity.Warning, path, "The same trigger is already listed; it would fire twice.");
             }

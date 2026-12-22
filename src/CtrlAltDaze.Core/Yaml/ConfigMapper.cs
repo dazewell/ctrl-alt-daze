@@ -85,8 +85,13 @@ public static class ConfigMapper
             Separator = flow.Tray.Separator ? "true" : null,
         },
         Hotkeys = flow.Hotkeys.Count == 0 ? null : [.. flow.Hotkeys],
-        Triggers = flow.Triggers.Count == 0 ? null : [.. flow.Triggers.Select(TriggerMapper.ToDocument)],
-        OnlyIf = flow.OnlyIf.Count == 0 ? null : [.. flow.OnlyIf.Select((c, i) => OnlyIfToDocument(c, i))],
+        Triggers = flow.Triggers.Count == 0 ? null : [.. flow.Triggers.Select(t =>
+        {
+            var trigger = TriggerMapper.ToDocument(t);
+            trigger.OnlyIf = OnlyIfToDocuments(t.OnlyIf);
+            return trigger;
+        })],
+        OnlyIf = OnlyIfToDocuments(flow.OnlyIf),
         OnlyIfByHand = flow.OnlyIfByHand && flow.OnlyIf.Count > 0 ? "true" : null,
         WhenRunning = flow.WhenRunning == WhenRunning.Ignore ? null : EnumText(flow.WhenRunning),
         Popup = flow.Popup ? null : "false",
@@ -126,6 +131,7 @@ public static class ConfigMapper
                 document.Timeout = Duration.Format(step.Timeout);
                 document.Retry = RetryToDocument(step.RetryCount, step.RetryDelay);
                 document.Only = step.Only;
+                document.OnlyIf = OnlyIfToDocuments(step.OnlyIf);
                 document.Enabled = step.Enabled ? null : "false";
                 break;
             case GroupNode group:
@@ -135,7 +141,9 @@ public static class ConfigMapper
         return document;
     }
 
-    /// <summary>An "Only run if" check: a step without edges; its id is left out while it is the one reading would give it.</summary>
+    private static List<NodeDocument>? OnlyIfToDocuments(ValueList<StepNode> checks) => checks.Count == 0 ? null : [.. checks.Select(OnlyIfToDocument)];
+
+    /// <summary>An "Only if" check: a step without edges; its id is left out while it is the one reading would give it.</summary>
     private static NodeDocument OnlyIfToDocument(StepNode check, int index)
     {
         var document = ToDocument(check);
@@ -409,7 +417,7 @@ public static class ConfigMapper
                 Glyph = document.Glyph,
                 Tray = tray,
                 Hotkeys = new(document.Hotkeys ?? []),
-                Triggers = TriggerMapper.Read(document.Triggers, path + ".triggers", id, problems),
+                Triggers = TriggerMapper.Read(document.Triggers, path + ".triggers", id, problems, ReadOnlyIf),
                 OnlyIf = ReadOnlyIf(document.OnlyIf, path + ".onlyIf"),
                 OnlyIfByHand = Bool(document.OnlyIfByHand, path + ".onlyIfByHand", false),
                 WhenRunning = Enum(document.WhenRunning, path + ".whenRunning", WhenRunning.Ignore),
@@ -425,7 +433,7 @@ public static class ConfigMapper
         }
 
         /// <summary>
-        /// "Only run if" checks (T25.1): each a step without edges or a policy; an id is optional (<see cref="OnlyIfId"/>).
+        /// "Only if" checks of a flow, an event or a step (T25.1, D-175): each a step without edges or a policy; an id is optional (<see cref="OnlyIfId"/>).
         /// A bad entry is reported and dropped (fail-soft: the flow keeps the rest); the validator checks they are checks.
         /// </summary>
         private ValueList<StepNode> ReadOnlyIf(List<NodeDocument>? documents, string path)
@@ -437,14 +445,15 @@ public static class ConfigMapper
                 if (document is null)
                     continue;
                 var id = string.IsNullOrWhiteSpace(document.Id) ? OnlyIfId(i) : document.Id.Trim();
-                if (document.Group is not null || document.After is { Count: > 0 } || document.OnFailure is not null || document.Only is not null)
+                if (document.Group is not null || document.After is { Count: > 0 } || document.OnFailure is not null || document.Only is not null
+                    || document.OnlyIf is { Count: > 0 })
                 {
-                    Error($"{path}.{id}", "An \"Only run if\" entry is one check with its settings: no after, onFailure, only or card.");
+                    Error($"{path}.{id}", "An \"Only if\" entry is one check with its settings: no after, onFailure, only, onlyIf or card.");
                     continue;
                 }
                 if (checks.Exists(c => c.Id == id))
                 {
-                    Error($"{path}.{id}", $"Two \"Only run if\" checks have the id \"{id}\".");
+                    Error($"{path}.{id}", $"Two \"Only if\" checks have the id \"{id}\".");
                     continue;
                 }
                 document.Id = id;
@@ -511,8 +520,8 @@ public static class ConfigMapper
             if (document.Group is { } members)
             {
                 if (document.With is not null || document.Timeout is not null || document.Retry is not null || document.Only is not null
-                    || document.Enabled is not null)
-                    Error(path, "A card has no with, timeout, retry, only or enabled; set them on its members.");
+                    || document.OnlyIf is not null || document.Enabled is not null)
+                    Error(path, "A card has no with, timeout, retry, only, onlyIf or enabled; set them on its members.");
                 return new GroupNode(document.Id, new(members)) { Name = document.Name, After = new(after), OnFailure = onFailure };
             }
             if (string.IsNullOrWhiteSpace(document.Step))
@@ -530,6 +539,7 @@ public static class ConfigMapper
                 RetryCount = Int(document.Retry?.Count, path + ".retry.count"),
                 RetryDelay = DurationOrNull(document.Retry?.Delay, path + ".retry.delay"),
                 Only = string.IsNullOrWhiteSpace(document.Only) ? null : document.Only.Trim(),
+                OnlyIf = ReadOnlyIf(document.OnlyIf, path + ".onlyIf"),
                 Enabled = Bool(document.Enabled, path + ".enabled", true),
             };
         }

@@ -42,6 +42,8 @@ public sealed partial class InspectorViewModel
         List<string> parts = [];
         if (HasOnlyIf && settings.Only is { } only && only != StepNode.OnlyAlways)
             parts.Add("Only if " + CanvasNodeViewModel.OnlyLabel(step.Step, only));
+        if (step.OnlyIf.Count > 0)
+            parts.Add((parts.Count > 0 ? "and " : "Only if ") + ConditionsText(step.OnlyIf));
         parts.Add(PolicyText(settings.OnFailure, PolicySectionTitle));
         parts.Add(settings.RetryCount == 0 ? "no retries" : "tries again " + Times(settings.RetryCount));
         // A Wait takes as long as it says: a limit is only worth a mention when it has its own (D-171).
@@ -53,7 +55,7 @@ public sealed partial class InspectorViewModel
     private static string PolicyText(FailurePolicy policy, string when) =>
         $"{when}: {StepDefaultRow.Policy(policy).ToLowerInvariant()}";
 
-    private static string Describe(Flow flow)
+    private string Describe(Flow flow)
     {
         List<string> parts =
         [
@@ -65,6 +67,8 @@ public sealed partial class InspectorViewModel
             },
             flow.Popup ? "shows the pop-up" : "no pop-up",
         ];
+        if (flow.OnlyIf.Count > 0)
+            parts.Insert(0, "Only if " + ConditionsText(flow.OnlyIf));
         if (flow.Inputs.Count > 0)
             parts.Add(flow.Inputs.Count == 1 ? "1 input" : $"{flow.Inputs.Count} inputs");
         if (flow.Outputs.Count > 0)

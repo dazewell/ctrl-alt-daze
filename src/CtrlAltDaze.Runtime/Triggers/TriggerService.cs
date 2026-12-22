@@ -8,8 +8,7 @@ namespace CtrlAltDaze.Runtime.Triggers;
 /// devices) starts a flow once. Measured from the latest event, so a long burst stays one.</param>
 /// <param name="Cooldown">After a trigger started its flow, it can't start it again for this long for the same detail
 /// (another connection's event still starts it).</param>
-/// <param name="ConditionTimeout">How long <c>only</c> may take; past it the trigger fires anyway.</param>
-public sealed record TriggerOptions(TimeSpan Debounce, TimeSpan Cooldown, TimeSpan ConditionTimeout)
+public sealed record TriggerOptions(TimeSpan Debounce, TimeSpan Cooldown)
 {
     /// <summary>A file trigger may start its flow this often within <see cref="FileStartWindow"/>; past it the start is refused (T26.5): a flow that writes into the folder it watches would otherwise start itself forever with new file names.</summary>
     public int FileStartLimit { get; init; } = 6;
@@ -24,13 +23,13 @@ public sealed record TriggerOptions(TimeSpan Debounce, TimeSpan Cooldown, TimeSp
 
     public TimeSpan WindowsEventStartWindow { get; init; } = TimeSpan.FromMinutes(5);
 
-    public static TriggerOptions Default { get; } = new(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(5));
+    public static TriggerOptions Default { get; } = new(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10));
 }
 
 /// <summary>
 /// Starts flows from system events (M20, D-107). <see cref="Apply"/> takes the runnable flows on every config change,
 /// and starts or stops each source to match who subscribes (nothing subscribed = no source loaded). An event then goes
-/// through: paused → dropped; debounce; per trigger cooldown; <c>only</c>; the chain guard; and finally
+/// through: paused → dropped; debounce; per trigger cooldown; the chain guard; "Only if" (D-175); and finally
 /// <see cref="FlowLauncher.TriggerAsync"/>, so <c>whenRunning</c>, one run slot per flow and history work as for a
 /// hotkey. No timers: debounce and cooldown compare timestamps. Thread-safe; events may come from any thread.
 /// </summary>
@@ -41,7 +40,6 @@ public sealed class TriggerService : IDisposable
     private readonly IFlowStarter _flows;
     private readonly TimeProvider _time;
     private readonly Func<bool> _paused;
-    private readonly Dictionary<string, ITriggerCondition> _conditions;
     private readonly Action<string> _log;
     private readonly TriggerOptions _options;
     private readonly CancellationTokenSource _closed = new();
@@ -58,14 +56,13 @@ public sealed class TriggerService : IDisposable
 
     /// <param name="paused">True while the tray's Pause is on: events are dropped, not queued.</param>
     public TriggerService(IEnumerable<ITriggerSource> sources, FlowLauncher launcher, IFlowStarter flows, TimeProvider time,
-        Func<bool> paused, IEnumerable<ITriggerCondition>? conditions = null, Action<string>? log = null, TriggerOptions? options = null)
+        Func<bool> paused, Action<string>? log = null, TriggerOptions? options = null)
     {
         _sources = [.. sources];
         _launcher = launcher;
         _flows = flows;
         _time = time;
         _paused = paused;
-        _conditions = (conditions ?? []).ToDictionary(c => c.Id);
         _log = log ?? (_ => { });
         _options = options ?? TriggerOptions.Default;
         foreach (var source in _sources)
@@ -97,11 +94,6 @@ public sealed class TriggerService : IDisposable
             {
                 if (flow.Triggers[i] is not EventTrigger trigger || !TriggerText.IsEvent(trigger.Name))
                     continue;
-                if (trigger.Only is { } only && !string.IsNullOrWhiteSpace(only) && !_conditions.ContainsKey(only))
-                {
-                    _log($"trigger: {flow.Id}: only \"{only}\" isn't a condition I know; skipped");
-                    continue;
-                }
                 if (TriggerText.DeviceFilterProblem(trigger.Name, trigger.Device) is { } deviceProblem)
                 {
                     _log($"trigger: {flow.Id}: {deviceProblem} skipped"); // the validator calls it ignored too
@@ -257,29 +249,6 @@ public sealed class TriggerService : IDisposable
         var flowId = subscription.FlowId;
         try
         {
-            if (subscription.Trigger.Only is { } only && !string.IsNullOrWhiteSpace(only) && _conditions.TryGetValue(only, out var condition))
-            {
-                bool holds;
-                try
-                {
-                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
-                    timeout.CancelAfter(_options.ConditionTimeout);
-                    holds = await condition.HoldsAsync(timeout.Token).ConfigureAwait(false);
-                }
-                catch (Exception c) when (c is not OutOfMemoryException)
-                {
-                    if (_closed.IsCancellationRequested)
-                        return;
-                    holds = true; // unknown: the trigger fires anyway, like an "Only if" probe that can't read (D-081)
-                    _log($"trigger: {flowId}: couldn't read {only} ({c.Message}); starting anyway");
-                }
-                if (!holds)
-                {
-                    _log($"trigger: {flowId}: {e.Name} ignored, {only} isn't true");
-                    return;
-                }
-            }
-
             var called = _flows.Resolve(flowId);
             if (called.Flow is not { } flow)
             {
@@ -300,10 +269,10 @@ public sealed class TriggerService : IDisposable
                     _launcher.RecordNotStarted(flow, TriggerText.Describe(subscription.Trigger), loop); // a flow chain is invisible otherwise: say it in Runs
                 return;
             }
-            if (Guard is { } guard && FlowGuard.Applies(flow, byHand: false))
+            if (Guard is { } guard && FlowChecks.For(flow, subscription.Trigger) is var guarded && FlowGuard.Applies(guarded, byHand: false))
             {
                 // Only now, once per admitted event: nothing is read while idle (D-009). A held-back start leaves the cooldown free.
-                if (await guard.HeldBackAsync(flow, called.Library, TriggerText.Describe(subscription.Trigger), _closed.Token).ConfigureAwait(false) is not null)
+                if (await guard.HeldBackAsync(guarded, called.Library, TriggerText.Describe(subscription.Trigger), _closed.Token).ConfigureAwait(false) is not null)
                     return;
                 // The checks took time: the config may have changed or the service closed meanwhile. Start the version there now.
                 if (_closed.IsCancellationRequested)

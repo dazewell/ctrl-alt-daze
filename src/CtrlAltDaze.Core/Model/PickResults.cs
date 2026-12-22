@@ -177,7 +177,7 @@ public static class PickResults
     public static bool IsUsed(Flow flow, string pickId)
     {
         ArgumentNullException.ThrowIfNull(flow);
-        return flow.Nodes.OfType<StepNode>().Any(s => s.With.Values.Any(v => StepIn(v) == pickId
+        return FlowChecks.Steps(flow).Any(s => s.With.Values.Any(v => StepIn(v) == pickId
             || v is MapParam m && m.Entries.Values.Any(e => StepIn(e) == pickId)));
     }
 

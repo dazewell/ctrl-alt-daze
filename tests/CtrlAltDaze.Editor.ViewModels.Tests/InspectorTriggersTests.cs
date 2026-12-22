@@ -145,11 +145,11 @@ public sealed class InspectorTriggersTests : IDisposable
     [Fact]
     public void AddingAnEventKeepsTheSettingsOfExistingRowsAndUndoRestores()
     {
-        _inspector.Triggers[1].OnlyIndex = 1; // session.unlock, only on battery
+        _inspector.Triggers[1].Conditions.Add(ConditionsEditorTests.Way("power.source")); // session.unlock
         var before = Saved.ToList();
         _inspector.AddEvent("device.added");
 
-        Assert.Equal("onBattery", Saved[1].Only);
+        Assert.Equal("power.source", Assert.Single(Saved[1].OnlyIf).Step);
         Assert.Equal(before.Count + 1, Saved.Count);
 
         _canvas.Undo();
@@ -218,14 +218,17 @@ public sealed class InspectorTriggersTests : IDisposable
     }
 
     [Fact]
-    public void EventAndOnlyPickersEditTheEvent()
+    public void TheEventPickerAndItsConditionsEditTheEvent()
     {
         var row = _inspector.Triggers[1];
         row.EventIndex = WhenThisRuns.EventChoices.ToList().FindIndex(c => c.Name == "power.resume");
-        row.OnlyIndex = 1;
+        _inspector.Triggers[1].Conditions.Add(ConditionsEditorTests.Way("power.source"));
+        Assert.Equal("When the PC wakes up, only if plugged in", _inspector.Triggers[1].Sentence);
+        _inspector.Triggers[1].Conditions.Rows[0].ShownFields.Single(f => f.Name == "is").Choice = "onBattery";
 
-        Assert.Equal(new EventTrigger("power.resume") { Only = "onBattery" }, Saved[1]);
-        Assert.Equal("When the PC wakes up, only on battery", _inspector.Triggers[1].Sentence);
+        Assert.Equal(new EventTrigger("power.resume") { OnlyIf = [ConditionsEditorTests.OnBattery] }, Saved[1]);
+        Assert.Equal("When the PC wakes up, only if on battery", _inspector.Triggers[1].Sentence);
+        Assert.True(_inspector.Triggers[1].IsOpen);
     }
 
     [Fact]
@@ -274,8 +277,8 @@ public sealed class InspectorTriggersTests : IDisposable
     }
 
     [Fact]
-    public void ASchedulesOnlyIsNotShownBecauseTheRuntimeNeverChecksIt() =>
-        Assert.Equal("Weekdays at 22:30", WhenThisRuns.Sentence(new AtTrigger(new TimeOnly(22, 30), Days.Weekdays) { Only = "onBattery" }));
+    public void ASchedulesConditionsAreInItsSentence() =>
+        Assert.Equal("Weekdays at 22:30, only if on battery", WhenThisRuns.Sentence(new AtTrigger(new TimeOnly(22, 30), Days.Weekdays) { OnlyIf = [ConditionsEditorTests.OnBattery] }));
 
     [Fact]
     public void IntervalsStopAt24HoursBecauseTheyRestartAtMidnight()

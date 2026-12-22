@@ -9,7 +9,8 @@ namespace CtrlAltDaze.Core.Yaml;
 /// </summary>
 internal static class TriggerMapper
 {
-    public static ValueList<Trigger> Read(List<TriggerDocument>? documents, string path, string flowId, ICollection<Problem> problems)
+    public static ValueList<Trigger> Read(List<TriggerDocument>? documents, string path, string flowId, ICollection<Problem> problems,
+        Func<List<NodeDocument>?, string, ValueList<StepNode>> onlyIf)
     {
         var triggers = new List<Trigger>();
         for (var i = 0; i < (documents?.Count ?? 0); i++)
@@ -24,7 +25,7 @@ internal static class TriggerMapper
             if (trigger is null)
                 problems.Add(new Problem(Severity.Warning, itemPath, why + " This trigger is ignored.", flowId));
             else
-                triggers.Add(trigger);
+                triggers.Add(trigger with { OnlyIf = onlyIf(documents[i].OnlyIf, itemPath + ".onlyIf") });
         }
         return new(triggers);
     }
@@ -34,12 +35,11 @@ internal static class TriggerMapper
         var kinds = new[] { d.At is not null, d.Every is not null, d.Once is not null, d.On is not null }.Count(k => k);
         if (kinds != 1)
             return (null, kinds == 0 ? "Say when: at, every, once or on." : "Use one of at, every, once or on per trigger.");
-        var only = string.IsNullOrWhiteSpace(d.Only) ? null : d.Only.Trim();
+        if (d.Only is not null)
+            return (null, "only is now onlyIf, which takes any check, like onlyIf: [{ step: power.source, with: { is: onBattery } }].");
         var isSchedule = d.On is null;
         if (!isSchedule && (d.IfMissed is not null || d.Grace is not null))
             return (null, "ifMissed and grace only go with at, every and once.");
-        if (isSchedule && only is not null)
-            return (null, "only goes with on, not with a schedule.");
         if (d.Days is not null && d.At is null)
             return (null, "days only goes with at.");
         if (d.Between is not null && d.Every is null)
@@ -81,9 +81,9 @@ internal static class TriggerMapper
             var source = TriggerText.Trimmed(d.Source);
             var query = TriggerText.Trimmed(d.Query);
             if (name == EngineStartTrigger.Name)
-                return (new EngineStartTrigger { Only = only }, null);
+                return (new EngineStartTrigger(), null);
             return TriggerText.IsEvent(name)
-                ? (new EventTrigger(name) { Only = only, Ssid = ssid, Via = via, Device = device, Flow = flow, Path = folder, Filter = pattern, Log = log, Source = source, EventId = eventId, Query = query }, null)
+                ? (new EventTrigger(name) { Ssid = ssid, Via = via, Device = device, Flow = flow, Path = folder, Filter = pattern, Log = log, Source = source, EventId = eventId, Query = query }, null)
                 : (null, $"\"{name}\" isn't an event I know ({string.Join(", ", TriggerText.Events)}, {EngineStartTrigger.Name}).");
         }
 
@@ -128,7 +128,7 @@ internal static class TriggerMapper
         {
             schedule = new OnceTrigger(when);
         }
-        return schedule is null ? (null, error) : (schedule with { Only = only, IfMissed = ifMissed, Grace = grace }, null);
+        return schedule is null ? (null, error) : (schedule with { IfMissed = ifMissed, Grace = grace }, null);
     }
 
     private static bool TryReadDays(ParamValue? value, out Days days)
@@ -181,7 +181,6 @@ internal static class TriggerMapper
                 Log = e.Log, Source = e.Source, EventId = e.EventId?.ToString(System.Globalization.CultureInfo.InvariantCulture), Query = e.Query },
             _ => new TriggerDocument(),
         };
-        document.Only = trigger.Only;
         if (trigger is ScheduleTrigger schedule)
         {
             document.IfMissed = schedule.IfMissed == IfMissed.Run ? null : ConfigMapper.EnumText(schedule.IfMissed);

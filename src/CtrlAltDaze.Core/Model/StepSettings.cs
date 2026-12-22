@@ -37,7 +37,8 @@ public static class StepDefaults
             };
             nodes.Add(filled);
         }
-        return flow with { Nodes = new(nodes) };
+        // Checks of an "Only if" take their type's defaults too (D-175); the steps above have theirs.
+        return FlowChecks.Map(flow with { Nodes = new(nodes) }, s => s.OnFailure is null ? Fill(s, defaults, catalog) : s);
     }
 
     private static StepNode Fill(StepNode step, ValueDictionary<StepDefault> defaults, IReadOnlyList<ProviderDescriptor> catalog)

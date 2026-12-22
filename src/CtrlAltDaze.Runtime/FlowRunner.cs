@@ -298,6 +298,18 @@ public sealed class FlowRunner
             return new(result, attempts, error, _time.GetElapsedTime(started), offset, retries, called, quiet, summary, skipped, stopped,
                 shownValues, shownUsed, result == StepResult.Failed && notMet, answer);
         }
+        // "Only if" (D-175): before anything of the step itself, so a step that is skipped can't fail on a setting it never needed.
+        var announced = false;
+        if (written.OnlyIf.Count > 0 && !DryRun)
+        {
+            announced = true;
+            Raise(new NodeStarted(runId, flow.Id, _time.GetUtcNow(), node.Id, 1) { ParentRunId = scope.ParentRunId, ParentNodeId = scope.ParentNodeId });
+            skipped = await UnmetChecksAsync(scope, flow, library, written, values, flowToken).ConfigureAwait(false);
+            if (flowToken.IsCancellationRequested)
+                return Done(StepResult.Cancelled, 0, "Cancelled.");
+            if (skipped is not null)
+                return Done(StepResult.Succeeded, 1, null);
+        }
         string? unpicked = null;
         // Values go in now (D-117, D-129): the lock, the provider and a called flow see plain text and Library keys.
         node = DryRun ? Describe(flow, node, values, out unpicked) : StepValues.Fill(flow, node, values, library, out unpicked, _catalog.FirstOrDefault(d => d.Id == node.Step));
@@ -354,8 +366,9 @@ public sealed class FlowRunner
             if (attempt > 1)
                 retries.Add(_time.GetElapsedTime(runTicks));
             values.Clear(node.Id); // an attempt starts: the last attempt's values stand (D-129)
-            Raise(new NodeStarted(runId, flow.Id, _time.GetUtcNow(), node.Id, attempt)
-                { ParentRunId = scope.ParentRunId, ParentNodeId = scope.ParentNodeId });
+            if (attempt > 1 || !announced)
+                Raise(new NodeStarted(runId, flow.Id, _time.GetUtcNow(), node.Id, attempt)
+                    { ParentRunId = scope.ParentRunId, ParentNodeId = scope.ParentNodeId });
             if (waits)
             {
                 // Rounds (T27.6, D-151): each call has the step's time limit; the last round decides the step and its values stand.
@@ -713,6 +726,36 @@ public sealed class FlowRunner
         {
             return new(e.Message);
         }
+    }
+
+    /// <summary>
+    /// The step's "Only if" checks (D-175), one after the other, each with its own time limit and what earlier steps gave. Returns the
+    /// first unmet one's sentence (skip the step); null = run it. A check that can't answer (no device picked, an error, a timeout)
+    /// counts as holding, as a probe that can't (D-081).
+    /// </summary>
+    private async Task<string?> UnmetChecksAsync(RunScope scope, Flow flow, Library library, StepNode step, RunValues values, CancellationToken flowToken)
+    {
+        var expanded = FlowChecks.Expand(flow);
+        foreach (var check in step.OnlyIf.Where(c => c.Enabled))
+        {
+            if (flowToken.IsCancellationRequested)
+                return null;
+            if (expanded.FindNode(FlowChecks.IdIn(step.Id, check.Id)) is not StepNode node || !ProviderCatalog.Checks.Contains(node.Step)
+                || _catalog.FirstOrDefault(d => d.Id == node.Step) is not { } descriptor || !_providers.TryGetValue(node.Step, out var provider))
+                continue;
+            var filled = StepValues.Fill(expanded, node, values, library, out var missing, descriptor);
+            if (missing is not null)
+                continue;
+            filled = StepValues.Settle(node, filled, descriptor, out var misfit);
+            if (misfit is not null)
+                continue;
+            var context = new StepContext(expanded, filled, descriptor, library, 1) { Chain = scope.Chain, Trigger = scope.Trigger };
+            var answer = await AttemptAsync(provider, context, node.Timeout ?? descriptor.DefaultTimeout, flowToken).ConfigureAwait(false);
+            if (answer.NotMet)
+                return StepValues.Mask(answer.Error, StepValues.Secrets(expanded, node.Id, values, library, _catalog, CalledFlows)) is { Length: > 0 } why
+                    ? why : $"{FlowChecks.Words(check)} isn't as asked";
+        }
+        return null;
     }
 
     /// <summary>

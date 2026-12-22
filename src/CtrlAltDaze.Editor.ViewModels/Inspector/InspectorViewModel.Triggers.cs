@@ -43,14 +43,16 @@ public sealed partial class InspectorViewModel
         var problems = _session.Problems.Where(p => p.Path.StartsWith($"flows.{flow.Id}.triggers[", StringComparison.Ordinal)).ToList();
         var open = Triggers.Where(r => r.IsOpen).Select(r => r.Index).ToHashSet();
         Triggers.Clear();
+        if (_eventConditions.Count > flow.Triggers.Count)
+            _eventConditions.RemoveRange(flow.Triggers.Count, _eventConditions.Count - flow.Triggers.Count);
         for (var i = 0; i < flow.Triggers.Count; i++)
         {
             var trigger = flow.Triggers[i];
-            Triggers.Add(new TriggerRowViewModel(this, i, trigger, now, _openTrigger == i || open.Contains(i)));
+            Triggers.Add(new TriggerRowViewModel(this, i, trigger, now, _openTrigger == i || open.Contains(i), EventConditions(flow, i)));
         }
         // The reader drops a trigger it can't read but keeps its file position, so a warning's index doesn't match the
-        // rows: say them under the rows instead of on a possibly wrong one.
-        TriggerNotes = string.Join(Environment.NewLine, problems.Select(p => p.Message));
+        // rows: say them under the rows instead of on a possibly wrong one. A condition's come from the rows' own flow and stand on it.
+        TriggerNotes = string.Join(Environment.NewLine, problems.Where(p => !p.Path.Contains("].onlyIf", StringComparison.Ordinal)).Select(p => p.Message));
         _openTrigger = -1;
     }
 
@@ -118,11 +120,12 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     private readonly InspectorViewModel _owner;
     private bool _loading;
 
-    internal TriggerRowViewModel(InspectorViewModel owner, int index, Trigger trigger, DateTimeOffset now, bool open)
+    internal TriggerRowViewModel(InspectorViewModel owner, int index, Trigger trigger, DateTimeOffset now, bool open, ConditionsViewModel conditions)
     {
         _owner = owner;
         Index = index;
         IsOpen = open;
+        Conditions = conditions;
         _loading = true;
         Trigger = trigger;
         // A key the Library no longer has stays in the list, so the row still shows what the file says.
@@ -133,9 +136,8 @@ public sealed partial class TriggerRowViewModel : ObservableObject
         // A flow the file names but the config no longer has stays in the list, so the row still shows what the file says.
         _flowIds = ["", .. others.Select(f => f.Id), .. wanted is not null && others.All(f => f.Id != wanted) ? [wanted] : Array.Empty<string>()];
         FlowNames = ["Any flow", .. others.Select(f => f.Name), .. _flowIds.Skip(1 + others.Count)];
-        Sentence = WhenThisRuns.Sentence(trigger, id => others.FirstOrDefault(f => f.Id == id).Name);
+        Sentence = WhenThisRuns.Sentence(trigger, id => others.FirstOrDefault(f => f.Id == id).Name, owner.ConditionsText);
         KindIndex = WhenThisRuns.KindOf(trigger);
-        OnlyIndex = WhenThisRuns.OnlyIndex(trigger);
         switch (trigger)
         {
             case AtTrigger at:
@@ -193,7 +195,8 @@ public sealed partial class TriggerRowViewModel : ObservableObject
 
     public static IReadOnlyList<string> KindNames => WhenThisRuns.Kinds;
 
-    public static IReadOnlyList<string> OnlyNames => WhenThisRuns.OnlyNames;
+    /// <summary>"Only if": what must hold for this event to start the flow (D-175).</summary>
+    public ConditionsViewModel Conditions { get; }
 
     public static IReadOnlyList<string> EventNames { get; } = [.. WhenThisRuns.EventChoices.Select(c => c.Sentence)];
 
@@ -326,9 +329,6 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     public partial int EventIndex { get; set; }
 
     [ObservableProperty]
-    public partial int OnlyIndex { get; set; }
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowNetworkName))]
     public partial int ConnectionIndex { get; set; }
 
@@ -386,8 +386,6 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     }
 
     partial void OnEventIndexChanged(int value) => Edit(t => value >= 0 && value < WhenThisRuns.EventChoices.Count ? WhenThisRuns.WithEvent(t, WhenThisRuns.EventChoices[value].Name) : t);
-
-    partial void OnOnlyIndexChanged(int value) => Edit(t => WhenThisRuns.WithOnly(t, value));
 
     partial void OnConnectionIndexChanged(int value) => Edit(t => WhenThisRuns.WithConnection(t, value));
 

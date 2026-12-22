@@ -112,7 +112,7 @@ public class TriggerTests
             "      - { every: 30m }",
             "      - { once: \"2026-12-01 09:30\", ifMissed: run, grace: 1h }",
             "      - { on: engine.start }",
-            "      - { on: session.unlock, only: onBattery }",
+            "      - { on: session.unlock, onlyIf: [{ step: power.source, with: { is: onBattery } }] }",
             "      - { on: network.disconnected }",
             ""));
         Assert.Empty(load.Problems);
@@ -123,7 +123,7 @@ public class TriggerTests
         Assert.Equal(new AtTrigger(new(9, 0), Days.Mon | Days.Wed | Days.Sat) { IfMissed = IfMissed.Skip, Grace = TimeSpan.FromMinutes(5) }, flow.Triggers[2]);
         Assert.Equal(new EveryTrigger(TimeSpan.FromHours(2), new(9, 0), new(18, 0)), flow.Triggers[3]);
         Assert.IsType<EngineStartTrigger>(flow.Triggers[6]);
-        Assert.Equal(new EventTrigger("session.unlock") { Only = "onBattery" }, flow.Triggers[7]);
+        Assert.Equal(new EventTrigger("session.unlock") { OnlyIf = [new StepNode("if1", "power.source") { With = new([KeyValuePair.Create("is", (ParamValue)new ScalarParam("onBattery"))]) }] }, flow.Triggers[7]);
 
         var saved = ConfigYaml.Save(load.Config);
         var again = ConfigYaml.Load(saved);
@@ -159,7 +159,7 @@ public class TriggerTests
     [InlineData("{ every: 10s }")]
     [InlineData("{ every: 25h }")]
     [InlineData("{ at: \"22:30\", only: onBattery }")]
-    [InlineData("{ every: 2h, only: onAC }")]
+    [InlineData("{ on: session.unlock, only: onAC }")]
     [InlineData("{ every: 2h, between: [\"09:00\"] }")]
     [InlineData("{ every: 2h, between: [\"09:00\", \"09:00\"] }")]
     [InlineData("{ between: [\"09:00\", \"18:00\"] }")]
@@ -185,11 +185,11 @@ public class TriggerTests
     {
         var flow = new Flow("f", "f", [])
         {
-            Triggers = [new EventTrigger("nope"), new EveryTrigger(TimeSpan.FromSeconds(5)), new EveryTrigger(TimeSpan.FromHours(25)), new AtTrigger(new(2, 0), Days.Daily) { Only = "onAC" }, new AtTrigger(new(1, 0), Days.None),
+            Triggers = [new EventTrigger("nope"), new EveryTrigger(TimeSpan.FromSeconds(5)), new EveryTrigger(TimeSpan.FromHours(25)), new AtTrigger(new(2, 0), Days.Daily), new AtTrigger(new(1, 0), Days.None),
                 new EventTrigger("session.lock"), new EventTrigger("session.lock")],
         };
         var problems = ConfigValidator.Validate(new Configuration { Flows = [flow] }).Where(p => p.Path.Contains("triggers", StringComparison.Ordinal)).ToList();
-        Assert.Equal(6, problems.Count);
+        Assert.Equal(5, problems.Count);
         Assert.All(problems, p => Assert.Equal(Severity.Warning, p.Severity));
     }
 
@@ -210,18 +210,6 @@ public class TriggerTests
         Assert.Equal(23, TriggerText.Events.Count);
         Assert.All(TriggerText.Events, e => Assert.True(TriggerText.IsEvent(e)));
         Assert.False(TriggerText.IsEvent("window.opened"));
-    }
-
-    [Fact]
-    public void OnlyMustBeAKnownCondition()
-    {
-        var flow = new Flow("f", "f", [])
-        {
-            Triggers = [new EventTrigger("session.lock") { Only = "onBattery" }, new EventTrigger("session.unlock") { Only = "onFire" }],
-        };
-        var problem = Assert.Single(ConfigValidator.Validate(new Configuration { Flows = [flow] }), p => p.Path.Contains("triggers", StringComparison.Ordinal));
-        Assert.Equal(Severity.Warning, problem.Severity);
-        Assert.Contains("onFire", problem.Message, StringComparison.Ordinal);
     }
 
     [Fact]

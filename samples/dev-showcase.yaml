@@ -145,6 +145,14 @@ flows:
     nodes:
       - { id: m, step: menu.show, with: { items: [morning, desk, ask, guard, answer, failures, fan, caller], title: "Showcase", layout: grid } }
 
+  conditions:
+    name: Three plans, no checks
+    nodes:
+      - { id: q, step: prompt.ask, with: { mode: choose, question: "Volume plan?", choices: [Loud, Quiet, Off], timeout: 30s, onTimeout: use-default, default: Quiet } }
+      - { id: loud, step: notify, with: { text: "Loud, and you are plugged in", sound: false }, after: [{ id: q, answer: Loud }], onlyIf: [{ step: power.source }] }
+      - { id: quiet, step: notify, with: { text: "Quiet", sound: false }, after: [{ id: q, answer: Quiet }] }
+      - { id: off, step: notify, with: { text: "Off, in the evening", sound: false }, after: [{ id: q, answer: Off }], onlyIf: [{ step: time.check, with: { from: "18:00", to: "23:59" } }] }
+
   draft:
     name: Draft (off)
     enabled: false

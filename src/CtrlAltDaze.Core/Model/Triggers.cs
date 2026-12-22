@@ -29,11 +29,14 @@ public enum IfMissed
 /// <summary>
 /// One way a flow starts by itself (M20, DESIGN §1). Schedules (<see cref="ScheduleTrigger"/>) are computed by
 /// <see cref="ScheduleTable"/>; <see cref="EventTrigger"/> and <see cref="EngineStartTrigger"/> are fired by the runtime.
-/// <see cref="Only"/> is a step condition id (M14) checked when the trigger fires; the runtime validates it (T20.3).
 /// </summary>
 public abstract record Trigger
 {
-    public string? Only { get; init; }
+    /// <summary>
+    /// "Only if" (D-175): checks that must all hold for this way to start the flow, read when it fires, beside the flow's own
+    /// <see cref="Flow.OnlyIf"/>.
+    /// </summary>
+    public ValueList<StepNode> OnlyIf { get; init; } = [];
 }
 
 /// <summary>A trigger with due times. <see cref="Grace"/> null = the setting's default (10 min).</summary>
@@ -139,18 +142,12 @@ public static class TriggerText
     ];
 
     /// <summary>
-    /// What a trigger's <c>only</c> may say (T20.3): context-free machine conditions the runtime reads when the
-    /// trigger fires. A step's "Only if" needs a step's device or program, a trigger has none, so these stand alone.
-    /// </summary>
-    public static readonly IReadOnlyList<string> Conditions = ["onBattery", "onAC"];
-
-    /// <summary>
     /// Whether a schedule can ever be due and is one the runtime may register: the validator's schedule rules in one
     /// place, so the runtime skips exactly what the validator calls ignored.
     /// </summary>
     public static bool IsValidSchedule(ScheduleTrigger rule)
     {
-        if (rule.Only is not null || rule.Grace < TimeSpan.Zero)
+        if (rule.Grace < TimeSpan.Zero)
             return false;
         return rule switch
         {
@@ -160,8 +157,6 @@ public static class TriggerText
             _ => true,
         };
     }
-
-    public static bool IsCondition(string? name) => name is not null && Conditions.Contains(name);
 
     /// <summary><c>network.connected</c> and <c>network.disconnected</c>: the events <c>via</c> and <c>ssid</c> narrow.</summary>
     public static bool IsNetworkEvent(string? name) => name is "network.connected" or "network.disconnected";
