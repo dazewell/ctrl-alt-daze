@@ -2387,6 +2387,17 @@ User (2026-12-23) said yes to "Connect checks that the phone really responds and
 - Asked before the step's own command, never by repeating it: a key press or "open" sent twice does it twice.
 - Rejected: `adb reconnect` (its answer doesn't say which link it took down) and restarting the adb server (drops every device). `android.check` still reads `adb devices`, so it can call a dead link connected.
 
+## D-188 · 2026-12-23 · "Keep trying for": a time limit for all tries of a step
+User (2026-12-23) said yes to it for every step, after "I need to initiate it and wait and retry the whole init and then check again". Wait (D-186) is for what happens by itself; this is for what the step has to start.
+**Decision:** `retry.for` (0 to 24h, 0 = off, also over a type default) beside `count` and `delay`; per field inherited like them (D-080).
+- **With a count, whichever ends first; without one (0) only the time decides.** So "for 2m" alone is enough, and old configs run as before.
+- **The time starts with the first try**, after "Only if", and holds pauses, waits for a device lock, rounds and For each items. It ends a running try; "Give up after" stays the limit of one try. No try starts that the pause leaves no time for, so it can fail a little early.
+- **The pause is 1 s at least**, or a step that fails at once would spin. Runs keep the first 50 retry starts.
+- **The failure names the last real reason** ("Kept trying for 1m: The phone is off"), not that the last try was cut.
+- **Steps that would do it twice** (`KeepTrying.MayDoTwice`: Telegram, web requests other than GET, keys, media, volume steps, Power) are not repeated after a try that ran out of time, since it may have worked; after a clear failure they are. The step panel says so. With a count alone nothing changes: people chose that number.
+- A question, menu or wait that is longer than the time is a problem of the flow, as with "Give up after".
+- Rejected: replacing the count (breaks configs, and "3 times" is a fair wish), and a "repeat until" block around steps (Run flow has rounds already, and they share this time).
+
 ## D-189 · 2026-12-23 · Flows are laid out top to bottom unless another shape is picked
 User (2026-12-23): "let's make top to bottom the default layout given that we have panels on the left and right - and horizontal space is limited". Supersedes D-115's default.
 **Decision:** `LayoutOptions.DefaultShape` = top to bottom, for new flows and for existing ones with no layout of their own. Left to right is a stored choice now; Reset layout gives top to bottom.

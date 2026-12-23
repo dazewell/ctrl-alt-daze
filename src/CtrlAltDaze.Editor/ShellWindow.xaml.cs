@@ -1753,6 +1753,8 @@ public sealed partial class ShellWindow : Window
 
     private void OnResetRetryDelay(object sender, RoutedEventArgs e) => RowOf(sender).ResetRetryDelay();
 
+    private void OnResetKeepTryingFor(object sender, RoutedEventArgs e) => RowOf(sender).ResetKeepTryingFor();
+
     private void OnResetPolicy(object sender, RoutedEventArgs e) => RowOf(sender).ResetPolicy();
 
     private void OnResetOnly(object sender, RoutedEventArgs e) => RowOf(sender).ResetOnly();

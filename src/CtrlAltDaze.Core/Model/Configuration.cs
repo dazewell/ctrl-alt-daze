@@ -25,6 +25,8 @@ public sealed record StepDefault
 
     public TimeSpan? RetryDelay { get; init; }
 
+    public TimeSpan? RetryFor { get; init; }
+
     public FailurePolicy? OnFailure { get; init; }
 
     /// <summary>"Only if" for every step of the type (D-081, B8): a condition id of the type; <c>always</c> is a valid entry.</summary>

@@ -264,7 +264,8 @@ public sealed class FlowRunner
 
     /// <summary>One try of an ordinary step: null <paramref name="Error"/> = it worked; <paramref name="EndsFlow"/> = see <see cref="StepEndsFlowException"/>.</summary>
     /// <param name="NotMet">A check read its fact and it isn't as asked (<see cref="CheckNotMetException"/>), as opposed to failing to read it.</param>
-    private readonly record struct AttemptResult(string? Error, bool EndsFlow = false, string? SkippedBecause = null, bool Stop = false, bool NotMet = false);
+    /// <param name="TimedOut">The step was running when its time was up: it may have done its work all the same.</param>
+    private readonly record struct AttemptResult(string? Error, bool EndsFlow = false, string? SkippedBecause = null, bool Stop = false, bool NotMet = false, bool TimedOut = false);
 
     /// <param name="Chain">Flow ids from the top run down to this run's flow.</param>
     private sealed record RunScope(Guid RunId, string[] Chain, Guid? ParentRunId, string? ParentNodeId, string Trigger = "")
@@ -274,7 +275,23 @@ public sealed class FlowRunner
     }
 
     /// <summary>One try of a call that waits.</summary>
-    private readonly record struct CallTry(string? Error, CalledRun? Called, bool Quiet);
+    private readonly record struct CallTry(string? Error, CalledRun? Called, bool Quiet, bool TimedOut = false);
+
+    /// <summary>Tries whose start Runs marks; a step that kept trying for hours must not fill the history.</summary>
+    private const int MaxShownRetries = 50;
+
+    /// <summary>The time a step's tries have: <paramref name="Each"/> for one, <paramref name="All"/> for all of them (null = no such limit).</summary>
+    private sealed record TryBudget(TimeSpan Each, TimeSpan? All, Func<TimeSpan> Spent)
+    {
+        /// <summary>What is left for all tries; null = no such limit.</summary>
+        public TimeSpan? Left => All - Spent();
+
+        /// <summary>The limit of a try, call or item that starts now.</summary>
+        public TimeSpan ForOne => Left is { } left && RoundUp(left) is var rest && rest < Each ? rest : Each;
+
+        /// <summary>To a tenth of a second, so a failure says "within 1m" and not "within 59.998s".</summary>
+        private static TimeSpan RoundUp(TimeSpan left) => TimeSpan.FromMilliseconds(Math.Max(1, Math.Ceiling(left.TotalMilliseconds / 100)) * 100);
+    }
 
     /// <summary>What a Wait gets on top of its own length before the step's time limit ends it.</summary>
     private static readonly TimeSpan WaitMargin = TimeSpan.FromMinutes(2);
@@ -361,14 +378,31 @@ public sealed class FlowRunner
                 return Done(StepResult.Failed, 1, FlowEach.TooLong);
             each = new EachRun(items, FlowEach.StopAt(node), repeat.Pause, ReadsSensitive(values, texts) || StepValues.UsesSensitive(flow, texts, _catalog, CalledFlows));
         }
-        var attempts = 1 + Math.Max(0, node.RetryCount ?? 0);
+        // "Keep trying for" (D-188): one clock for all tries, their pauses and what a call repeats. Without a count of its own, time alone decides.
+        var count = Math.Max(0, node.RetryCount ?? 0);
+        TimeSpan? keepFor = !DryRun && node.RetryFor is { } all && all > TimeSpan.Zero ? all : null;
+        var attempts = keepFor is not null && count == 0 ? int.MaxValue : 1 + count;
+        var pause = node.RetryDelay ?? StepSettings.DefaultRetryDelay;
+        if (keepFor is not null && pause < KeepTrying.LeastPause)
+            pause = KeepTrying.LeastPause;
+        var tryingSince = _time.GetTimestamp();
+        var budget = new TryBudget(timeout, keepFor, () => _time.GetElapsedTime(tryingSince));
         string? error = null;
+        StepRun GaveUp(int tried, string? why)
+        {
+            why = $"Kept trying for {Duration.Format(keepFor)}: {why}";
+            values.SetError(written.Id, why);
+            return Done(StepResult.Failed, tried, why);
+        }
         for (var attempt = 1; attempt <= attempts; attempt++)
         {
+            if (attempt > 1 && budget.Left is { } left && left <= pause) // no try could start in time: say so now
+                return GaveUp(attempt - 1, error);
+            var lastError = error;
             try
             {
                 if (attempt > 1)
-                    await Task.Delay(node.RetryDelay ?? StepSettings.DefaultRetryDelay, _time, flowToken).ConfigureAwait(false);
+                    await Task.Delay(pause, _time, flowToken).ConfigureAwait(false);
                 flowToken.ThrowIfCancellationRequested(); // a cancelled run starts no further side effects
             }
             catch (OperationCanceledException)
@@ -379,7 +413,8 @@ public sealed class FlowRunner
             {
                 return Done(StepResult.Failed, attempt - 1, e.Message);
             }
-            if (attempt > 1)
+            var timedOut = false;
+            if (attempt > 1 && retries.Count < MaxShownRetries)
                 retries.Add(_time.GetElapsedTime(runTicks));
             values.Clear(node.Id); // an attempt starts: the last attempt's values stand (D-129)
             if (attempt > 1 || !announced)
@@ -387,7 +422,7 @@ public sealed class FlowRunner
                     { ParentRunId = scope.ParentRunId, ParentNodeId = scope.ParentNodeId });
             if (each is not null)
             {
-                (error, var last, quiet) = await RunItemsAsync(each, scope, flow, node, timeout, values, library, flowToken).ConfigureAwait(false);
+                (error, var last, quiet, _) = await RunItemsAsync(each, scope, flow, node, budget, values, library, flowToken).ConfigureAwait(false);
                 called = last ?? called;
                 summary = each.Summary;
                 if (quiet)
@@ -404,6 +439,12 @@ public sealed class FlowRunner
                     round++;
                     if (round > 1)
                     {
+                        if (budget.Left <= repeat.Pause)
+                        {
+                            round--;
+                            error ??= $"Only {round} of {repeat.Rounds} rounds fit in the time.";
+                            break;
+                        }
                         try
                         {
                             if (repeat.Pause > TimeSpan.Zero)
@@ -417,9 +458,11 @@ public sealed class FlowRunner
                         }
                         values.Clear(node.Id);
                     }
-                    var call = await CallAsync(scope, flow, node, ConfigValidator.CalledFlow(node) ?? "", FlowInputs.Given(node), timeout, flowToken,
+                    var call = await CallAsync(scope, flow, node, ConfigValidator.CalledFlow(node) ?? "", FlowInputs.Given(node), budget.ForOne, flowToken,
                         values, library).ConfigureAwait(false);
-                    (error, called, quiet) = (call.Error, call.Called ?? called, call.Quiet);
+                    if (round > 1)
+                        lastError = error ?? lastError;
+                    (error, called, quiet, timedOut) = (call.Error, call.Called ?? called, call.Quiet, call.TimedOut);
                     if (quiet)
                         return Done(StepResult.Cancelled, attempt, null);
                     if ((error is null) == repeat.UntilWorks || round >= repeat.Rounds || flowToken.IsCancellationRequested)
@@ -441,8 +484,9 @@ public sealed class FlowRunner
                     AskUntil = DryRun || written.Until.Count == 0 ? null : (most, token) => UnmetUntilAsync(scope, flow, library, written, values, most, token),
                     RunNested = Flows is null ? null : (target, token) => NestedAsync(scope, flow, node, target, c => called = c, token),
                 };
-                var attemptResult = await AttemptAsync(provider!, context, timeout, flowToken).ConfigureAwait(false);
+                var attemptResult = await AttemptAsync(provider!, context, budget.ForOne, flowToken).ConfigureAwait(false);
                 notMet = attemptResult.NotMet;
+                timedOut = attemptResult.TimedOut;
                 // Sensitive values never reach the log or history (D-014): an error or summary that holds one shows its title.
                 var secrets = DryRun ? [] : StepValues.Secrets(flow, node.Id, values, library, _catalog, CalledFlows);
                 error = StepValues.Mask(attemptResult.Error, secrets);
@@ -473,6 +517,14 @@ public sealed class FlowRunner
             values.SetError(node.Id, error);
             if (flowToken.IsCancellationRequested)
                 return Done(StepResult.Cancelled, attempt, error);
+            if (keepFor is not null && timedOut && KeepTrying.MayDoTwice(node))
+            {
+                error += " It may have worked all the same, so it wasn't tried again.";
+                values.SetError(node.Id, error);
+                return Done(StepResult.Failed, attempt, error);
+            }
+            if (budget.Left <= TimeSpan.Zero) // a try that was cut short says less than the one before it
+                return GaveUp(attempt, timedOut ? lastError ?? error : error);
         }
         return Done(StepResult.Failed, attempts, error);
     }
@@ -712,7 +764,7 @@ public sealed class FlowRunner
             FlowOutcome.Failed => new($"{flow.Name} didn't finish: {FirstFailure(flow, result.Nodes)}", called, false),
             _ when result.Stopped => new(null, called, false), // the called flow ended itself on purpose (T24.1): this step is done
             _ when flowToken.IsCancellationRequested => new("Cancelled.", called, false),
-            _ when timeoutCancel.IsCancellationRequested => new($"{flow.Name} didn't finish in {Duration.Format(timeout)}.", called, false),
+            _ when timeoutCancel.IsCancellationRequested => new($"{flow.Name} didn't finish in {Duration.Format(timeout)}.", called, false, TimedOut: true),
             _ => new(null, called, true), // ended quietly from inside (a menu with nothing picked, D-054)
         };
     }
@@ -780,13 +832,18 @@ public sealed class FlowRunner
     /// The items of a For each that haven't worked yet, one after the other (D-180): each a nested call with the step's time limit. Gives the
     /// called flow's outputs as lists (one line per item that gave one) and which items worked. A menu closed inside ends the step's flow, as in any call.
     /// </summary>
-    private async Task<CallTry> RunItemsAsync(EachRun each, RunScope scope, Flow flow, StepNode node, TimeSpan timeout, RunValues values, Library library,
+    private async Task<CallTry> RunItemsAsync(EachRun each, RunScope scope, Flow flow, StepNode node, TryBudget budget, RunValues values, Library library,
         CancellationToken flowToken)
     {
         CalledRun? called = null, failed = null;
         var first = true;
         foreach (var item in each.Items.Where(i => !i.Worked).ToList())
         {
+            if (!first && budget.Left <= each.Pause)
+            {
+                item.Error ??= "There was no time left.";
+                continue;
+            }
             try
             {
                 if (!first && each.Pause > TimeSpan.Zero)
@@ -799,12 +856,13 @@ public sealed class FlowRunner
             }
             first = false;
             item.Outputs.Clear();
-            var call = await CallAsync(scope, flow, node, ConfigValidator.CalledFlow(node) ?? "", FlowInputs.Given(node), timeout, flowToken, values, library, item)
+            var call = await CallAsync(scope, flow, node, ConfigValidator.CalledFlow(node) ?? "", FlowInputs.Given(node), budget.ForOne, flowToken, values, library, item)
                 .ConfigureAwait(false);
             called = call.Called ?? called;
             if (call.Quiet)
                 return new(null, called, true);
-            (item.Worked, item.Error, item.Called) = (call.Error is null, call.Error, call.Called);
+            var cut = call.TimedOut && budget.Left <= TimeSpan.Zero; // says less than why it failed before
+            (item.Worked, item.Error, item.Called) = (call.Error is null, cut ? item.Error ?? call.Error : call.Error, call.Called);
             if (!item.Worked)
                 failed ??= call.Called;
             if (each.StopAt == (item.Worked ? FlowEach.AtSuccess : FlowEach.AtFailure))
@@ -934,7 +992,7 @@ public sealed class FlowRunner
         catch (OperationCanceledException) when (linked.IsCancellationRequested)
         {
             Observe(execution);
-            return new(flowToken.IsCancellationRequested ? "Cancelled." : $"Didn't finish within {Duration.Format(timeout)}.");
+            return new(flowToken.IsCancellationRequested ? "Cancelled." : $"Didn't finish within {Duration.Format(timeout)}.", TimedOut: true);
         }
         catch (StepEndsFlowException e)
         {

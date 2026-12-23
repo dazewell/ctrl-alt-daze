@@ -8,13 +8,23 @@ public sealed record StepSettings(TimeSpan Timeout, int RetryCount, TimeSpan Ret
     /// <summary>Wait between tries when nothing says otherwise (what a retry without a delay always meant).</summary>
     public static readonly TimeSpan DefaultRetryDelay = TimeSpan.Zero;
 
+    /// <summary>The time all tries together may take (D-188); null = the count alone decides. With it, a count of 0 sets no limit.</summary>
+    public TimeSpan? RetryFor { get; init; }
+
+    /// <summary>The step is started again after a failure, by count or by time.</summary>
+    public bool TriesAgain => RetryCount > 0 || RetryFor is not null;
+
     /// <summary>The step's own value, else the type default's, else the built-in; each field alone (D-080).</summary>
     public static StepSettings Resolve(StepNode step, ProviderDescriptor? descriptor, StepDefault? typeDefault) => new(
         step.Timeout ?? typeDefault?.Timeout ?? descriptor?.DefaultTimeout ?? TimeSpan.FromSeconds(30),
         step.RetryCount ?? typeDefault?.RetryCount ?? 0,
-        step.RetryDelay ?? typeDefault?.RetryDelay ?? DefaultRetryDelay,
+        step.RetryDelay ?? typeDefault?.RetryDelay ?? (ForOf(step, typeDefault) is null ? DefaultRetryDelay : KeepTrying.LeastPause),
         step.OnFailure ?? typeDefault?.OnFailure ?? FailurePolicy.Stop,
-        step.Only ?? typeDefault?.Only);
+        step.Only ?? typeDefault?.Only)
+    { RetryFor = ForOf(step, typeDefault) };
+
+    private static TimeSpan? ForOf(StepNode step, StepDefault? typeDefault) =>
+        (step.RetryFor ?? typeDefault?.RetryFor) is { } all && all > TimeSpan.Zero ? all : null;
 }
 
 /// <summary>Fills a flow's inherited fields from <c>settings.stepDefaults</c>, like <see cref="FlowInputs"/>.</summary>
@@ -49,7 +59,7 @@ public static class StepDefaults
         // An unknown step type has no timeout to resolve; leave it for the runner to fail with its own message.
         // Nor has a Wait with no limit of its own: it lasts as long as it says, which may come from a value (D-171).
         return (descriptor is null || step.Step == ProviderCatalog.WaitId) && step.Timeout is null && typeDefault?.Timeout is null
-            ? step with { RetryCount = resolved.RetryCount, RetryDelay = resolved.RetryDelay, OnFailure = resolved.OnFailure, Only = resolved.Only }
-            : step with { Timeout = resolved.Timeout, RetryCount = resolved.RetryCount, RetryDelay = resolved.RetryDelay, OnFailure = resolved.OnFailure, Only = resolved.Only };
+            ? step with { RetryCount = resolved.RetryCount, RetryDelay = resolved.RetryDelay, RetryFor = resolved.RetryFor, OnFailure = resolved.OnFailure, Only = resolved.Only }
+            : step with { Timeout = resolved.Timeout, RetryCount = resolved.RetryCount, RetryDelay = resolved.RetryDelay, RetryFor = resolved.RetryFor, OnFailure = resolved.OnFailure, Only = resolved.Only };
     }
 }

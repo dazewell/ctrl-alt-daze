@@ -220,7 +220,16 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string TimeoutPlaceholder { get; private set; } = "";
 
-    public bool CanRetryDelay => Retries > 0;
+    /// <summary>"Keep trying for", seconds; 0 = off (D-188).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRetryDelay))]
+    public partial double KeepTryingFor { get; set; }
+
+    /// <summary>What "Keep trying for" does together with the settings below it.</summary>
+    [ObservableProperty]
+    public partial string KeepTryingNote { get; private set; } = "";
+
+    public bool CanRetryDelay => Retries > 0 || KeepTryingFor > 0;
 
     // ---- Test this step ----
 
@@ -975,7 +984,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             {
                 RetryCount = count == 0 && inherited?.RetryCount is null ? null : count,
                 // A first retry waits 1 s unless the type's default has a delay of its own.
-                RetryDelay = count == 0 ? null : s.RetryDelay ?? (inherited?.RetryDelay is null ? TimeSpan.FromSeconds(1) : null),
+                RetryDelay = count == 0 ? KeepsTrying(s) ? s.RetryDelay : null : s.RetryDelay ?? (inherited?.RetryDelay is null ? TimeSpan.FromSeconds(1) : null),
             };
         });
     }
@@ -983,8 +992,19 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
     partial void OnRetryDelayChanged(double value)
     {
         var delay = TimeSpan.FromMilliseconds(Math.Round(Math.Max(0, double.IsNaN(value) ? 0 : value) * 1000));
-        EditStep(s => (s.RetryCount ?? TypeDefault(s.Step)?.RetryCount) is > 0 ? s with { RetryDelay = delay } : s);
+        EditStep(s => StepSettings.Resolve(s, null, TypeDefault(s.Step)).TriesAgain ? s with { RetryDelay = delay } : s);
     }
+
+    /// <summary>Off is stored as "not set", unless the type's default is on.</summary>
+    partial void OnKeepTryingForChanged(double value) => EditStep(s =>
+    {
+        TimeSpan? all = double.IsNaN(value) || value <= 0 ? TypeDefault(s.Step)?.RetryFor is null ? null : TimeSpan.Zero
+            : TimeSpan.FromMilliseconds(Math.Round(value * 1000));
+        var next = s with { RetryFor = all };
+        return StepSettings.Resolve(next, null, TypeDefault(s.Step)).TriesAgain ? next : next with { RetryDelay = null };
+    });
+
+    private bool KeepsTrying(StepNode s) => StepSettings.Resolve(s, null, TypeDefault(s.Step)).RetryFor is not null;
 
     partial void OnTimeoutChanged(double value) => EditStep(s => s with
     {

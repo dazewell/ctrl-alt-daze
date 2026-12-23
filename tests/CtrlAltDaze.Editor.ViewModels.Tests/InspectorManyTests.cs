@@ -178,6 +178,19 @@ public sealed class InspectorManyTests : IDisposable
     }
 
     [Fact]
+    public void KeepTryingForIsSetOnAllAndNoughtClearsIt()
+    {
+        _canvas.SelectOnly(["w1", "w2"]);
+        _inspector.ManyKeepTryingFor = 60;
+        Assert.Equal(TimeSpan.FromMinutes(1), Step("w1").RetryFor);
+        Assert.Equal(TimeSpan.FromMinutes(1), Step("w2").RetryFor);
+        Assert.True(_inspector.ManyCanRetryDelay);
+        _inspector.ManyKeepTryingFor = 0;
+        Assert.Null(Step("w1").RetryFor);
+        Assert.Null(Step("w2").RetryFor);
+    }
+
+    [Fact]
     public void ZeroTimeoutClearsItOnAll()
     {
         _canvas.SelectOnly(["w1", "w2"]);

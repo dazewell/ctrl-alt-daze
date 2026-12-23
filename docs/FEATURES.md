@@ -10,7 +10,7 @@ What Ctrl Alt Daze does, stack-independent. Source: the 2026-10-31 plan §2. Sta
   and skips propagate (only `always` edges fire from a skipped node).
 - Node failure policy: `stop` (default: cancel the flow) · `skip` ("Skip what follows": skips the steps after it, other branches
   go on) · `ignore` ("It doesn't matter": counts as done; from older flows, no longer offered, D-185. On a step
-  with lines its `success` lines run too and read "Even if it fails"). Retries (count, delay), timeout
+  with lines its `success` lines run too and read "Even if it fails"). Retries (count, delay, and "Keep trying for": a time all tries share, D-188), timeout
   (provider default, overridable). A card fails if a member fails with `stop`/`skip`; its own policy then
   applies to what follows it. No nested cards.
 - A failed node with an outgoing `always` edge doesn't stop the flow either, and its failure is no problem of the run (D-185).

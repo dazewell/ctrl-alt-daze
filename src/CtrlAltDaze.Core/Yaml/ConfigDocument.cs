@@ -268,6 +268,9 @@ public sealed class RetryDocument
     public string? Count { get; set; }
 
     public string? Delay { get; set; }
+
+    /// <summary>"Keep trying for" (D-188).</summary>
+    public string? For { get; set; }
 }
 
 /// <summary>An <c>after:</c> item: a bare id, or <c>{ id, when }</c> or <c>{ id, answer }</c> (<see cref="AfterConverter"/>).</summary>

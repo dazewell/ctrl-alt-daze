@@ -138,6 +138,8 @@ public class StepDefaultsTests
     [InlineData("wait: { timeout: 25h }", "settings.stepDefaults.wait.timeout")]
     [InlineData("wait: { retry: { count: 11 } }", "settings.stepDefaults.wait.retry.count")]
     [InlineData("wait: { retry: { count: 1, delay: -1s } }", "settings.stepDefaults.wait.retry.delay")]
+    [InlineData("wait: { retry: { for: 25h } }", "settings.stepDefaults.wait.retry.for")]
+    [InlineData("wait: { retry: { for: -1s } }", "settings.stepDefaults.wait.retry.for")]
     [InlineData("wait: { onFailure: nope }", "settings.stepDefaults.wait.onFailure")]
     public void BadEntriesBecomeProblemsAndTheBadPartIsDropped(string entry, string path)
     {
@@ -149,6 +151,33 @@ public class StepDefaultsTests
         Assert.DoesNotContain(load.Config.Settings.StepDefaults, d => d.Value.RetryCount > ConfigValidator.MaxRetries || d.Value.RetryDelay < TimeSpan.Zero);
         Assert.DoesNotContain("xyz", load.Config.Settings.StepDefaults.Keys);
         Assert.DoesNotContain("group", load.Config.Settings.StepDefaults.Keys);
+    }
+
+    [Fact]
+    public void KeepTryingForIsReadSavedAndInherited()
+    {
+        const string yaml = "settings:\n  stepDefaults:\n    notify: { retry: { for: 2m } }\nflows:\n  f:\n    nodes:\n"
+            + "      - { id: a, step: notify, with: { text: x } }\n"
+            + "      - { id: b, step: notify, with: { text: x }, retry: { count: 3, for: 30s } }\n"
+            + "      - { id: c, step: notify, with: { text: x }, retry: { for: 0s } }\n";
+        var config = Load(ConfigYaml.Save(Load(yaml)));
+        var kind = config.Settings.StepDefaults["notify"];
+        StepSettings Of(string id) => StepSettings.Resolve((StepNode)config.Flows[0].FindNode(id)!, null, kind);
+
+        Assert.Equal((TimeSpan.FromMinutes(2), 0, true), (Of("a").RetryFor, Of("a").RetryCount, Of("a").TriesAgain));
+        Assert.Equal((TimeSpan.FromSeconds(30), 3), (Of("b").RetryFor, Of("b").RetryCount));
+        Assert.Equal((null, false), (Of("c").RetryFor, Of("c").TriesAgain)); // 0 turns the type's default off
+        Assert.DoesNotContain(ConfigValidator.Validate(config), p => p.Severity == Severity.Error);
+    }
+
+    [Theory]
+    [InlineData("step: notify, with: { text: x }, retry: { for: 25h }", ".retry.for")]
+    [InlineData("step: wait, with: { duration: 1m }, retry: { for: 30s }", ".retry.for")]
+    [InlineData("step: prompt.ask, with: { question: Go?, timeout: 1m }, retry: { for: 30s }", ".timeout")]
+    public void KeepTryingForThatCannotWorkIsAProblem(string step, string where)
+    {
+        var config = Load($"flows:\n  f:\n    nodes:\n      - {{ id: a, {step} }}\n");
+        Assert.Contains(ConfigValidator.Validate(config), p => p.Severity == Severity.Error && p.Path.EndsWith(where, StringComparison.Ordinal));
     }
 
     [Fact]

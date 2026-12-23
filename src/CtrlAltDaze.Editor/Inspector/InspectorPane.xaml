@@ -664,6 +664,25 @@
                 <ContentControl IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch">
                 <StackPanel Visibility="{x:Bind ViewModel.IsStep, Mode=OneWay}" Spacing="8" motion:Motion.Animate="True">
                     <TextBlock Text="Timing" Style="{StaticResource InspectorSection}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumberBox Header="Keep trying for" Value="{x:Bind ViewModel.KeepTryingFor, Mode=TwoWay}" Minimum="0" Maximum="86400"
+                                   Opacity="{x:Bind local:InspectorPane.Dim(ViewModel.KeepTryingForIsSet), Mode=OneWay}"
+                                   SpinButtonPlacementMode="Inline" MinWidth="200" />
+                        <TextBlock Text="s" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-4,0,0" motion:Motion.Animate="True">
+                        <TextBlock Text="Default" Style="{StaticResource SettingsCardDescription}" VerticalAlignment="Center"
+                                   Visibility="{x:Bind local:InspectorPane.ShowDefault(ViewModel.IsStep, ViewModel.KeepTryingForIsSet), Mode=OneWay}" />
+                        <HyperlinkButton Command="{x:Bind ViewModel.ResetKeepTryingForCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ResetKeepTryingForTip, Mode=OneWay}"
+                                         Visibility="{x:Bind local:InspectorPane.ShowSet(ViewModel.IsStep, ViewModel.KeepTryingForIsSet), Mode=OneWay}"
+                                         AutomationProperties.Name="Reset Keep trying for">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <FontIcon Glyph="&#xE777;" FontSize="12" />
+                                <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </StackPanel>
+                        </HyperlinkButton>
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.KeepTryingNote, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
                     <NumberBox Header="Try again" Value="{x:Bind ViewModel.Retries, Mode=TwoWay}" Minimum="0" Maximum="10"
                                Opacity="{x:Bind local:InspectorPane.Dim(ViewModel.RetriesIsSet), Mode=OneWay}"
                                SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" />
@@ -819,6 +838,25 @@
 
                 <StackPanel Visibility="{x:Bind ViewModel.ManyHasTiming, Mode=OneWay}" Spacing="8">
                     <TextBlock Text="Timing" Style="{StaticResource InspectorSection}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumberBox Header="Keep trying for" Value="{x:Bind ViewModel.ManyKeepTryingFor, Mode=TwoWay}" Minimum="0" Maximum="86400"
+                               PlaceholderText="Mixed" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" MinWidth="200"
+                               Opacity="{x:Bind local:InspectorPane.DimRow(ViewModel.ManyKeepTryingForView), Mode=OneWay}"
+                               AutomationProperties.Name="{x:Bind ViewModel.ManyKeepTryingForView.Name, Mode=OneWay}" />
+                        <TextBlock Text="s" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-4,0,0" motion:Motion.Animate="True">
+                        <TextBlock Text="{x:Bind ViewModel.ManyKeepTryingForView.Caption, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" VerticalAlignment="Center"
+                               Visibility="{x:Bind ViewModel.ManyKeepTryingForView.ShowCaption, Mode=OneWay}" />
+                        <HyperlinkButton Command="{x:Bind ViewModel.ResetManyKeepTryingForCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ManyKeepTryingForView.ResetTip, Mode=OneWay}"
+                                     Visibility="{x:Bind ViewModel.ManyKeepTryingForView.ShowReset, Mode=OneWay}"
+                                     AutomationProperties.Name="{x:Bind ViewModel.ManyKeepTryingForView.ResetTip, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <FontIcon Glyph="&#xE777;" FontSize="12" />
+                            <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        </StackPanel>
+                    </HyperlinkButton>
+                    </StackPanel>
                     <NumberBox Header="Try again" Value="{x:Bind ViewModel.ManyRetries, Mode=TwoWay}" Minimum="0" Maximum="10"
                                PlaceholderText="Mixed" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" MinWidth="200"
                                Opacity="{x:Bind local:InspectorPane.DimRow(ViewModel.ManyRetriesView), Mode=OneWay}"

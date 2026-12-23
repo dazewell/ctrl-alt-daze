@@ -109,7 +109,7 @@ No coordinates: layout is computed (D-020); node order within a column is the or
 Edges are `after: [id | {id, when} | {id, answer}]` on the target node (`answer`: one or a list, D-173, `Model/StepAnswers`: who gives answers,
 "text = value", which links are for the others; only success edges name answers); a card is
 `{ id: g1, group: [hp, buds], after: [...] }` and its members carry no `after`. Node keys: `id`, `step` |
-`group`, `name`, `with`, `after`, `onFailure` (stop/skip/ignore), `timeout`, `retry: { count, delay }`, `only` (a `ProviderDescriptor.Conditions` id or `always`, D-081);
+`group`, `name`, `with`, `after`, `onFailure` (stop/skip/ignore), `timeout`, `retry: { count, delay, for }`, `only` (a `ProviderDescriptor.Conditions` id or `always`, D-081);
 cards take no `with`/`timeout`/`retry`/`only`. A failed node with an outgoing `when: failure` edge has
 `settings.stepDefaults` (D-080) holds per-step-type `timeout`, `retry`, `onFailure`; a node field left null inherits it (own > type > built-in, per field, `StepSettings.Resolve`; `StepDefaults.Apply` fills a flow). An explicit `onFailure: stop` is kept on save.
 handled its failure: its `onFailure` policy is not applied, the fallback runs, its `success` dependents are
@@ -169,6 +169,7 @@ descriptor's) on the injected `TimeProvider`. `WaitAsync` ends an attempt on tim
 its token (the abandoned task is observed). A stopped or cancelled flow cancels the running steps; the runner
 awaits them all. Returns `RunResult` (flow outcome + `NodeResult` per node: attempts, error text, duration).
 "Only if" (D-081): at attempt 1, after the lock and inside the timeout, the runner asks the `IFactProbe` named by the step's `ConditionSpec.Fact` (`Runtime/Providers`; read-only, only when the step runs). Unmet = the attempt ends Succeeded with `NodeResult.SkippedBecause` (the probe's sentence; not `NodeOutcome.Skipped`); a throw, a timeout or no probe = run the step. Never again on a retry. The dry runner has no probes, so every condition counts as met. Run history keeps the field (old records read as null).
+Keep trying for (D-188): `retry.for` gives `RunStepAsync` one `TryBudget`; every try, called flow, round and item starts with `ForOne` = the smaller of the time limit and what is left. Anything new that repeats inside a step must check `Left` first.
 Wait until (D-186): `WaitProvider` loops over `StepContext.AskUntil`, which the runner fills from the step's `until:` checks (`FlowRunner.AskAsync`, shared with `onlyIf`; each check takes and frees its own lock per look). The limit is the provider's; the step's time limit follows it with 2 min to spare. `FlowChecks` is the one walker of both lists: a new place that reads `StepNode.OnlyIf` directly must read `Until` too.
 `ResourceLocks` (one per engine, shared by all runners): around each attempt the runner takes the descriptor's
 `Resources` with `{param}` filled in (a Bluetooth ref becomes the device's address, so aliases share a lock), in ordinal order (no deadlocks). Waiting counts

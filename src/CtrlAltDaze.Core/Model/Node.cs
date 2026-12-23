@@ -56,6 +56,9 @@ public sealed record StepNode(string Id, string Step) : Node(Id)
     /// <summary>Wait between attempts; null = inherit, else <see cref="StepSettings.DefaultRetryDelay"/>.</summary>
     public TimeSpan? RetryDelay { get; init; }
 
+    /// <summary>"Keep trying for" (<see cref="KeepTrying"/>): the time all tries together may take; zero = off, null = inherit, else off.</summary>
+    public TimeSpan? RetryFor { get; init; }
+
     /// <summary>"Only if" (D-081): a <see cref="OnlyAlways"/> or a <c>ConditionSpec.Id</c> of the step type. Null = absent = always.</summary>
     public string? Only { get; init; }
 

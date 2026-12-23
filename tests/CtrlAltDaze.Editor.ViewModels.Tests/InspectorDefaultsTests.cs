@@ -43,6 +43,41 @@ public sealed class InspectorDefaultsTests : IDisposable
     }
 
     [Fact]
+    public void KeepTryingForStandsBesideTheCount()
+    {
+        _canvas.Select("vol");
+        _inspector.KeepTryingFor = 60;
+        _inspector.RetryDelay = 4;
+        Assert.Equal((TimeSpan.FromMinutes(1), 3), (Step("vol").RetryFor!.Value, Step("vol").RetryCount));
+        Assert.Contains("whichever comes first", _inspector.KeepTryingNote, StringComparison.Ordinal);
+
+        _inspector.Retries = 0; // the pause still belongs to the time
+        Assert.Equal(TimeSpan.FromSeconds(4), Step("vol").RetryDelay);
+        Assert.True(_inspector.CanRetryDelay);
+
+        _inspector.KeepTryingFor = 0;
+        Assert.Null(Step("vol").RetryFor);
+        Assert.Null(Step("vol").RetryDelay);
+        Assert.False(_inspector.CanRetryDelay);
+    }
+
+    [Fact]
+    public void ATypeDefaultForKeepTryingForCanBeTurnedOffAndReset()
+    {
+        _canvas.Select("vol");
+        SetDefault(Step("vol").Step, new StepDefault { RetryFor = TimeSpan.FromMinutes(1) });
+        Assert.Equal((60d, false), (_inspector.KeepTryingFor, _inspector.KeepTryingForIsSet));
+
+        _inspector.KeepTryingFor = 0;
+        Assert.Equal(TimeSpan.Zero, Step("vol").RetryFor);
+        Assert.True(_inspector.KeepTryingForIsSet);
+
+        _inspector.ResetKeepTryingForCommand.Execute(null);
+        Assert.Null(Step("vol").RetryFor);
+        Assert.Equal(60d, _inspector.KeepTryingFor);
+    }
+
+    [Fact]
     public void ResetClearsOnlyThatField()
     {
         _canvas.Select("vol");
