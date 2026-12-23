@@ -2380,6 +2380,13 @@ inputs and values reach it. Without `mode` a Wait is what it was. In the editor 
 - **Looks are spaced** by a tenth of the wait so far, 1 to 30 s, plus one at the limit; each reads values anew. Only while the step runs, so idle stays zero (D-009). A check gets at least 5 s, so the limit can be passed by that much per check.
 - Rejected: Windows events to wake it (most of the 23 checks have none, each source is one more thing to load, and it would save about a second in a short wait), a setting for the spacing, and a step of its own beside Wait.
 
+## D-187 · 2026-12-23 · "already connected" counts only when the Android device answers
+User (2026-12-23) said yes to "Connect checks that the phone really responds and reconnects if it doesn't". Refines D-096. Read from code; the dead link was not seen live.
+**Decision:** on `already connected`, `AndroidRemote.ConnectAsync` runs `adb -s <device> shell echo ok` (5 s at most). No answer = `adb disconnect <device>` (that one only) and connect anew, within the same three tries.
+- **All Android steps** go through it, because a key sent over a dead link hangs to the step's time limit and leaves the link dead. One that answered in the last 30 s isn't asked again, so a chain pays for it once; the Connect step always asks.
+- Asked before the step's own command, never by repeating it: a key press or "open" sent twice does it twice.
+- Rejected: `adb reconnect` (its answer doesn't say which link it took down) and restarting the adb server (drops every device). `android.check` still reads `adb devices`, so it can call a dead link connected.
+
 ## D-189 · 2026-12-23 · Flows are laid out top to bottom unless another shape is picked
 User (2026-12-23): "let's make top to bottom the default layout given that we have panels on the left and right - and horizontal space is limited". Supersedes D-115's default.
 **Decision:** `LayoutOptions.DefaultShape` = top to bottom, for new flows and for existing ones with no layout of their own. Left to right is a stored choice now; Reset layout gives top to bottom.
