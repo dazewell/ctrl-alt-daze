@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using CtrlAltDaze.Core.Catalog;
 using CtrlAltDaze.Core.Model;
@@ -329,7 +330,21 @@ public sealed class AndroidRemote(IAdb adb, TimeProvider time)
             throw new StepFailedException($"The Android device refused to stop {package}: {Reason(result)}");
     }
 
-    public async Task ConnectAsync(string exe, string serial, CancellationToken cancellationToken)
+    /// <summary>How long a device that adb calls connected gets to answer; one that is there needs a fraction of a second.</summary>
+    private static readonly TimeSpan AnswerTime = TimeSpan.FromSeconds(5);
+
+    /// <summary>A device that answered this recently isn't asked again, so a run of steps pays for one question.</summary>
+    private static readonly TimeSpan TrustFor = TimeSpan.FromSeconds(30);
+
+    /// <summary>When a device last answered, by serial; wall-clock time, so a sleep of the PC counts.</summary>
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _answered = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Connects, up to three tries. adb goes on saying "already connected" for a link that died (the phone slept, Wi-Fi changed), so then the
+    /// device is asked to answer; one that doesn't has its own link dropped, never another device's, and is connected anew (D-187).
+    /// </summary>
+    /// <param name="alwaysAsk">Ask even when it answered a moment ago (the Connect step).</param>
+    public async Task ConnectAsync(string exe, string serial, CancellationToken cancellationToken, bool alwaysAsk = false)
     {
         string reason = "";
         for (var attempt = 1; attempt <= ConnectAttempts; attempt++)
@@ -338,20 +353,57 @@ public sealed class AndroidRemote(IAdb adb, TimeProvider time)
             // adb connect exits 0 even when it fails; only its answer tells ("connected to", "already connected to").
             if (result.ExitCode == 0 && result.Output.Contains("connected to", StringComparison.OrdinalIgnoreCase)
                 && !result.Output.Contains("failed", StringComparison.OrdinalIgnoreCase))
-                return;
-            reason = Reason(result);
+            {
+                var silent = result.Output.Contains("already connected", StringComparison.OrdinalIgnoreCase) && (alwaysAsk || !AnsweredLately(serial))
+                    ? await SilenceAsync(exe, serial, cancellationToken).ConfigureAwait(false) : null;
+                if (silent is null)
+                {
+                    _answered[serial] = time.GetUtcNow();
+                    return;
+                }
+                _answered.TryRemove(serial, out _);
+                reason = silent;
+                await adb.RunAsync(exe, ["disconnect", serial], cancellationToken).ConfigureAwait(false);
+                if (attempt == 1)
+                    continue; // the link was the problem: connect anew at once
+            }
+            else
+                reason = Reason(result);
             if (attempt < ConnectAttempts)
                 await Task.Delay(RetryDelay, time, cancellationToken).ConfigureAwait(false);
         }
-        var hint = reason.Contains("authenticat", StringComparison.OrdinalIgnoreCase)
+        var hint = reason.Contains("authenticat", StringComparison.OrdinalIgnoreCase) || reason.Contains("unauthorized", StringComparison.OrdinalIgnoreCase)
             ? "Accept the debugging prompt on the device, or pair it again."
             : "Is it on, with network debugging turned on?";
         throw new StepFailedException($"Couldn't reach the Android device at {serial} ({reason}). {hint}");
     }
 
-    /// <summary>The <c>android.connect</c> step (D-096): just the connect, with its retries; "already connected" counts as success.</summary>
+    private bool AnsweredLately(string serial) =>
+        _answered.TryGetValue(serial, out var at) && time.GetUtcNow() - at is var ago && ago >= TimeSpan.Zero && ago < TrustFor;
+
+    /// <summary>Null when the device answers a command that does nothing; else why not.</summary>
+    private async Task<string?> SilenceAsync(string exe, string serial, CancellationToken cancellationToken)
+    {
+        using var late = new CancellationTokenSource(AnswerTime, time);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, late.Token);
+        try
+        {
+            var result = await adb.RunAsync(exe, ["-s", serial, "shell", "echo ok"], either.Token).ConfigureAwait(false);
+            // The runner drains a stopped adb's output and returns, so a late answer is no answer either.
+            cancellationToken.ThrowIfCancellationRequested();
+            return result.ExitCode == 0 && !late.IsCancellationRequested ? null : late.IsCancellationRequested ? NoAnswer : Reason(result);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return NoAnswer;
+        }
+    }
+
+    private const string NoAnswer = "it was connected but doesn't answer";
+
+    /// <summary>The <c>android.connect</c> step (D-096): just the connect, with its retries; "already connected" counts once the device answers.</summary>
     public Task ConnectAsync(AndroidDevice device, CancellationToken cancellationToken) =>
-        ConnectAsync(device.Adb ?? DefaultAdb, device.Serial, cancellationToken);
+        ConnectAsync(device.Adb ?? DefaultAdb, device.Serial, cancellationToken, alwaysAsk: true);
 
     /// <summary>
     /// The <c>android.check</c> step: asks the adb server that is already running, never starts one (a quiet PC stays

@@ -65,7 +65,7 @@ public class AndroidProviderTests
 
         await Run(new AndroidSleepProvider(new AndroidRemote(adb, TimeProvider.System)), context);
 
-        Assert.Equal([@"C:\tools\adb.exe connect 10.0.0.9:5556", @"C:\tools\adb.exe -s 10.0.0.9:5556 shell input keyevent KEYCODE_SLEEP"], adb.Calls);
+        Assert.Equal([@"C:\tools\adb.exe connect 10.0.0.9:5556", @"C:\tools\adb.exe -s 10.0.0.9:5556 shell echo ok", @"C:\tools\adb.exe -s 10.0.0.9:5556 shell input keyevent KEYCODE_SLEEP"], adb.Calls);
     }
 
     [Fact]
@@ -127,13 +127,85 @@ public class AndroidProviderTests
     }
 
     [Fact]
-    public async Task ConnectStepOnlyConnectsAndAlreadyConnectedIsSuccess()
+    public async Task ConnectStepAsksADeviceThatIsAlreadyConnectedToAnswer()
     {
         var adb = new FakeAdb("already connected to 192.168.1.50:5555");
 
         await Run(new AndroidConnectProvider(new AndroidRemote(adb, TimeProvider.System)), Context("android.connect"));
 
-        Assert.Equal(["adb connect 192.168.1.50:5555"], adb.Calls);
+        Assert.Equal(["adb connect 192.168.1.50:5555", "adb -s 192.168.1.50:5555 shell echo ok"], adb.Calls);
+    }
+
+    /// <summary>adb whose link to the device is dead until it is dropped: a command fails, or hangs until it is stopped.</summary>
+    private sealed class StaleAdb(bool hangs, bool comesBack = true) : IAdb
+    {
+        private bool _dropped;
+
+        public List<string> Calls { get; } = [];
+
+        public TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<AdbResult> RunAsync(string adb, IReadOnlyList<string> args, CancellationToken cancellationToken)
+        {
+            Calls.Add(string.Join(' ', args));
+            switch (args[0])
+            {
+                case "connect": return _dropped ? comesBack ? new(0, "connected to " + args[1], "") : new(0, "failed to connect to " + args[1], "") : new(0, "already connected to " + args[1], "");
+                case "disconnect": _dropped = true; return new(0, "disconnected " + args[1], "");
+            }
+            if (_dropped)
+                return new(0, "ok", "");
+            Asked.TrySetResult();
+            if (hangs)
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new(1, "", "error: device offline");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADeadLinkIsDroppedAndConnectedAnew(bool hangs)
+    {
+        using var time = new ManualTime();
+        var adb = new StaleAdb(hangs);
+        var run = Run(new AndroidConnectProvider(new AndroidRemote(adb, time)), Context("android.connect"));
+        await adb.Asked.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        time.Advance(TimeSpan.FromSeconds(5));
+        await run.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(["connect 192.168.1.50:5555", "-s 192.168.1.50:5555 shell echo ok", "disconnect 192.168.1.50:5555", "connect 192.168.1.50:5555"], adb.Calls);
+    }
+
+    [Fact]
+    public async Task ADeadLinkThatDoesNotComeBackFailsTheStep()
+    {
+        var failure = await Assert.ThrowsAsync<StepFailedException>(
+            () => Run(new AndroidConnectProvider(new AndroidRemote(new StaleAdb(hangs: false, comesBack: false), TimeProvider.System)), Context("android.connect")));
+        Assert.StartsWith("Couldn't reach the Android device at 192.168.1.50:5555", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OtherStepsSendNothingOverADeadLink()
+    {
+        var adb = new StaleAdb(hangs: false);
+        await Run(new AndroidSleepProvider(new AndroidRemote(adb, TimeProvider.System)), Context("android.sleep"));
+        Assert.Equal("-s 192.168.1.50:5555 shell input keyevent KEYCODE_SLEEP", adb.Calls[^1]);
+        Assert.Single(adb.Calls, c => c.Contains("KEYCODE_SLEEP", StringComparison.Ordinal));
+        Assert.Contains("disconnect 192.168.1.50:5555", adb.Calls);
+    }
+
+    [Fact]
+    public async Task ADeviceThatJustAnsweredIsNotAskedByTheNextStep()
+    {
+        var adb = new FakeAdb("already connected to 192.168.1.50:5555");
+        var remote = new AndroidRemote(adb, TimeProvider.System);
+        await Run(new AndroidConnectProvider(remote), Context("android.connect"));
+        await Run(new AndroidSleepProvider(remote), Context("android.sleep"));
+        Assert.Single(adb.Calls, c => c.EndsWith("echo ok", StringComparison.Ordinal));
+
+        await Run(new AndroidConnectProvider(remote), Context("android.connect")); // Connect always asks
+        Assert.Equal(2, adb.Calls.Count(c => c.EndsWith("echo ok", StringComparison.Ordinal)));
     }
 
     [Fact]
