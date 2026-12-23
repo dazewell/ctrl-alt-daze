@@ -977,10 +977,12 @@ public sealed class FlowRunner
     private async Task<string?> UnmetUntilAsync(RunScope scope, Flow flow, Library library, StepNode step, RunValues values, TimeSpan most, CancellationToken token)
     {
         var expanded = FlowChecks.Expand(flow);
+        var started = _time.GetTimestamp();
         foreach (var check in step.Until.Where(c => c.Enabled))
         {
             token.ThrowIfCancellationRequested();
-            if ((await AskAsync(scope, expanded, library, FlowChecks.UntilIdIn(step.Id, check.Id), check, values, most, token).ConfigureAwait(false)).Why is { } why)
+            if ((await AskAsync(scope, expanded, library, FlowChecks.UntilIdIn(step.Id, check.Id), check, values,
+                WaitUntil.ToAnswer(most - _time.GetElapsedTime(started)), token).ConfigureAwait(false)).Why is { } why)
                 return why;
         }
         return null;

@@ -9,9 +9,6 @@ namespace CtrlAltDaze.Providers.Basic;
 /// </summary>
 public sealed class WaitProvider(TimeProvider time) : IStepProvider
 {
-    /// <summary>However little of the limit is left, a check gets this long to answer, so the last look is a real one.</summary>
-    private static readonly TimeSpan LeastToAnswer = TimeSpan.FromSeconds(5);
-
     public string Id => "wait";
 
     public async Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
@@ -35,7 +32,7 @@ public sealed class WaitProvider(TimeProvider time) : IStepProvider
         while (true)
         {
             var left = limit - waited;
-            var unmet = await ask(left > LeastToAnswer ? left : LeastToAnswer, cancellationToken).ConfigureAwait(false);
+            var unmet = await ask(WaitUntil.ToAnswer(left), cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested(); // what a cancelled check said is no answer
             waited = time.GetElapsedTime(started);
             context.SetValue(WaitUntil.WaitedValue, Words(waited)); // also when it gives up

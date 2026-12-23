@@ -31,4 +31,10 @@ public static class WaitUntil
         var text = step.With.TryGetValue(LengthParam(step), out var set) ? (set as ScalarParam)?.Text : IsOn(step) ? DefaultLimit : null;
         return text is not null && Duration.TryParse(text, out var length) ? length : null;
     }
+
+    /// <summary>However little of the limit is left, a check gets this long to answer, so the last look is a real one.</summary>
+    private static readonly TimeSpan LeastToAnswer = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long a check may take when <paramref name="left"/> of the limit is left.</summary>
+    public static TimeSpan ToAnswer(TimeSpan left) => left > LeastToAnswer ? left : LeastToAnswer;
 }

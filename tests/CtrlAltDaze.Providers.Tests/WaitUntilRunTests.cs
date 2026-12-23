@@ -37,6 +37,7 @@ public sealed class WaitUntilRunTests : IDisposable
             {
                 case "down": throw new CheckNotMetException("The internet isn't connected");
                 case "broken": throw new InvalidOperationException("can't read it");
+                case "slow": await Task.Delay(TimeSpan.FromSeconds(9), _time, token); break;
                 case "hangs": await Task.Delay(Timeout.Infinite, token); break;
             }
         }),
@@ -101,6 +102,16 @@ public sealed class WaitUntilRunTests : IDisposable
         _internet = _ => "hangs";
         var run = await Run(Until);
         Assert.Contains("Still not true after 20s", run.Nodes[0].Error, StringComparison.Ordinal);
+        Assert.InRange(run.Nodes[0].Duration, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task SlowChecksShareTheTimeThatIsLeft()
+    {
+        _internet = look => look < 3 ? "slow" : "hangs";
+        const string check = "{ step: network.internet, timeout: 20s }";
+        var run = await Run($"with: {{ mode: until, limit: 20s }}, until: [{check}, {check}, {check}]");
+        Assert.Equal(3, _looks);
         Assert.InRange(run.Nodes[0].Duration, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30));
     }
 
