@@ -121,7 +121,7 @@
                             <FontIcon Glyph="&#xE72C;" FontSize="14" />
                         </Button>
                     </StackPanel>
-                    <InfoBar Severity="Warning" IsOpen="{x:Bind HasNote, Mode=OneWay}" IsClosable="False" Message="{x:Bind Note, Mode=OneWay}" />
+                    <InfoBar Severity="Warning" IsOpen="{x:Bind HasNote, Mode=OneWay}" Visibility="{x:Bind HasNote, Mode=OneWay}" IsClosable="False" Message="{x:Bind Note, Mode=OneWay}" />
 
                     <!-- Empty state -->
                     <StackPanel Visibility="{x:Bind IsEmpty, Mode=OneWay}" Spacing="8" Margin="0,40,0,0" HorizontalAlignment="Center">
@@ -419,11 +419,11 @@
                                             </Button>
                                         </StackPanel>
                                     </Border>
-                                    <InfoBar Severity="Success" IsOpen="{x:Bind Worked, Mode=OneWay}" Message="{x:Bind ResultMessage, Mode=OneWay}"
+                                    <InfoBar Severity="Success" IsOpen="{x:Bind Worked, Mode=OneWay}" Visibility="{x:Bind Worked, Mode=OneWay}" Message="{x:Bind ResultMessage, Mode=OneWay}"
                                              CloseButtonCommand="{x:Bind DismissResultCommand}" />
-                                    <InfoBar Severity="Warning" IsOpen="{x:Bind Cautioned, Mode=OneWay}" Message="{x:Bind ResultMessage, Mode=OneWay}"
+                                    <InfoBar Severity="Warning" IsOpen="{x:Bind Cautioned, Mode=OneWay}" Visibility="{x:Bind Cautioned, Mode=OneWay}" Message="{x:Bind ResultMessage, Mode=OneWay}"
                                              CloseButtonCommand="{x:Bind DismissResultCommand}" />
-                                    <InfoBar Severity="Error" IsOpen="{x:Bind Failed, Mode=OneWay}" Message="{x:Bind ResultMessage, Mode=OneWay}"
+                                    <InfoBar Severity="Error" IsOpen="{x:Bind Failed, Mode=OneWay}" Visibility="{x:Bind Failed, Mode=OneWay}" Message="{x:Bind ResultMessage, Mode=OneWay}"
                                              CloseButtonCommand="{x:Bind DismissResultCommand}" />
                                 </StackPanel>
                             </DataTemplate>
