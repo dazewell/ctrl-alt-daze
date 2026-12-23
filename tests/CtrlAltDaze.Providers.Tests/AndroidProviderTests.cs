@@ -208,6 +208,27 @@ public class AndroidProviderTests
         Assert.Equal(2, adb.Calls.Count(c => c.EndsWith("echo ok", StringComparison.Ordinal)));
     }
 
+    private sealed class WallClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 12, 23, 12, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task NotAskingDoesNotCountAsAnAnswer()
+    {
+        var adb = new FakeAdb("already connected to 192.168.1.50:5555");
+        var clock = new WallClock();
+        var remote = new AndroidRemote(adb, clock);
+        foreach (var asked in new[] { 1, 1, 2 }) // at 0, 20 and 40 s: the last answer is 40 s old by then
+        {
+            await Run(new AndroidSleepProvider(remote), Context("android.sleep"));
+            Assert.Equal(asked, adb.Calls.Count(c => c.EndsWith("echo ok", StringComparison.Ordinal)));
+            clock.Now += TimeSpan.FromSeconds(20);
+        }
+    }
+
     [Fact]
     public async Task ConnectStepFailedAuthenticationSaysToAcceptThePrompt()
     {

@@ -354,7 +354,10 @@ public sealed class AndroidRemote(IAdb adb, TimeProvider time)
             if (result.ExitCode == 0 && result.Output.Contains("connected to", StringComparison.OrdinalIgnoreCase)
                 && !result.Output.Contains("failed", StringComparison.OrdinalIgnoreCase))
             {
-                var silent = result.Output.Contains("already connected", StringComparison.OrdinalIgnoreCase) && (alwaysAsk || !AnsweredLately(serial))
+                var old = result.Output.Contains("already connected", StringComparison.OrdinalIgnoreCase);
+                if (old && !alwaysAsk && AnsweredLately(serial))
+                    return; // keeps the time of that answer: only a new one counts
+                var silent = old
                     ? await SilenceAsync(exe, serial, cancellationToken).ConfigureAwait(false) : null;
                 if (silent is null)
                 {
