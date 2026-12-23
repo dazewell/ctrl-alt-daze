@@ -147,7 +147,7 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 
 ## X-018 · 2026-11-13 · Editor tip, radio list and Connections motion misbehaved in the inspector/canvas
 - A `TeachingTip` with a canvas step as `Target` is placed once, when it opens; the camera is a render transform and steps glide, so it pointed at empty space and light dismiss missed canvas presses. Fix: open after the glide, re-place on `FinishMotion`/auto-fit, close on the user's pan/zoom or a canvas press, and an 8 s one-shot close.
-- `RadioButtons` lays items out uniform to the largest, so a one-line choice beside a three-line one got a gap. Fix: `InspectorPane.OnRadioButtonsLoaded` swaps its inner repeater to a `StackLayout`; Loaded comes while the section is collapsed and has no template yet, so it calls `ApplyTemplate()` first (else retries on first SizeChanged). All three checked live.
+- `RadioButtons` lays items out uniform to the largest, so a one-line choice beside a three-line one got a gap. Fix: `InspectorPane.OnRadioButtonsLoaded` swaps its inner repeater to a `StackLayout` (now `StackedLayout`, X-023); Loaded comes while the section is collapsed and has no template yet, so it calls `ApplyTemplate()` first (else retries on first SizeChanged). All three checked live.
 - `Motion.AnimateItems` on a list that is cleared and refilled each load (Connections) slid old rows out over the new ones. Don't use it there; the pane's swap fade covers step changes.
 
 ## X-019 · 2026-11-26 · A made-up Telegram bot key in a test raised a GitHub secret-scanning alert
@@ -171,3 +171,9 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
   SleepButton) within 1 s; a time-print loop stopped until the next input (507). A `PowerRequestSystemRequired`
   request held by the engine did not prevent it. On Modern Standby, monitor-off is the sleep button: to keep working,
   don't send it; keep the display on and black instead (D-164).
+
+## X-023 · 2026-12-23 · A saved "If it fails" showed no choice: `RadioButtons` made its buttons after its index was set
+- Behind the closed "More" (D-172) the inner repeater has no buttons when `SelectedIndex` arrives, and `RadioButtons` checks a button only when the index changes, so buttons made later stayed
+  unchecked. X-018's `StackLayout` made it worse: it lets go of buttons outside the visible area. The view model and the file were right all along, so no view-model test can see this.
+- Fix: every `RadioButtons` in the pane goes through `OnRadioButtonsLoaded`: `StackedLayout` (never lets go of an item) and the button at `SelectedIndex` checked when it is made. A new one needs the same `Loaded`.
+- `scripts/tests/editor-choices.ps1` (CI) opens the real editor and reads the buttons.

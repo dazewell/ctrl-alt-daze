@@ -1114,7 +1114,7 @@
 
               <StackPanel Spacing="8">
                 <TextBlock Text="If it's already running" Style="{StaticResource PanelSection}" />
-                <RadioButtons SelectedIndex="{x:Bind ViewModel.WhenRunningIndex, Mode=TwoWay}" AutomationProperties.Name="If it's already running">
+                <RadioButtons Loaded="OnRadioButtonsLoaded" SelectedIndex="{x:Bind ViewModel.WhenRunningIndex, Mode=TwoWay}" AutomationProperties.Name="If it's already running">
                     <RadioButton Content="Ignore it" />
                     <RadioButton Content="Run it after" />
                     <RadioButton Content="Start over" />

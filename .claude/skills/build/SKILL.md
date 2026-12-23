@@ -66,6 +66,7 @@ pwsh scripts/measure.ps1                       # publishes, starts, settles 30 s
 pwsh scripts/measure.ps1 -IdleSeconds 600      # the 10-minute CPU check
 pwsh scripts/measure.ps1 -NoPublish -Exe <path>
 pwsh scripts/editor-memory.ps1                 # editor: Probe 100 copy/paste/undo, open/close; MB per step (F-036)
+pwsh scripts/tests/editor-choices.ps1          # editor: the panel's radio choices show what is saved (after a Release build; X-023)
 ```
 
 It prints private bytes, working set and CPU time used during the window, and a Markdown row to paste
