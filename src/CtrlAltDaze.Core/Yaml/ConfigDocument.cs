@@ -255,6 +255,9 @@ public sealed class NodeDocument
     /// <summary>Checks that must hold for the step to run (D-175), written like steps without edges.</summary>
     public List<NodeDocument>? OnlyIf { get; set; }
 
+    /// <summary>What a Wait waits for (D-186), written like <see cref="OnlyIf"/>.</summary>
+    public List<NodeDocument>? Until { get; set; }
+
     /// <summary>"false" turns the step off (T25.4); absent = on.</summary>
     public string? Enabled { get; set; }
 }

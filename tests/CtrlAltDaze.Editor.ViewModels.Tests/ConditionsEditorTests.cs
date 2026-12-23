@@ -149,6 +149,39 @@ public sealed class ConditionsEditorTests : IDisposable
         Assert.False(_inspector.StepConditions.Rows[0].ShownFields.Single(f => f.Name == "path").HasError);
     }
 
+    /// <summary>D-186: a Wait waits for a time, or until the same list of checks holds.</summary>
+    [Fact]
+    public void AWaitCanWaitForConditions()
+    {
+        StepNode Wait() => (StepNode)_canvas.Flow!.FindNode("w1")!;
+        _canvas.Select("w1");
+        Assert.Equal(["For a time", "Until something is true"], _inspector.Ways);
+        Assert.Equal((0, false), (_inspector.WayIndex, _inspector.HasUntil));
+        Assert.Equal(["duration"], _inspector.ShownFields.Select(f => f.Name));
+
+        _inspector.WayIndex = 1;
+        Assert.True(_inspector.HasUntil);
+        Assert.Equal(["limit"], _inspector.ShownFields.Select(f => f.Name));
+        Assert.Equal("Add a condition to wait for.", _inspector.UntilConditions.Problem);
+
+        _inspector.UntilConditions.Add(Way("network.wifi"));
+        _inspector.UntilConditions.Rows[0].ShownFields[0].Text = "Home";
+        Assert.False(_inspector.UntilConditions.HasProblem);
+        Assert.False(_inspector.StepConditions.HasRows);
+        Assert.Equal("Home", Assert.IsType<ScalarParam>(Assert.Single(Wait().Until).With["network"]).Text);
+        Assert.Equal("Until Wi-Fi: Home, connected", _canvas.Find("w1")!.Summary);
+
+        _inspector.WayIndex = 0;
+        Assert.Empty(Wait().Until);
+        Assert.False(_inspector.HasUntil);
+        _canvas.Undo();
+        Assert.Single(Wait().Until);
+
+        _canvas.Select("bt");
+        Assert.False(_inspector.HasUntil);
+        Assert.False(_inspector.UntilConditions.CanAdd);
+    }
+
     [Fact]
     public void TheListStopsAtItsLimitAndFollowsTheSelection()
     {

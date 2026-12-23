@@ -2369,3 +2369,13 @@ User (2026-12-23), choosing "the bigger option": drop "Run the next steps anyway
   flow or a type's default has it, it shows as "It doesn't matter" until another choice is picked.
 - Rejected by the user: keeping it only where no line leaves the step.
 - Rejected: a fourth kind of line ("works or fails, but not skipped"), which would convert exactly but can't be told from "Always" by its name.
+
+## D-186 · 2026-12-23 · Wait lasts for a time, or until something is true
+User (2026-12-23), approving "let the Wait step do both: wait for a time, or until something is true, up to a limit you set", after asking how to wait for a condition: nothing in the app called it "wait".
+Supersedes D-081's "no wait-until step" (a Check with Try again), which still works.
+**Decision:** `wait` gets `mode: time|until`, `limit` (default 1m, at most 24h) and `until:`, a node list like `onlyIf` (D-175): same checks, picker, rules, 12 at most, all true in the same look. `FlowChecks` walks it, so renames,
+inputs and values reach it. Without `mode` a Wait is what it was. In the editor it is a step family (D-174) with one entry.
+- **A check that can't answer isn't true yet**, the opposite of "Only if": a network that is coming up answers with errors first. The last reason is in the failure.
+- **Past the limit the step fails** ("Still not true after 1m: …"), so lines and "If it fails" work as for any step. A second result ("timed out") would need its own lines.
+- **Looks are spaced** by a tenth of the wait so far, 1 to 30 s, plus one at the limit; each reads values anew. Only while the step runs, so idle stays zero (D-009). A check gets at least 5 s, so the limit can be passed by that much per check.
+- Rejected: Windows events to wake it (most of the 23 checks have none, each source is one more thing to load, and it would save about a second in a short wait), a setting for the spacing, and a step of its own beside Wait.

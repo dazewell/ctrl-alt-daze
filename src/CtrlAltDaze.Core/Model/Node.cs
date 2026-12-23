@@ -65,6 +65,9 @@ public sealed record StepNode(string Id, string Step) : Node(Id)
     /// </summary>
     public ValueList<StepNode> OnlyIf { get; init; } = [];
 
+    /// <summary>What a Wait waits for (<see cref="WaitUntil"/>, D-186): checks written like <see cref="OnlyIf"/>, which must all hold at the same time.</summary>
+    public ValueList<StepNode> Until { get; init; } = [];
+
     /// <summary>False = turned off (<c>enabled: false</c>, T25.4): the step does nothing and counts as done; its success
     /// and "always" links fire, its failure links never do, and it gives no values.</summary>
     public bool Enabled { get; init; } = true;
