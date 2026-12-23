@@ -1,7 +1,6 @@
 using CtrlAltDaze.Core.Model;
-using CtrlAltDaze.Core.Runs;
 
-namespace CtrlAltDaze.Runtime.Scheduling;
+namespace CtrlAltDaze.Core.Runs;
 
 /// <summary>How one attempt-sequence of a step ended, as the runner saw it (retries are the runner's business).</summary>
 public enum StepResult
@@ -14,7 +13,8 @@ public enum StepResult
 /// <summary>
 /// The DAG semantics of one run (FEATURES F1, D-003, D-024), with no threads, time or providers: the runner calls
 /// <see cref="Start"/>, runs the steps it returns, and reports each with <see cref="Complete"/>, which returns
-/// the steps that became ready. Not thread-safe; the runner serialises calls.
+/// the steps that became ready. Not thread-safe; the runner serialises calls. In Core so the editor can ask it what a
+/// failure would do (<see cref="FailureEffect"/>).
 /// </summary>
 /// <remarks>
 /// Units are steps outside cards and cards; edges connect units only (validated). A unit runs when all its
@@ -111,7 +111,7 @@ public sealed class Scheduler
     public IReadOnlyDictionary<string, NodeOutcome> Outcomes => _outcomes;
 
     /// <summary>Only meaningful once <see cref="IsFinished"/>.</summary>
-    public FlowOutcome Result => Core.Runs.Outcomes.Summarize(
+    public FlowOutcome Result => Runs.Outcomes.Summarize(
         _outcomes.Select(o => (o.Value, IsExpected(o.Key, o.Value) || _noProblem.Contains(o.Key))), IsCancelled, IsStopped,
         _partialCall);
 

@@ -83,7 +83,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
     [Fact]
     public void EdgesCarryTheirStyle()
     {
-        Assert.Equal(EdgeStyle.IntoMayFail, _canvas.Edges.Single(e => e.To == "out").Style);
+        Assert.Equal(EdgeStyle.Normal, _canvas.Edges.Single(e => e.To == "out").Style); // out ignores its failure: that is said on the step (D-192)
         Assert.Equal(EdgeStyle.Normal, _canvas.Edges.Single(e => e.To == "vol").Style);
         var fallback = _canvas.Edges.Single(e => e.To == "note");
         Assert.Equal(EdgeStyle.IfFails, fallback.Style);
@@ -526,7 +526,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
     }
 
     [Fact]
-    public void AddingAFallbackSwitchesStopToSkipInOneUndoStep()
+    public void AddingAFallbackIsOneUndoStepAndLeavesThePolicy()
     {
         var original = _canvas.Flow;
         var notes = Notes();
@@ -534,24 +534,24 @@ public sealed class FlowCanvasViewModelTests : IDisposable
         var id = _canvas.AddFallback("bt", "notify");
 
         Assert.NotNull(id);
-        Assert.Equal(FailurePolicy.Skip, Policy("bt"));
-        Assert.Equal([new CanvasNote(FlowCanvasViewModel.FallbackPolicyNote, "bt")], notes);
+        Assert.Null(_canvas.Flow!.FindNode("bt")!.OnFailure);
+        Assert.Empty(notes);
         _canvas.Undo();
         Assert.Equal(original, _canvas.Flow);
     }
 
     [Fact]
-    public void OnlyIfThisFailsOnAnEdgeSwitchesStopToSkipAndRemovingItKeepsSkip()
+    public void AFailureLineAndBackLeavesTheStepAsItWas()
     {
         var notes = Notes();
+        var original = _canvas.Flow;
 
         _canvas.SetWhen(_canvas.Edges.Single(e => e.From == "bt" && e.To == "vol"), EdgeWhen.Failure);
-        Assert.Equal(FailurePolicy.Skip, Policy("bt"));
-        Assert.Single(notes);
+        Assert.Equal(FailurePolicy.Stop, Policy("bt"));
 
         _canvas.SetWhen(_canvas.Edges.Single(e => e.From == "bt" && e.To == "vol"), EdgeWhen.Success);
-        Assert.Equal(FailurePolicy.Skip, Policy("bt"));
-        Assert.Single(notes);
+        Assert.Equal(original, _canvas.Flow);
+        Assert.Empty(notes);
         Assert.Empty(DraftErrors());
     }
 
@@ -570,11 +570,12 @@ public sealed class FlowCanvasViewModelTests : IDisposable
     }
 
     [Fact]
-    public void AFallbackFromAMemberSwitchesItsCard()
+    public void AFallbackFromAMemberLeavesItsCard()
     {
         Assert.Equal(ConnectRefusal.None, _canvas.LinkFallback("w1", "vol"));
 
-        Assert.Equal(FailurePolicy.Skip, Policy("both"));
+        Assert.Contains(_canvas.Edges, e => e is { From: "both", To: "vol", When: EdgeWhen.Failure });
+        Assert.Equal(FailurePolicy.Stop, Policy("both"));
         Assert.Equal(FailurePolicy.Stop, Policy("w1"));
     }
 

@@ -250,12 +250,23 @@ public sealed partial class StepDefaultRow : ObservableObject
 
     internal static string Policy(FailurePolicy policy) => policy switch
     {
-        FailurePolicy.Stop => "Stop the flow",
-        FailurePolicy.Skip => "Skip what follows",
+        FailurePolicy.Stop => StopText,
+        FailurePolicy.Skip => "Don't stop the flow if failed",
+        _ => "It doesn't matter if it fails",
+    };
+
+    /// <summary>The setting's name wherever it is shown (D-191).</summary>
+    public const string StopText = "Stop the flow if failed";
+
+    /// <summary>Its value as a word.</summary>
+    internal static string OnOff(FailurePolicy policy) => policy switch
+    {
+        FailurePolicy.Stop => "On",
+        FailurePolicy.Skip => "Off",
         _ => "It doesn't matter",
     };
 
-    /// <summary>"Give up after 30 s · Try again 2 times · Skip what follows".</summary>
+    /// <summary>"Give up after 30 s · Try again 2 times · Don't stop the flow if failed".</summary>
     internal static string Describe(StepDefault value, string? stepId = null)
     {
         var parts = new List<string>();

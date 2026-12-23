@@ -99,7 +99,7 @@ public sealed class InspectorManyTests : IDisposable
         Assert.Equal(-1, _inspector.ManyPolicyIndex); // out ignores, the others stop
         Assert.Equal("Mixed", _inspector.ManyPolicyView.Caption);
         Assert.True(_inspector.ManyPolicyView.ShowReset);
-        Assert.Equal("If it fails, mixed", _inspector.ManyPolicyView.Name);
+        Assert.Equal("Stop the flow if failed, mixed", _inspector.ManyPolicyView.Name);
         Assert.True(double.IsNaN(_inspector.ManyTimeout));
         Assert.Equal("Give up after, mixed", _inspector.ManyTimeoutView.Name);
         Assert.False(_inspector.ManyHasOnlyIf);

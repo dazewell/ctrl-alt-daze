@@ -1,4 +1,4 @@
-# The editor's radio choices (scripts/tests/editor-choices.ps1, X-023): one step per "If it fails" setting, no triggers.
+# The editor's choices (scripts/tests/editor-choices.ps1, X-023): one step per "If it fails" setting, no triggers.
 version: 1
 library:
   bluetooth:
@@ -12,6 +12,8 @@ flows:
       - { id: skip, step: wait, with: { duration: 10ms }, onFailure: skip, after: [anyway] }
       - { id: stop, step: wait, with: { duration: 10ms }, after: [skip] }
       - { id: long, step: bluetooth.connect, with: { device: headphones }, onFailure: ignore, after: [stop] }
+      - { id: chain, step: wait, with: { duration: 10ms }, after: [long, beside] } # nothing beside it: no switch
+      - { id: beside, step: wait, with: { duration: 10ms } }
   other:
     name: Other
     whenRunning: queue

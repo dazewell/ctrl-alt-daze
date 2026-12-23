@@ -139,7 +139,7 @@ public sealed class InspectorDefaultsTests : IDisposable
         var saved = _session.Current.Settings.StepDefaults["wait"];
         Assert.Equal(TimeSpan.FromSeconds(4), saved.Timeout);
         Assert.Equal(0, saved.RetryCount);
-        Assert.Equal(FailurePolicy.Stop, saved.OnFailure);
+        Assert.Null(saved.OnFailure); // a step in a card has no say in it, and the panel doesn't show it (D-191)
         Assert.Equal(TimeSpan.FromSeconds(4), Step("w1").Timeout); // steps keep what they set
         Assert.Null(Step("w2").Timeout);
         Assert.Equal("Saved as the default for Wait steps", _inspector.DefaultsNotice);
@@ -177,16 +177,16 @@ public sealed class InspectorDefaultsTests : IDisposable
     }
 
     [Fact]
-    public void TheFallbackSwitchUsesTheEffectivePolicy()
+    public void AFallbackLeavesThePolicyAsItIs()
     {
         _canvas.Select("w1");
         SetDefault("wait", new StepDefault { OnFailure = FailurePolicy.Skip });
         _canvas.AddFallback("w1", "notify");
-        Assert.Null(Step("w1").OnFailure); // inherited Skip already does what a fallback needs
+        Assert.Null(Step("w1").OnFailure);
 
         SetDefault("bluetooth.connect", new StepDefault { OnFailure = FailurePolicy.Stop });
         _canvas.AddFallback("bt", "notify");
-        Assert.Equal(FailurePolicy.Skip, Step("bt").OnFailure); // inherited Stop: Skip is set on the step
+        Assert.Null(Step("bt").OnFailure); // its line is ready for the failure whatever the policy says (D-191)
     }
 
     [Fact]

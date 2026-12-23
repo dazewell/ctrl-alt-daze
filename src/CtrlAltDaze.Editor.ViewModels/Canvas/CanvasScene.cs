@@ -73,13 +73,11 @@ public sealed record SceneEdge(EdgeRoute Route, EdgeCurve Curve, EdgeStyle Style
 
 /// <summary>What <see cref="CanvasScene.Apply"/> lays the arrangement out with.</summary>
 /// <param name="Cards">Ids of the top-level boxes that are cards.</param>
-/// <param name="MayFail">Ids of the steps whose failure is ignored (lines into them are dashed).</param>
 /// <param name="Content">Each box's content token; a different token reports the box in <see cref="SceneDiff.ContentChanged"/>.</param>
 public sealed record SceneSetup(
     LayoutLines Lines = LayoutLines.Curved,
     LayoutShape Shape = LayoutShape.LeftToRight,
     IReadOnlySet<string>? Cards = null,
-    IReadOnlySet<string>? MayFail = null,
     Func<string, object?>? Content = null,
     Func<string, string, string?>? Label = null)
 {
@@ -149,11 +147,11 @@ public sealed partial class CanvasScene
     /// <summary>Where <paramref name="item"/>'s incoming lines enter it.</summary>
     public Point InPort(SceneItem item) => FlowPlacement.Port(item.Bounds, InSide);
 
-    public static EdgeStyle StyleOf(EdgeWhen when, bool intoMayFail) => when switch
+    public static EdgeStyle StyleOf(EdgeWhen when) => when switch
     {
         EdgeWhen.Failure => EdgeStyle.IfFails,
         EdgeWhen.Always => EdgeStyle.Always,
-        _ => intoMayFail ? EdgeStyle.IntoMayFail : EdgeStyle.Normal,
+        _ => EdgeStyle.Normal,
     };
 
     // ---- Apply ----
@@ -204,7 +202,7 @@ public sealed partial class CanvasScene
             var key = (route.From, route.To);
             if (_edgeAt.ContainsKey(key))
                 continue;
-            var edge = new SceneEdge(route, EdgeCurve.For(route, Lines), StyleOf(route.When, setup.MayFail?.Contains(route.To) == true)) { Label = setup.Label?.Invoke(route.From, route.To) };
+            var edge = new SceneEdge(route, EdgeCurve.For(route, Lines), StyleOf(route.When)) { Label = setup.Label?.Invoke(route.From, route.To) };
             _edgeAt[key] = _edges.Count;
             _edges.Add(edge);
             if (!oldEdgeAt.Remove(key, out var was))

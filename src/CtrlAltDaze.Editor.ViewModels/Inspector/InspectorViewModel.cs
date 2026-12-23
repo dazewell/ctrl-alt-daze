@@ -160,47 +160,16 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
 
     // ---- If it fails (UX §5.4) ----
 
-    public static string Describe(FailurePolicy policy) => policy switch
-    {
-        FailurePolicy.Skip => "If this fails, the steps after it are skipped. \"Failure\" and \"Always\" lines still run, and so do other paths.",
-        FailurePolicy.Ignore => "If this fails, it counts as done.",
-        _ => "If this fails, the whole flow stops.",
-    };
-
     /// <summary>The step runs; off = <c>enabled: false</c> (D-148): it does nothing and the steps after it go on.</summary>
     [ObservableProperty]
     public partial bool StepOn { get; set; } = true;
 
     partial void OnStepOnChanged(bool value) => EditStep(s => s with { Enabled = value });
 
-    /// <summary>0 Stop, 1 Skip, 2 It doesn't matter (RadioButtons' SelectedIndex).</summary>
+    /// <summary>0 Stop, 1 Skip, 2 Ignore: the policy in effect. The panel shows it as <see cref="StopsFlow"/> (D-191).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StopsFlow))]
     public partial int PolicyIndex { get; set; }
-
-    /// <summary>
-    /// "It doesn't matter" is in view only where an older flow (or its type's default) has it (D-185), so no step shows an empty
-    /// choice; once another is picked it is gone.
-    /// </summary>
-    [ObservableProperty]
-    public partial bool OffersDoesntMatter { get; private set; }
-
-    /// <summary>What "It doesn't matter" does here.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DoesntMatterName))]
-    public partial string DoesntMatterText { get; private set; } = "";
-
-    public string DoesntMatterName => $"It doesn't matter. {DoesntMatterText}";
-
-    private void LoadDoesntMatter()
-    {
-        if (Node is not { } node || Flow is not { } flow)
-            return;
-        var lines = FlowLines.HasLines(flow, node.Id);
-        OffersDoesntMatter = FlowLines.PolicyOf(node, _session.Current.Settings.StepDefaults) == FailurePolicy.Ignore;
-        DoesntMatterText = lines ? "The steps after this run even if it fails. Set when each one runs under Connections, or on its line."
-            : FlowShape.UnitOf(flow, node.Id) != node.Id ? "If this fails, it counts as done, and what follows the card still runs."
-            : "If this fails, it counts as done.";
-    }
 
     // ---- Timing ----
 
@@ -401,6 +370,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             }
             NodeId = node?.Id;
             Mode = mode;
+            LoadIfItFails();
             OnPropertyChanged(nameof(CanTest));
             ManyText = string.Create(CultureInfo.InvariantCulture, $"{selected.Count} selected");
             if (mode == InspectorMode.Many)
@@ -1113,7 +1083,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
 
     // ---- Failure-policy preview ----
 
-    /// <summary>Hover/focus on a policy: fades what wouldn't run if this node failed; null clears it.</summary>
+    /// <summary>Hover/focus on "If … fails": fades what wouldn't run if this node failed; null clears it.</summary>
     public void PreviewPolicy(int? index)
     {
         if (index is not ({ } i and >= 0 and <= 2) || NodeId is null || Flow is not { } flow)
@@ -1121,74 +1091,22 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             _canvas.Preview(null);
             return;
         }
-        _canvas.Preview(Affected(flow, NodeId, (FailurePolicy)i));
+        _canvas.Preview(Affected(flow, NodeId, (FailurePolicy)i, _session.Current.Settings.StepDefaults));
     }
 
     /// <summary>
-    /// What wouldn't run if <paramref name="id"/> failed (as <c>Scheduler</c> decides): Stop — everything except it and
-    /// what it waits for, unless a "failure" or "always" line is ready for it (then as Skip); Skip — what waits for it through "if it
-    /// works" edges, but not past "always" lines; It doesn't matter — nothing. A card member fails into its card, whose
-    /// policy decides. Cards bring their members.
+    /// What wouldn't run if <paramref name="id"/> failed with <paramref name="policy"/> set on it (<see cref="FailureEffect"/>): what waits
+    /// for it to work, and when it stops the flow also what runs beside it. A card member fails into its card, whose policy decides.
+    /// Cards bring their members.
     /// </summary>
-    public static IReadOnlySet<string> Affected(Flow flow, string id, FailurePolicy policy)
+    public static IReadOnlySet<string> Affected(Flow flow, string id, FailurePolicy policy, ValueDictionary<StepDefault>? defaults = null)
     {
         ArgumentNullException.ThrowIfNull(flow);
-        var cardOf = FlowLayout.CardOf(flow);
-        var result = new HashSet<string>(StringComparer.Ordinal);
-        var top = id;
-        if (cardOf.TryGetValue(id, out var card))
-        {
-            if (policy == FailurePolicy.Ignore)
-                return result;
-            top = card;
-            policy = flow.FindNode(card)?.OnFailure ?? FailurePolicy.Stop;
-        }
-        var edges = FlowLayout.Edges(flow, cardOf);
-        if (policy == FailurePolicy.Stop && edges.Any(e => e.From == top && e.When is EdgeWhen.Failure or EdgeWhen.Always))
-            policy = FailurePolicy.Skip;
-        switch (policy)
-        {
-            case FailurePolicy.Stop:
-                var upstream = Reach(edges, top, backwards: true, onlySuccess: false);
-                upstream.Add(top);
-                foreach (var node in flow.Nodes)
-                {
-                    if (!upstream.Contains(cardOf.GetValueOrDefault(node.Id, node.Id)))
-                        result.Add(node.Id);
-                }
-                break;
-            case FailurePolicy.Skip:
-                var skipped = Reach(edges, top, backwards: false, onlySuccess: true);
-                foreach (var node in flow.Nodes)
-                {
-                    if (skipped.Contains(cardOf.GetValueOrDefault(node.Id, node.Id)))
-                        result.Add(node.Id);
-                }
-                break;
-        }
-        result.Remove(id);
-        result.Remove(top);
+        var effect = FailureEffect.Of(flow with { Nodes = [.. flow.Nodes.Select(n => n.Id == id ? n with { OnFailure = policy } : n)] }, id, defaults);
+        var result = effect.DoesntRun.Concat(effect.Stops ? effect.Beside : []).ToHashSet(StringComparer.Ordinal);
+        foreach (var card in flow.Nodes.OfType<GroupNode>().Where(c => result.Contains(c.Id)).ToList())
+            result.UnionWith(card.Members);
         return result;
-    }
-
-    private static HashSet<string> Reach(IReadOnlyList<(string From, string To, EdgeWhen When)> edges, string start, bool backwards, bool onlySuccess)
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var stack = new Stack<string>([start]);
-        while (stack.Count > 0)
-        {
-            var at = stack.Pop();
-            foreach (var (from, to, when) in edges)
-            {
-                // Skip: the failed step fires only its "if it fails" edges; a skipped one still fires "always".
-                if (onlySuccess && (at == start ? when != EdgeWhen.Success : when == EdgeWhen.Always))
-                    continue;
-                var (here, next) = backwards ? (to, from) : (from, to);
-                if (here == at && seen.Add(next))
-                    stack.Push(next);
-            }
-        }
-        return seen;
     }
 
     // ---- Test this step (UX §5.4) ----

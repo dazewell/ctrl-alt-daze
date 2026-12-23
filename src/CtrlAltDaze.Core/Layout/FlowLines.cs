@@ -32,7 +32,7 @@ public static class FlowLines
     }
 
     /// <summary>
-    /// Says on <paramref name="unit"/>'s lines what its <c>ignore</c> did: they become "always" and the step "skip what follows". The flow
+    /// Says on <paramref name="unit"/>'s lines what its <c>ignore</c> did: they become "always" and the step <c>skip</c>. The flow
     /// unchanged when it doesn't ignore failures. One difference: "always" also runs when the step itself was skipped (D-025).
     /// </summary>
     public static Flow OntoLines(Flow flow, string unit, ValueDictionary<StepDefault>? defaults)

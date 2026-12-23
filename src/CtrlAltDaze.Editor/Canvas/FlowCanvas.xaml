@@ -19,7 +19,6 @@
                 <!-- All edges: a handful of paths, one per style, whatever the edge count (UX §5.8 #1, D-037). -->
                 <Canvas x:Name="EdgeLayer" IsHitTestVisible="False">
                     <Path x:Name="NormalEdges" StrokeThickness="1.5" Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
-                    <Path x:Name="MayFailEdges" StrokeThickness="1.5" StrokeDashArray="4 4" Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
                     <Path x:Name="AlwaysEdges" StrokeThickness="1.5" StrokeDashArray="4 2" Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
                     <Path x:Name="IfFailsEdges" StrokeThickness="1.5" StrokeDashArray="4 2" Stroke="{ThemeResource SystemFillColorCriticalBrush}" />
                     <Path x:Name="SelectedEdges" StrokeThickness="2" Stroke="{ThemeResource AccentFillColorDefaultBrush}" />
@@ -28,7 +27,6 @@
                     <Path x:Name="SelectedArrows" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
                     <!-- The lines touching dragged steps, rebuilt every frame of a drag; the set above stays put (D-119 b). -->
                     <Path x:Name="LiveNormalEdges" StrokeThickness="1.5" Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
-                    <Path x:Name="LiveMayFailEdges" StrokeThickness="1.5" StrokeDashArray="4 4" Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
                     <Path x:Name="LiveAlwaysEdges" StrokeThickness="1.5" StrokeDashArray="4 2" Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
                     <Path x:Name="LiveIfFailsEdges" StrokeThickness="1.5" StrokeDashArray="4 2" Stroke="{ThemeResource SystemFillColorCriticalBrush}" />
                     <Path x:Name="LiveSelectedEdges" StrokeThickness="2" Stroke="{ThemeResource AccentFillColorDefaultBrush}" />

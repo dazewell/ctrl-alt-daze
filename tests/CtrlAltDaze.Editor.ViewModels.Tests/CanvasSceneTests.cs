@@ -164,9 +164,8 @@ public sealed class CanvasSceneTests : IDisposable
         var extent = boxes.Count == 0 ? new Size(96, 96) : new Size(boxes.Max(b => b.Bounds.Right) + 48, boxes.Max(b => b.Bounds.Bottom) + 48);
         // Shuffled: the scene orders top-level boxes before members itself.
         var shuffled = boxes.OrderBy(_ => random.Next()).ToList();
-        var mayFail = top.Where(_ => random.NextDouble() < 0.3).Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
         var lines = random.NextDouble() < 0.5 ? LayoutLines.Curved : LayoutLines.RightAngles;
-        return (new FlowArrangement(shuffled, edges, [], extent), new SceneSetup(lines, shape, cards, mayFail));
+        return (new FlowArrangement(shuffled, edges, [], extent), new SceneSetup(lines, shape, cards));
     }
 
     [Theory]
@@ -255,7 +254,7 @@ public sealed class CanvasSceneTests : IDisposable
         }
         Assert.Equal(SceneKind.Card, _canvas.Scene.Find("both")!.Kind);
         Assert.Equal(SceneKind.Member, _canvas.Scene.Find("w1")!.Kind);
-        Assert.Equal(EdgeStyle.IntoMayFail, _canvas.Scene.FindEdge("bt", "out")!.Style);
+        Assert.Equal(EdgeStyle.Normal, _canvas.Scene.FindEdge("bt", "out")!.Style);
         Assert.Equal(EdgeStyle.IfFails, _canvas.Scene.FindEdge("out", "note")!.Style);
     }
 

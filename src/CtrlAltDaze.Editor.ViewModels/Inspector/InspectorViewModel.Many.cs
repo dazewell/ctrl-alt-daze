@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CtrlAltDaze.Core.Catalog;
+using CtrlAltDaze.Core.Layout;
 using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Core.Runs;
 
@@ -38,13 +39,17 @@ public sealed partial class InspectorViewModel
     public partial bool ManyHasOnlyIf { get; private set; }
 
     [ObservableProperty]
-    public partial string ManyPolicyTitle { get; private set; } = "If it fails";
+    public partial string ManyPolicyTitle { get; private set; } = "";
 
-    /// <summary>-1 when the steps differ: no radio is chosen.</summary>
+    /// <summary>The setting changes something for one of them at least (<see cref="ShowsStopSwitch"/>), or one ignores its failure.</summary>
+    [ObservableProperty]
+    public partial bool ManyShowsPolicy { get; private set; }
+
+    /// <summary>On, Off, "It doesn't matter" (<see cref="FailurePolicy"/>'s order); -1 when the steps differ.</summary>
     [ObservableProperty]
     public partial int ManyPolicyIndex { get; set; } = -1;
 
-    /// <summary>As <see cref="OffersDoesntMatter"/>: all of them have it.</summary>
+    /// <summary>An older setting (D-185), in the list only while all of them have it.</summary>
     [ObservableProperty]
     public partial bool ManyOffersDoesntMatter { get; private set; }
 
@@ -110,14 +115,16 @@ public sealed partial class InspectorViewModel
         ManyHeader = ManyHeaderText(bulk);
         ManyHasTiming = bulk.HasTiming;
         IsCheck = bulk.StepType is { } type && Outcomes.IsCheck(type);
-        ManyPolicyTitle = PolicySectionTitle;
+        ManyPolicyTitle = StopSwitchText;
+        ManyShowsPolicy = nodes.Any(n => FlowLines.PolicyOf(n, _session.Current.Settings.StepDefaults) == FailurePolicy.Ignore
+            || OffersStopSwitch(n, FailureEffect.Of(flow!, n.Id, _session.Current.Settings.StepDefaults)));
         var n = nodes.Count;
         var what = bulk.CardCount == 0 ? "steps" : "items";
 
         var policy = bulk.Row(BulkField.OnFailure);
         ManyPolicyIndex = policy is { State: not BulkState.Mixed, Value: FailurePolicy p } ? (int)p : -1;
         ManyOffersDoesntMatter = ManyPolicyIndex == (int)FailurePolicy.Ignore;
-        ManyPolicyView = View(policy, ManyPolicyTitle, v => StepDefaultRow.Policy((FailurePolicy)v!).ToLowerInvariant(), n, what);
+        ManyPolicyView = View(policy, ManyPolicyTitle, v => StepDefaultRow.OnOff((FailurePolicy)v!).ToLowerInvariant(), n, what);
 
         var retries = bulk.Row(BulkField.Retries);
         ManyRetries = retries is { State: not BulkState.Mixed, Value: int r } ? r : double.NaN;

@@ -7,15 +7,13 @@ namespace CtrlAltDaze.Editor.ViewModels.Canvas;
 /// <summary>How an edge is drawn (UX §5.3); the control batches edges of one style into one path.</summary>
 public enum EdgeStyle
 {
+    /// <summary>Solid: every line that isn't "Failure" or "Always", whatever the step it leads to does with its own failure (D-192).</summary>
     Normal,
-
-    /// <summary>Into a may-fail step: dashed 4/4.</summary>
-    IntoMayFail,
 
     /// <summary><c>when: failure</c>: critical, dashed, "Failure" chip.</summary>
     IfFails,
 
-    /// <summary><c>when: always</c>: "Always" chip.</summary>
+    /// <summary><c>when: always</c>: dashed, "Always" chip.</summary>
     Always,
 }
 

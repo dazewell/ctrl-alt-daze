@@ -702,16 +702,16 @@
                                                                         <ColumnDefinition Width="*" />
                                                                         <ColumnDefinition Width="Auto" />
                                                                     </Grid.ColumnDefinitions>
-                                                                    <ComboBox Header="If it fails" HorizontalAlignment="Stretch" PlaceholderText="Stop the flow"
-                                                                              AutomationProperties.Name="If it fails"
+                                                                    <ComboBox Header="Stop the flow if failed" HorizontalAlignment="Stretch" PlaceholderText="On"
+                                                                              AutomationProperties.Name="Stop the flow if failed"
                                                                               SelectedIndex="{x:Bind PolicyIndex, Mode=TwoWay}">
                                                                         <!-- FailurePolicy's order -->
-                                                                        <ComboBoxItem Content="Stop the flow" />
-                                                                        <ComboBoxItem Content="Skip what follows" />
+                                                                        <ComboBoxItem Content="On" />
+                                                                        <ComboBoxItem Content="Off" />
                                                                         <ComboBoxItem Content="It doesn't matter" Visibility="{x:Bind OffersDoesntMatter, Mode=OneWay}" />
                                                                     </ComboBox>
                                                                     <Button Grid.Column="1" VerticalAlignment="Bottom" Content="Reset" Tag="{x:Bind}" Click="OnResetPolicy"
-                                                                            AutomationProperties.Name="Reset if it fails to the built-in value" />
+                                                                            AutomationProperties.Name="Reset stop the flow if failed to the built-in value" />
                                                                 </Grid>
                                                                 <Grid ColumnSpacing="8" Visibility="{x:Bind HasOnly}">
                                                                     <Grid.ColumnDefinitions>

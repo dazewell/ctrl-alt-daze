@@ -59,7 +59,7 @@ public sealed class PanelSummaryTests : IDisposable
 
     [Theory]
     [InlineData("plain", "If it fails: stop the flow · no retries · 10 s")]
-    [InlineData("set", "If it fails: it doesn't matter · tries again 3 times · 5 s")]
+    [InlineData("set", "If it fails: counts as done · tries again 3 times · 5 s")]
     [InlineData("note", "If it fails: stop the flow · tries again 1 time · 10 s")] // from the type's default
     [InlineData("long", "If it fails: stop the flow · no retries")] // a Wait lasts as long as it says
     [InlineData("both", "If it fails: stop the flow")]
@@ -74,7 +74,7 @@ public sealed class PanelSummaryTests : IDisposable
     public void ACheckSaysIfItIsntAndTheLineFollowsEdits()
     {
         _canvas.Select("check");
-        Assert.StartsWith("If it isn't: skip what follows", _inspector.StepMoreText);
+        Assert.StartsWith("If it isn't: don't stop the flow", _inspector.StepMoreText);
 
         _inspector.PolicyIndex = 0;
 

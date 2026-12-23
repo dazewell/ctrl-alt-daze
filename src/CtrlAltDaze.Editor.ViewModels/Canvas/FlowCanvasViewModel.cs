@@ -310,7 +310,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     /// <summary><see cref="LayoutOptions"/> with room for the words on <paramref name="flow"/>'s lines.</summary>
     private LayoutOptions OptionsFor(Flow flow) => LayoutOptions with
     {
-        LabelWidth = (from, to, when) => SceneEdge.ChipOf(CanvasScene.StyleOf(when, false), LineWords.Label(_session.Current, flow, from, to)) is { } text
+        LabelWidth = (from, to, when) => SceneEdge.ChipOf(CanvasScene.StyleOf(when), LineWords.Label(_session.Current, flow, from, to)) is { } text
             ? MeasureChip?.Invoke(text) ?? 18 + 6 * text.Length
             : 0,
     };
@@ -676,8 +676,8 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Edge menu and Connections: success, failure, always. The last two switch the source off "Stop the
-    /// flow" (<see cref="WithFallbackPolicy"/>); a source that ignored failures says so on its other lines from now on.
+    /// Edge menu and Connections: success, failure, always. A source that ignored failures says so
+    /// on its other lines from now on.
     /// </summary>
     public void SetWhen(CanvasEdgeViewModel edge, EdgeWhen when)
     {
@@ -690,32 +690,8 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
 
     private void Note(string text, string at) => Noted?.Invoke(this, new CanvasNote(text, at));
 
-    public const string FallbackPolicyNote =
-        "If this fails, its fallback runs and the flow carries on, so it's set to \"Skip what follows\" now.";
-
-    public const string AlwaysPolicyNote =
-        "If this fails, its \"Always\" lines still run and the flow carries on, so it's set to \"Skip what follows\" now.";
-
     public const string OntoLinesNote =
         "This step's failure didn't matter. Its lines say that now: the ones set to \"Always\" run even if it fails.";
-
-    /// <summary>
-    /// A step or card with a "failure" or "always" line and "Stop the flow" runs that line and goes on (D-024,
-    /// D-185), which is what "Skip what follows" says, so the policy shows that (D-059).
-    /// </summary>
-    public static Flow WithFallbackPolicy(Flow flow, string source, ValueDictionary<StepDefault>? defaults = null)
-    {
-        ArgumentNullException.ThrowIfNull(flow);
-        var top = FlowGraph.TopLevel(flow, source);
-        var cardOf = FlowLayout.CardOf(flow);
-        // The effective policy decides (D-080): a step that inherits "Stop" gets Skip set on itself.
-        if (flow.FindNode(top) is not { } node || EffectivePolicy(node, defaults) != FailurePolicy.Stop
-            || !FlowLayout.Edges(flow, cardOf).Any(e => e.From == top && e.When is EdgeWhen.Failure or EdgeWhen.Always))
-            return flow;
-        return flow with { Nodes = [.. flow.Nodes.Select(n => n.Id == top ? n with { OnFailure = FailurePolicy.Skip } : n)] };
-    }
-
-    private static FailurePolicy EffectivePolicy(Node node, ValueDictionary<StepDefault>? defaults) => FlowLines.PolicyOf(node, defaults);
 
     /// <summary>The line reads "success" in the file but runs after a failure too: its step still ignores failures (D-185).</summary>
     public bool EvenIfItFails(CanvasEdgeViewModel edge)
@@ -725,23 +701,21 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
             && FlowLines.EvenIfItFails(flow, link, _session.Current.Settings.StepDefaults);
     }
 
-    /// <summary>One undo step: <paramref name="change"/> plus the fallback policy of <paramref name="source"/>; noted.</summary>
+    /// <summary>
+    /// One undo step: <paramref name="change"/>, after an "ignore" of <paramref name="source"/> moved onto its lines (noted). "Stop" stays
+    /// as it is: a "failure" or "always" line is ready for the failure, so it has no say while there is one (D-024, D-185, D-191).
+    /// </summary>
     private void EditFallback(string source, Func<Flow, Flow> change)
     {
-        string? note = null;
+        var moved = false;
         Edit(flow =>
         {
-            var defaults = _session.Current.Settings.StepDefaults;
-            var lined = FlowLines.OntoLines(flow, FlowGraph.TopLevel(flow, source), defaults);
-            var changed = change(lined);
-            var next = WithFallbackPolicy(changed, source, defaults);
-            note = !ReferenceEquals(lined, flow) ? OntoLinesNote
-                : ReferenceEquals(next, changed) ? null
-                : next.Nodes.Any(n => n.After.Any(e => e.From == FlowGraph.TopLevel(next, source) && e.When == EdgeWhen.Failure)) ? FallbackPolicyNote : AlwaysPolicyNote;
-            return next;
+            var lined = FlowLines.OntoLines(flow, FlowGraph.TopLevel(flow, source), _session.Current.Settings.StepDefaults);
+            moved = !ReferenceEquals(lined, flow);
+            return change(lined);
         });
-        if (note is not null && Flow is { } after)
-            Note(note, FlowGraph.TopLevel(after, source));
+        if (moved && Flow is { } after)
+            Note(OntoLinesNote, FlowGraph.TopLevel(after, source));
     }
 
     // ---- "If it fails, run…" (UX §5.4): fallbacks without hunting for an edge's menu ----
@@ -1478,9 +1452,9 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
             .Select(p => NodeOf(flow, p.Path)).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var nodes = flow.Nodes.GroupBy(n => n.Id).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var titles = new Dictionary<string, string>(StringComparer.Ordinal);
-        var mayFail = flow.Nodes.Where(n => EffectivePolicy(n, _session.Current.Settings.StepDefaults) == FailurePolicy.Ignore).Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
         var cards = flow.Nodes.OfType<GroupNode>().Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
-        LastDiff = Scene.Apply(_arrangement, new SceneSetup(options.Lines, options.Shape, cards, mayFail,
+        var ready = FlowShape.ReadyForFailure(flow);
+        LastDiff = Scene.Apply(_arrangement, new SceneSetup(options.Lines, options.Shape, cards,
             id => nodes.TryGetValue(id, out var node) ? (node, problems.Contains(id)) : null,
             (from, to) => LineWords.Label(_session.Current, flow, from, to)),
             animate ? Motion?.Invoke() : null);
@@ -1507,7 +1481,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
             {
                 Nodes.Move(Nodes.IndexOf(vm), i);
             }
-            vm.Update(nodes[box.Id], _session.Current, problems.Contains(box.Id));
+            vm.Update(nodes[box.Id], _session.Current, problems.Contains(box.Id), decides: box.Card is null && !ready.Contains(box.Id));
             vm.Place(box);
             titles[box.Id] = vm.Title;
         }

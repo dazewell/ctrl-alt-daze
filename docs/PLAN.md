@@ -10,7 +10,6 @@ Notes for next agent:
 - Installed app version: `%LOCALAPPDATA%\CtrlAltDazeApp\current\sq.version` (updates apply on the next engine start).
 - Runtime.Tests can stall when another session's tests use the per-user pipe: rerun alone. measure.ps1 can't run while the installed engine holds the pipe.
 - Win+[ and Win+] are held by the user's `SwitchDisplay.ahk` (leave it running). This PC runs with Num Lock off: live-test hotkeys with F-key chords.
-- The user's Connect Technics flow: `bt` should be "Skip what depends on it" (told in T13.7).
 ---
 
 ## Workflow (usage-cap-proof, D-018)
@@ -1015,3 +1014,4 @@ the final v1 release with the breaking-release marking (M30) is out.** Reviews: 
 - [x] T31.10 (D-188, branch `claude/project-thread-szamx9`) "Keep trying for" on every step, beside tries and pauses. Not seen on a real screen yet.
 - [x] T31.11 (D-189, branch `claude/project-thread-vykygc`) Top to bottom is the default layout; flows arranged by hand for left to right keep it.
 - [x] T31.12 (D-190, branch `claude/project-thread-tnlirw`) Shorter words on the lines: Success, Failure, Always, Ignore errors. Not seen on a real screen yet.
+- [x] T31.13 (D-191, D-192, branch `claude/project-thread-lgbp2r`) "If it fails" names the steps that run and don't, with one switch where it matters; only Failure and Always lines are dashed. Not seen on a real screen yet.

@@ -169,13 +169,12 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 - Palette groups, in order: Audio, Bluetooth, Displays, Android, Programs, Services, Files, Web, Network, This PC
   (power, idle, locked, time), Flow; checks last in each group. Check settings read as plain choices ("Is: Plugged in /
   On battery"); the result line shows the check's own sentence ("On Wi-Fi Home", "The battery is at 35%").
-- Badges: "Stop the flow" = default, no badge · "Skip what follows" E893 · "It doesn't matter" = **dashed 4/2
+- Badges: "Stop the flow if failed" on = default, no badge · off E893 "Doesn't stop the flow", only where it counts (no "Failure" or "Always" line, not in a card) · "It doesn't matter" = **dashed 4/2
   border + "Failure ignored" text chip** · retries E72C "×3" · timeout E916 "30 s" · problem E7BA caution + underline.
 - Card: radius 12, padding 12, member spacing 8, CardBackgroundFillColorSecondary; header 32 (E8FD, editable
   name default "Run together", count chip); ports on the card only; drag-over = 2 px dashed accent + "Drop to run
   together".
-- Edges: horizontal Béziers, 6-DIP arrowhead; normal 1.5 px ControlStrongStrokeColorDefault; into a may-fail
-  node dashed 4/4; skipped dotted 1/3 TextFillColorDisabled; hover/selected 2 px accent with "+"/"×" just above the midpoint
+- Edges: horizontal Béziers, 6-DIP arrowhead; solid 1.5 px ControlStrongStrokeColorDefault, dashed only for "Failure" and "Always" (D-192); skipped dotted 1/3 TextFillColorDisabled; hover/selected 2 px accent with "+"/"×" just above the midpoint
   (not on it, so a click on the line still selects);
   during a run an edge turns accent once its source finished.
 - Run states (shape + glyph, never colour alone): Pending empty ring · Running indeterminate ProgressRing accent ·
@@ -205,14 +204,14 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   number-pad shortcut alone shows the H8 tip under its row. File: TextBox + Browse, inline "Can't find this file."
   Time: a text box that reads "2 hours", "90 s" or a bare number of minutes and shows `2h` (D-171). Key/value rows + "Add header". Script: monospace 8 lines
   + "Open in editor".
-- Failure policy: RadioButtons with descriptions — "Stop the flow" (default) "If this fails, the whole flow stops." ·
-  "Skip what follows" "If this fails, the steps after it are skipped. "Failure" and "Always" lines still run, and so do other paths." · "It doesn't matter" "If this fails, it counts as done.", only where an older flow or a type's default has it (D-185). Hover/focus previews: affected nodes dim on the canvas.
+- If it fails (D-191): a read-only sentence with the flow's own steps, headed "If Connect (Technics) fails" (a check: "… says no"): "Runs: Set default device (SONY)" · "Doesn't run: Set default device (Technics)",
+  four names, then "and 2 more"; "Nothing comes after it."; "What runs next depends on the steps after it." where only an answer decides. Hover/focus dims what wouldn't run.
+  Under it one switch, **"Stop the flow if failed"** (a check: "Stop the flow if it isn't"), only where other steps can run beside this one and no "Failure" or "Always" line leaves it; its note names them: "Stops these too: …" /
+  "These keep going: …". Also in view where the file or the type's default says otherwise than on, since that changes how the run ends. A hidden switch never writes. A step in a card has none: "The other steps in Run together still finish,
+  then the card fails." An older flow's ignored failure reads "It counts as done." with the link "Count it as a failure" (D-185).
   Below it **"If it fails, run…"** (DropDownButton): "A new step…" opens the step search (D-184; added after this step with
-  `when: failure`, selected) or a step already in the flow (no loops; an existing edge becomes a fallback).
-  Any new fallback (this menu, Connections, the edge menu) turns "Stop the flow" into "Skip what follows",
-  which is what the run does then (D-024), in the same undo step, with a tip (§5.7 #46), and so does an "Always" line. Setting a line of a step
-  whose failure didn't matter, or giving it its first, moves that onto its lines as "Always" (D-185). Skip stays,
-  and removing the fallback doesn't switch back (D-059).
+  `when: failure`, selected) or a step already in the flow (no loops; an existing edge becomes a fallback). The step's own setting stays as it is (D-191).
+  Setting a line of a step whose failure didn't matter, or giving it its first, moves that onto its lines as "Always" (D-185).
 - Answers (D-173; Ask, Pick a device, Show menu): after the settings, one row per answer: words · "gives" value (empty = the words) · what it runs, with
   "When the answer is 1 hour, run…" (a new step or one in the flow). An Ask's own answers can be added, moved and removed, and "Add answers from…" takes
   one per line of a value; Yes/No, devices and flows only get their paths. Connections and the line's menu offer the same answers.
@@ -221,8 +220,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 - **Wait (D-186):** the picker "Wait" on top: "For a time" (How long) or "Until something is true". Until shows the "Only if" list under "Until" ("Goes on as soon as all of these are true."), then
   "Wait at most" (1m, "The step fails if it still isn't true by then."). An empty list says "Add a condition to wait for." The pill reads "Until the internet: connected". A Check's "Is" help points here:
   "Fails when it isn't. To wait until it is, use a Wait step."
-- Timing: "Keep trying for" s (0 = off; under it what it does together with the rest: "Starts the step again until it works, for 1 min in all or 3 times, whichever comes first. One try gets 10 s."; D-188), "Try again" 0–10, "Wait between tries" s, "Give up after" s + "No limit". Each row (and "If it fails") is *Default* (effective value at 60 % opacity, caption "Default") or *Set* (normal, "Reset" link E777, tip "Use the default (1 s)", clears only that field); typing or picking a different value sets it. Caption "From the default for Set default device steps" when the type has an entry. Button "Use these for all Set default device steps…" → flyout (the values, "Applies to n other steps in m flows that don't set their own.", Apply / Cancel) → InfoBar "Saved as the default for Set default device steps" + Undo. Canvas chips show effective values, tertiary text when all inherited, only if different from the built-in. The "If it fails, run…" Stop→Skip switch (D-059) looks at the effective policy.
-- Several selected (M15, D-084): header "3 steps selected · Set default device" (a heading), then "Only if" (one type with conditions), "If it fails", Timing; steps and cards show only "If it fails". Rows read as for one step, but differing values are **Mixed** (NumberBox/ComboBox placeholder "Mixed", no radio chosen, caption "Mixed"); "Reset" (tip "Use the default for all 3 steps") shows when any step sets the field; accessible names "Give up after, mixed" / "Give up after, 10 s, default". A pick or a committed number is Set on all steps as one Undo; a refused change shows its problem and applies to none. Right-click a step: "Select all <type> steps". Under "Settings" (a heading) come the params every selected step has (one type, or the same name, kind and library kind across types; none with a card selected): the same controls as for one step, differing values read "Mixed" (device and choice placeholder, text box placeholder, "Mixed" caption for a switch; name ends ", mixed"). Lists, maps and flow pickers stay single-step. A pick or a committed value is written to all as one Undo; a required param can't be emptied (the problem shows, nothing changes); an optional one clears for all with the device picker's "Current default" row or an empty text.
+- Timing: "Keep trying for" s (0 = off; under it what it does together with the rest: "Starts the step again until it works, for 1 min in all or 3 times, whichever comes first. One try gets 10 s."; D-188), "Try again" 0–10, "Wait between tries" s, "Give up after" s + "No limit". Each row (and "If it fails") is *Default* (effective value at 60 % opacity, caption "Default") or *Set* (normal, "Reset" link E777, tip "Use the default (1 s)", clears only that field); typing or picking a different value sets it. Caption "From the default for Set default device steps" when the type has an entry. Button "Use these for all Set default device steps…" → flyout (the values, "Applies to n other steps in m flows that don't set their own.", Apply / Cancel) → InfoBar "Saved as the default for Set default device steps" + Undo. Canvas chips show effective values, tertiary text when all inherited, only if different from the built-in.
+- Several selected (M15, D-084): header "3 steps selected · Set default device" (a heading), then "Only if" (one type with conditions), "Stop the flow if failed" (On / Off, only if it changes something for one of them; D-191), Timing; steps and cards show only that. Rows read as for one step, but differing values are **Mixed** (NumberBox/ComboBox placeholder "Mixed", caption "Mixed"); "Reset" (tip "Use the default for all 3 steps") shows when any step sets the field; accessible names "Give up after, mixed" / "Give up after, 10 s, default". A pick or a committed number is Set on all steps as one Undo; a refused change shows its problem and applies to none. Right-click a step: "Select all <type> steps". Under "Settings" (a heading) come the params every selected step has (one type, or the same name, kind and library kind across types; none with a card selected): the same controls as for one step, differing values read "Mixed" (device and choice placeholder, text box placeholder, "Mixed" caption for a switch; name ends ", mixed"). Lists, maps and flow pickers stay single-step. A pick or a committed value is written to all as one Undo; a required param can't be emptied (the problem shows, nothing changes); an optional one clears for all with the device picker's "Current default" row or an empty text.
 - Test: runs this step alone with on-screen values; "Testing…" + ProgressRing + Cancel; result InfoBar
   ("Worked in 1.2 s" / error + "Show details" expander); the pill ring shows it for 3 s.
 - Flow settings, three parts (D-172): name and icon (glyph GridView flyout) · Starts when · "More", an expander whose second line says what it
@@ -356,12 +355,12 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 ## 5.7 Microcopy (the OSD's D-026 voice: plain, friendly, sentence case)
 Appearance (Settings, M22 F-025): Theme, Text size and Animation effects rows, each with a "Change in Windows settings" link (ms-settings:colors / easeofaccess-display / easeofaccess-visualeffects); the editor only follows Windows. Light theme (F-024): pill, card and chip outlines use the strong control stroke (≥ 3:1), dark keeps the subtle card stroke.
 
-Step defaults card (Settings, D-080): "Step defaults" · "How long and how often steps try" / "A step that sets its own value keeps it." · empty "Set how long and how often steps try, once for every step of a type." · "Add a step type…" (the step search, D-184) · row "Give up after 30 s · Try again 2 times · Wait 0.5 s between tries · Skip what follows" + "Used by 5 steps in 2 flows" / "Not used yet" · flyout "Give up after (seconds)", "Try again (times)", "Wait between tries (seconds)", "If it fails", each with Reset.
+Step defaults card (Settings, D-080): "Step defaults" · "How long and how often steps try" / "A step that sets its own value keeps it." · empty "Set how long and how often steps try, once for every step of a type." · "Add a step type…" (the step search, D-184) · row "Give up after 30 s · Try again 2 times · Wait 0.5 s between tries · Don't stop the flow if failed" + "Used by 5 steps in 2 flows" / "Not used yet" · flyout "Give up after (seconds)", "Try again (times)", "Wait between tries (seconds)", "Stop the flow if failed" (On / Off), each with Reset.
 1 "This flow is empty" / "Add a step to start. Drag one from the left, or double-click anywhere." · 2 "No flows
 yet" / "A flow does a few things for you with one shortcut, like connecting your headphones and switching to
 them." · 3 "That would make a loop. A step can't wait for something that waits for it." · 4 "Steps in a card
-start together, so they can't wait for each other." · 5 policies "Stop the flow" · "Skip what follows" ·
-"It doesn't matter" · 6 "Failure ignored" · 7 "Technics isn't in your Library anymore. Pick another device." · 8 "Not
+start together, so they can't wait for each other." · 5 "Stop the flow if failed" On / Off
+· 6 "Failure ignored" · 7 "Technics isn't in your Library anymore. Pick another device." · 8 "Not
 connected right now. The flow will still try." · 9 "Choose a device." / "Choose a flow." · 10 "This flow is turned off until you
 fix 2 problems. Your other flows still work." · 11 "Worked in 1.2 s." · 12 "Didn't work: Windows couldn't find
 Technics. Make sure it's on and paired, then try again." · 13 "Connect Technics is done." · 14 "Done, with a
@@ -381,8 +380,7 @@ windowed, then try again." · 33 "Couch TV didn't start. It needs fixing." · 34
 38 "A menu can't list its own flow." · 39 "That would make a loop: Couch waits for TV menu, which waits for Couch."
 · 40 "Couch TV isn't there anymore. Remove it from the menu." · 41 "Wait for it to finish" / "Steps after the menu
 wait for the picked flow, and stop if it fails." · 42 "You picked Couch TV. Testing doesn't run it." · 43 (recorder) removed · 44 "Nothing picked" · 45 "These steps start together now, so the "Failure" or
-"Always" connection between them is gone." · 46 "If this fails, its fallback runs and the flow carries
-on, so it's set to "Skip what follows" now." · M13: 47 "Not needed" · 48 "Connect Technics didn't work, so
+"Always" connection between them is gone." · 46 removed (D-191) · M13: 47 "Not needed" · 48 "Connect Technics didn't work, so
 Connect Sony ran instead." · 49 "A flow can't run itself." · 50 "That would make a loop: Headphones runs Make it the
 default, which runs Headphones." · 51 "Make it the default isn't there anymore. Pick another flow." · 52 "Make it the
 default is turned off, so this step will fail. Turn it on in Flows." · 53 "Didn't run Make it the default: it's
@@ -426,7 +424,7 @@ The live items below are bundled into one runnable kit with a report table: [ACC
 - Flows list groups (M16, D-087): a header row per tray folder (chevron, folder glyph, name, "4 flows · 1 running", "n flows need fixing", `…` menu: Rename…, Ungroup, Turn all on/off, Move up/down); members 24 DIP in on a thin rail; the chevron or a click on the header collapses (per PC, `editor.json` `flowList.collapsedGroups`); card menu "Move to ›" = No group · each group · New group…. Header name "Audio, group, 4 flows, expanded".
 - M16 (checked 2026-11-05 by code and tests; the editor and tray were **not** run live, the user's installed engine holds the pipe): [x] drag, Alt+↑/↓/← and Move to reorder and regroup, one Undo each (`FlowReorderTests`, `GroupedListTests`); [x] sort, search, filter keep groups in place (`FlowViewTests`); [x] selection and bulk Group / Move / Turn on/off / Delete (`FlowSelectionTests`); [x] Duplicate = "X copy" after the original, shortcuts cleared, one Undo; "Show in tray menu" / "Line above in tray" write the flow and undo (`FlowDuplicateTrayTests`). **Open, for the user:** the tray menu changing live after those two toggles (engine running); drag insertion line and group look in light/dark/high contrast; "3 selected" read by Narrator is out of scope (D-091); 225 % text on rows and the command bar; long list scroll while dragging.
 - Light/dark/high contrast: every run state distinguishable without colour.
-- Failure-ignored pill: dashed border + "Failure ignored" chip + dashed incoming edge.
+- Failure-ignored pill: dashed border + "Failure ignored" chip; the line into it stays solid (D-192).
 - Dragging into a cycle shows the refusal tip and leaves no edge.
 - After any drop: columns aligned, gaps 64/16, no overlap.
 - 225 % text size: pills grow taller, nothing clips; pop-up grows too.
