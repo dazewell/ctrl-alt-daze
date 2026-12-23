@@ -339,6 +339,8 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
     {
         if (descriptor is null)
             return "Unknown step";
+        if (WaitUntil.IsOn(step) && step.Until.Count > 0)
+            return "Until " + Inspector.ConditionText.All(step.Until, config, OwnerOf(step, config));
         var values = Values(step, descriptor, config, OwnerOf(step, config));
         return values.Count == 0 ? Area(descriptor.Area) : Captions.Join(values);
     }

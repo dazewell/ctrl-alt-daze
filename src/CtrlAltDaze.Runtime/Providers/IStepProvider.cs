@@ -122,6 +122,12 @@ public sealed record StepContext(Flow Flow, StepNode Node, ProviderDescriptor De
     /// </summary>
     public Func<string, CancellationToken, Task<NestedAnswer>>? RunNested { get; init; }
 
+    /// <summary>
+    /// Looks once whether what the step waits for (<see cref="StepNode.Until"/>, D-186) is true: null = all of it; else why not, in the first
+    /// unmet check's words. A check gets its own time limit, and no more than what is left of the time given. Null where the runner asks nothing (dry run).
+    /// </summary>
+    public Func<TimeSpan, CancellationToken, Task<string?>>? AskUntil { get; init; }
+
     /// <summary>The nested run <see cref="RunNested"/> made in this attempt; set by the runner.</summary>
     public CalledRun? Called { get; set; }
 }

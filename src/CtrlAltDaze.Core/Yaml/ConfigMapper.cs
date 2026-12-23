@@ -133,6 +133,7 @@ public static class ConfigMapper
                 document.Retry = RetryToDocument(step.RetryCount, step.RetryDelay);
                 document.Only = step.Only;
                 document.OnlyIf = OnlyIfToDocuments(step.OnlyIf);
+                document.Until = OnlyIfToDocuments(step.Until);
                 document.Enabled = step.Enabled ? null : "false";
                 break;
             case GroupNode group:
@@ -434,10 +435,12 @@ public static class ConfigMapper
         }
 
         /// <summary>
-        /// "Only if" checks of a flow, an event or a step (T25.1, D-175): each a step without edges or a policy; an id is optional (<see cref="OnlyIfId"/>).
+        /// "Only if" checks of a flow, an event or a step (T25.1, D-175), or what a Wait waits for (D-186): each a step without edges or a policy; an id is optional (<see cref="OnlyIfId"/>).
         /// A bad entry is reported and dropped (fail-soft: the flow keeps the rest); the validator checks they are checks.
         /// </summary>
-        private ValueList<StepNode> ReadOnlyIf(List<NodeDocument>? documents, string path)
+        private ValueList<StepNode> ReadOnlyIf(List<NodeDocument>? documents, string path) => ReadChecks(documents, path, "Only if");
+
+        private ValueList<StepNode> ReadChecks(List<NodeDocument>? documents, string path, string list)
         {
             List<StepNode> checks = [];
             for (var i = 0; i < (documents?.Count ?? 0); i++)
@@ -447,14 +450,14 @@ public static class ConfigMapper
                     continue;
                 var id = string.IsNullOrWhiteSpace(document.Id) ? OnlyIfId(i) : document.Id.Trim();
                 if (document.Group is not null || document.After is { Count: > 0 } || document.OnFailure is not null || document.Only is not null
-                    || document.OnlyIf is { Count: > 0 })
+                    || document.OnlyIf is { Count: > 0 } || document.Until is { Count: > 0 })
                 {
-                    Error($"{path}.{id}", "An \"Only if\" entry is one check with its settings: no after, onFailure, only, onlyIf or card.");
+                    Error($"{path}.{id}", $"An \"{list}\" entry is one check with its settings: no after, onFailure, only, onlyIf, until or card.");
                     continue;
                 }
                 if (checks.Exists(c => c.Id == id))
                 {
-                    Error($"{path}.{id}", $"Two \"Only if\" checks have the id \"{id}\".");
+                    Error($"{path}.{id}", $"Two \"{list}\" checks have the id \"{id}\".");
                     continue;
                 }
                 document.Id = id;
@@ -522,8 +525,8 @@ public static class ConfigMapper
             if (document.Group is { } members)
             {
                 if (document.With is not null || document.Timeout is not null || document.Retry is not null || document.Only is not null
-                    || document.OnlyIf is not null || document.Enabled is not null)
-                    Error(path, "A card has no with, timeout, retry, only, onlyIf or enabled; set them on its members.");
+                    || document.OnlyIf is not null || document.Until is not null || document.Enabled is not null)
+                    Error(path, "A card has no with, timeout, retry, only, onlyIf, until or enabled; set them on its members.");
                 return new GroupNode(document.Id, new(members)) { Name = document.Name, After = new(after), OnFailure = onFailure };
             }
             if (string.IsNullOrWhiteSpace(document.Step))
@@ -542,6 +545,7 @@ public static class ConfigMapper
                 RetryDelay = DurationOrNull(document.Retry?.Delay, path + ".retry.delay"),
                 Only = string.IsNullOrWhiteSpace(document.Only) ? null : document.Only.Trim(),
                 OnlyIf = ReadOnlyIf(document.OnlyIf, path + ".onlyIf"),
+                Until = ReadChecks(document.Until, path + ".until", "until"),
                 Enabled = Bool(document.Enabled, path + ".enabled", true),
             };
         }

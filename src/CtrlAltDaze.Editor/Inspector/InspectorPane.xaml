@@ -438,6 +438,16 @@
                           AutomationProperties.Name="{x:Bind ViewModel.WaysTitle, Mode=OneWay}" HorizontalAlignment="Stretch"
                           IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasWays, Mode=OneWay}" />
 
+                <!-- What a Wait waits for (D-186): the "Only if" list, asked until it holds. -->
+                <StackPanel Visibility="{x:Bind ViewModel.HasUntil, Mode=OneWay}" Spacing="8">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Until" Style="{StaticResource InspectorSection}" />
+                        <TextBlock Text="Goes on as soon as all of these are true." Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ContentControl Content="{x:Bind ViewModel.UntilConditions, Mode=OneWay}" ContentTemplate="{StaticResource ConditionsTemplate}"
+                                    IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+                </StackPanel>
+
                 <!-- Settings -->
                 <TextBlock Text="Settings" Style="{StaticResource InspectorSection}" Visibility="{x:Bind ViewModel.HasFields, Mode=OneWay}" />
                 <ItemsControl motion:Motion.AnimateItems="True" ItemsSource="{x:Bind ViewModel.ShownFields, Mode=OneWay}" IsTabStop="False" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">

@@ -859,11 +859,12 @@ public static class StepValues
             return changed is null ? step : step with { With = new(changed) };
         }
         // A step's checks are asked about as the step itself, so an edit of one step (a paste) reaches them.
+        ValueList<StepNode> ChecksOf(StepNode step, ValueList<StepNode> checks) => [.. checks.Select(c => Rewritten(c with { Id = step.Id }) with { Id = c.Id })];
         var next = flow with
         {
             Nodes = [.. flow.Nodes.Select(n => n is not StepNode step ? n
-                : step.OnlyIf.Count == 0 ? Rewritten(step)
-                : Rewritten(step) with { OnlyIf = [.. step.OnlyIf.Select(c => Rewritten(c with { Id = step.Id }) with { Id = c.Id })] })],
+                : step.OnlyIf.Count == 0 && step.Until.Count == 0 ? Rewritten(step)
+                : Rewritten(step) with { OnlyIf = ChecksOf(step, step.OnlyIf), Until = ChecksOf(step, step.Until) })],
             Triggers = [.. flow.Triggers.Select(t => t.OnlyIf.Count == 0 ? t : t with { OnlyIf = [.. t.OnlyIf.Select(Rewritten)] })],
             OnlyIf = [.. flow.OnlyIf.Select(Rewritten)],
         };
