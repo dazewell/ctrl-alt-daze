@@ -206,7 +206,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   Time: a text box that reads "2 hours", "90 s" or a bare number of minutes and shows `2h` (D-171). Key/value rows + "Add header". Script: monospace 8 lines
   + "Open in editor".
 - Failure policy: RadioButtons with descriptions — "Stop the flow" (default) "If this fails, the whole flow stops." ·
-  "Skip what follows" "If this fails, the steps after it are skipped. "Only if it fails" and "Always" lines still run, and so do other paths." · "It doesn't matter" "If this fails, it counts as done.", only where no line leaves the step or where it is already set (D-185). Hover/focus previews: affected nodes dim on the canvas.
+  "Skip what follows" "If this fails, the steps after it are skipped. "Only if it fails" and "Always" lines still run, and so do other paths." · "It doesn't matter" "If this fails, it counts as done.", only where an older flow or a type's default has it (D-185). Hover/focus previews: affected nodes dim on the canvas.
   Below it **"If it fails, run…"** (DropDownButton): "A new step…" opens the step search (D-184; added after this step with
   `when: failure`, selected) or a step already in the flow (no loops; an existing edge becomes a fallback).
   Any new fallback (this menu, Connections, the edge menu) turns "Stop the flow" into "Skip what follows",

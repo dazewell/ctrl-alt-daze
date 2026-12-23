@@ -166,7 +166,7 @@ public sealed partial class InspectorViewModel
             Timeout = effective.Timeout,
             RetryCount = effective.RetryCount,
             RetryDelay = effective.RetryCount > 0 ? effective.RetryDelay : _previousDefault?.RetryDelay,
-            // "It doesn't matter" is for a step with nothing after it, not for every step of its type (D-185).
+            // "It doesn't matter" is an older setting that isn't given to more steps (D-185).
             OnFailure = effective.OnFailure == FailurePolicy.Ignore ? _previousDefault?.OnFailure : effective.OnFailure,
             // "Always" with no condition default is the built-in: no key (B8).
             Only = effective.Only == StepNode.OnlyAlways && _previousDefault?.Only is null ? null : effective.Only,

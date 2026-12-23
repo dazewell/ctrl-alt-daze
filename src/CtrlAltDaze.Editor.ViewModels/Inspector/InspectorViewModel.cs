@@ -178,8 +178,8 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
     public partial int PolicyIndex { get; set; }
 
     /// <summary>
-    /// "It doesn't matter" is offered (D-185): only where no line leaves the step or card, because a line says itself when it runs.
-    /// Where it is already set it stays in view, so no step shows an empty choice.
+    /// "It doesn't matter" is in view only where an older flow (or its type's default) has it (D-185), so no step shows an empty
+    /// choice; once another is picked it is gone.
     /// </summary>
     [ObservableProperty]
     public partial bool OffersDoesntMatter { get; private set; }
@@ -196,7 +196,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
         if (Node is not { } node || Flow is not { } flow)
             return;
         var lines = FlowLines.HasLines(flow, node.Id);
-        OffersDoesntMatter = !lines || FlowLines.PolicyOf(node, _session.Current.Settings.StepDefaults) == FailurePolicy.Ignore;
+        OffersDoesntMatter = FlowLines.PolicyOf(node, _session.Current.Settings.StepDefaults) == FailurePolicy.Ignore;
         DoesntMatterText = lines ? "The steps after this run even if it fails. Set when each one runs under Connections, or on its line."
             : FlowShape.UnitOf(flow, node.Id) != node.Id ? "If this fails, it counts as done, and what follows the card still runs."
             : "If this fails, it counts as done.";

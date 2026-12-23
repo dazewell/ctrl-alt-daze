@@ -164,7 +164,7 @@ public sealed partial class StepDefaultRow : ObservableObject
     [NotifyPropertyChangedFor(nameof(OffersDoesntMatter))]
     public partial int PolicyIndex { get; set; } = -1;
 
-    /// <summary>"It doesn't matter" is about one step with nothing after it, so a type's default only shows it where it is set (D-185).</summary>
+    /// <summary>"It doesn't matter" is an older setting: shown only where it is set (D-185).</summary>
     public bool OffersDoesntMatter => PolicyIndex == (int)FailurePolicy.Ignore;
 
     /// <summary>"Always" then the type's conditions; empty when the type has none.</summary>

@@ -2365,5 +2365,7 @@ User (2026-12-23), choosing "the bigger option": drop "Run the next steps anyway
   failure line it makes no alternatives: a join that waits for the step to work is still skipped (`WithFallback` alone decides that).
 - **Old `onFailure: ignore` runs exactly as before.** Its lines read "Even if it fails". Setting any of them, or giving such a step its first line, writes "Always" on its plain lines and `skip` on the step, one undo step, with a note
   (`FlowLines`). Not converted on load: "Always" also fires after a skipped step (D-025), `ignore` doesn't, so it can differ. `cad validate` and the editor warn where both ways would run.
-- **"It doesn't matter"** (`ignore`) stays as a choice only where no line leaves: last steps, last cards, a card's steps. There is no line to say it on. Never offered as a step type's default.
+- **`ignore` is no longer offered anywhere** (user, 2026-12-23: "Remove it everywhere"), also not on last steps and a card's steps, where no line can say it: such a failure now ends "Done, with a problem" at best. Where an older
+  flow or a type's default has it, it shows as "It doesn't matter" until another choice is picked.
+- Rejected by the user: keeping it only where no line leaves the step.
 - Rejected: a fourth kind of line ("works or fails, but not skipped"), which would convert exactly but can't be told from "Always" by its name.

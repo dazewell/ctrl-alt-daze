@@ -9,8 +9,8 @@ What Ctrl Alt Daze does, stack-independent. Source: the 2026-10-31 plan §2. Sta
 - A node runs when **all** incoming edges are satisfied (except edges from a branch that simply wasn't taken, a handled failure or a "Not needed" fallback: those are alternatives, so a step after a check and its fallback runs once if either fires, D-112); if one can never be satisfied it is **Skipped**,
   and skips propagate (only `always` edges fire from a skipped node).
 - Node failure policy: `stop` (default: cancel the flow) · `skip` ("Skip what follows": skips the steps after it, other branches
-  go on) · `ignore` ("It doesn't matter": counts as done; the editor offers it only where no line leaves, D-185. On a step
-  with lines, from older flows, its `success` lines run too and read "Even if it fails"). Retries (count, delay), timeout
+  go on) · `ignore` ("It doesn't matter": counts as done; from older flows, no longer offered, D-185. On a step
+  with lines its `success` lines run too and read "Even if it fails"). Retries (count, delay), timeout
   (provider default, overridable). A card fails if a member fails with `stop`/`skip`; its own policy then
   applies to what follows it. No nested cards.
 - A failed node with an outgoing `always` edge doesn't stop the flow either, and its failure is no problem of the run (D-185).

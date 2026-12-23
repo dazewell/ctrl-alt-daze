@@ -84,10 +84,10 @@ public sealed class LineWhenTests : IDisposable
     [Fact]
     public void OpeningAStepThatIgnoresFailuresChangesNothing()
     {
-        foreach (var id in new[] { "old", "last", "typed", "m1" })
+        foreach (var id in new[] { "old", "last", "typed" })
         {
             _canvas.Select(id);
-            Assert.Equal(id == "m1" ? 0 : 2, _inspector.PolicyIndex);
+            Assert.Equal(2, _inspector.PolicyIndex);
             Assert.True(_inspector.OffersDoesntMatter);
         }
 
@@ -135,7 +135,7 @@ public sealed class LineWhenTests : IDisposable
     }
 
     [Fact]
-    public void ItDoesntMatterIsOfferedOnlyWhereNoLineLeaves()
+    public void ItDoesntMatterShowsOnlyWhereItIsSet()
     {
         bool Offered(string id)
         {
@@ -145,12 +145,18 @@ public sealed class LineWhenTests : IDisposable
 
         Assert.False(Offered("sony"));
         Assert.False(Offered("card"));
-        Assert.True(Offered("end"));
-        Assert.True(Offered("m1")); // a card's step has no lines of its own
-        _canvas.SelectOnly(["sony", "plain"]);
-        Assert.False(_inspector.ManyOffersDoesntMatter);
-        _canvas.SelectOnly(["end", "m2"]);
+        Assert.False(Offered("end"));
+        Assert.False(Offered("m1"));
+        Assert.True(Offered("last"));
+        Assert.True(Offered("typed")); // from the type's default
+        _canvas.SelectOnly(["old", "last"]);
         Assert.True(_inspector.ManyOffersDoesntMatter);
+        _canvas.SelectOnly(["last", "end"]);
+        Assert.False(_inspector.ManyOffersDoesntMatter);
+
+        _canvas.Select("last");
+        _inspector.PolicyIndex = 1;
+        Assert.False(_inspector.OffersDoesntMatter);
     }
 
     [Fact]
