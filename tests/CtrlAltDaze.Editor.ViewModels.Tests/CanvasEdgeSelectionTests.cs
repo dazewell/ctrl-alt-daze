@@ -51,6 +51,7 @@ public sealed class CanvasEdgeSelectionTests : IDisposable
     [Fact]
     public void AClickNearTheCurveFindsTheEdgeWithinItsBand()
     {
+        _canvas.Arrange(LayoutShape.LeftToRight);
         var ab = Edge("a", "b");
         var mid = ab.Curve.Midpoint;
 

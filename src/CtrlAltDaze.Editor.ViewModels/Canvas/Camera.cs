@@ -52,14 +52,15 @@ public readonly record struct Camera(double X, double Y, double Zoom)
 
     /// <summary>
     /// The camera at <paramref name="zoom"/> (clamped) that centres a flow of that extent along each axis where it
-    /// fits, and shows where it starts along an axis where it doesn't.
+    /// fits, and shows where it starts along an axis where it doesn't. <paramref name="spare"/> (world DIP) of the
+    /// extent's margin on each side may lie outside the viewport.
     /// </summary>
-    public static Camera Fit(double zoom, double extentWidth, double extentHeight, double viewportWidth, double viewportHeight)
+    public static Camera Fit(double zoom, double extentWidth, double extentHeight, double viewportWidth, double viewportHeight, double spare = 0)
     {
         zoom = ClampZoom(zoom);
         return new Camera(Axis(extentWidth, viewportWidth), Axis(extentHeight, viewportHeight), zoom);
 
-        double Axis(double extent, double viewport) => extent * zoom <= viewport ? (viewport - extent * zoom) / 2 : 0;
+        double Axis(double extent, double viewport) => (extent - 2 * spare) * zoom <= viewport ? (viewport - extent * zoom) / 2 : 0;
     }
 
     /// <summary>

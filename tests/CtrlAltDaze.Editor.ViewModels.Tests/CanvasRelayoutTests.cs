@@ -29,6 +29,7 @@ public sealed class CanvasRelayoutTests : IDisposable
         _session = new ConfigSession(new ConfigStore(path, Path.Combine(_folder, "backups"), _time), _time, action => action());
         _session.Load();
         _canvas = new FlowCanvasViewModel(_session, "f");
+        _canvas.Arrange(LayoutShape.LeftToRight); // the columns these tests look at
     }
 
     public void Dispose()

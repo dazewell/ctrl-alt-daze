@@ -1490,7 +1490,7 @@ Status: accepted; "Run the next steps anyway" superseded by D-185 (wording only;
 - Revisit if: users still confuse the second and third option.
 
 ## D-115 · 2026-11-09 · Canvas: Arrange as left to right, top to bottom, tree or circle; drag a step anywhere
-Status: accepted (user, 2026-11-09: "moving the actions where I want… tree, circular… familiar to people using similar software")
+Status: accepted; the default shape superseded by D-189 (user, 2026-11-09: "moving the actions where I want… tree, circular… familiar to people using similar software")
 - Decision: Layout › **Arrange** picks the shape (`LayoutShape`): Left to right (the column layout, default), Top to
   bottom (its columns as rows), Tree (each step under the step it waits for that runs last; parents centred over their
   children), Circle (run order, clockwise from the top). `Core/Layout/FlowPlacement` derives every shape from
@@ -2397,3 +2397,13 @@ User (2026-12-23) said yes to it for every step, after "I need to initiate it an
 - **Steps that would do it twice** (`KeepTrying.MayDoTwice`: Telegram, web requests other than GET, keys, media, volume steps, Power) are not repeated after a try that ran out of time, since it may have worked; after a clear failure they are. The step panel says so. With a count alone nothing changes: people chose that number.
 - A question, menu or wait that is longer than the time is a problem of the flow, as with "Give up after".
 - Rejected: replacing the count (breaks configs, and "3 times" is a fair wish), and a "repeat until" block around steps (Run flow has rounds already, and they share this time).
+
+## D-189 · 2026-12-23 · Flows are laid out top to bottom unless another shape is picked
+User (2026-12-23): "let's make top to bottom the default layout given that we have panels on the left and right - and horizontal space is limited". Supersedes D-115's default.
+**Decision:** `LayoutOptions.DefaultShape` = top to bottom, for new flows and for existing ones with no layout of their own. Left to right is a stored choice now; Reset layout gives top to bottom.
+- **Older editor.json:** left to right was stored as nothing. A flow with steps placed by hand, or with Wrap or Line up set (left to right only), was made for left to right and keeps it (`EditorSettings.KeepOldLayouts`, once per
+  file, marked by `layoutDefaults: 1`). Else the ports and lines of a hand-made picture would turn. A flow where left to right was picked but nothing else can't be told from one never touched: it turns.
+- A long chain is one tall column (Wrap is left to right only); opening a flow still fits all of it.
+- **Seen on ZenBoo** (canvas 325 DIP wide between the panels): two steps side by side fitted at 55 %, just under the 60 % that shows each step's second line, so `FitView` now gives up to 32 of the 48 margin to stay at 60 %.
+  And the words on a line round a step were cut to "Wh…" beside it: they sit in the gap between the rows now (`EdgeLabels.Spot`).
+- Rejected: turning only new flows (the existing ones are what the panels squeeze), and guessing the shape from the window's width (a layout must not jump between opens, D-067).

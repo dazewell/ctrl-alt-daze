@@ -1,3 +1,4 @@
+using CtrlAltDaze.Core.Layout;
 using CtrlAltDaze.Editor.ViewModels.Config;
 
 namespace CtrlAltDaze.Editor.ViewModels.Tests;
@@ -100,6 +101,34 @@ public sealed class EditorSettingsStoreTests : IDisposable
         var text = File.ReadAllText(SettingsPath);
         Assert.Contains("\"later\"", text, StringComparison.Ordinal);
         Assert.Contains("\"navPaneOpen\": false", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>Left to right was the default and stored as nothing (D-189): what was made for it keeps it, once.</summary>
+    [Fact]
+    public void AnOlderFileKeepsLeftToRightOnlyWhereItWasArrangedForIt()
+    {
+        File.WriteAllText(SettingsPath, """
+            { "flows": {
+              "placed": { "placed": { "a": { "x": 48, "y": 48 } } },
+              "wrap": { "wrapAfter": 3 },
+              "align": { "align": "Top" },
+              "tree": { "shape": "Tree", "placed": { "a": { "x": 48, "y": 48 } } },
+              "roomy": { "spacing": "Roomy" } } }
+            """);
+        LayoutShape Shape(EditorSettingsStore store, string id) => store.Settings.Flows[id].ToOptions().Shape;
+        using (var store = Open())
+        {
+            Assert.All(["placed", "wrap", "align"], id => Assert.Equal(LayoutShape.LeftToRight, Shape(store, id)));
+            Assert.Equal(LayoutShape.Tree, Shape(store, "tree"));
+            Assert.Equal(LayoutShape.TopToBottom, Shape(store, "roomy"));
+            // Placed by hand from now on, in the new default.
+            store.Update(s => s.Flows["new"] = new FlowViewSettings { Placed = new() { ["a"] = new(48, 48) } });
+        }
+
+        using var again = Open();
+        Assert.Equal(LayoutShape.LeftToRight, Shape(again, "placed"));
+        Assert.Equal(LayoutShape.TopToBottom, Shape(again, "new"));
+        Assert.Empty(_log);
     }
 
     [Fact]
