@@ -97,6 +97,7 @@ public sealed class DragPreviewTests : IDisposable
     public void AFirstDragStraightensAnUnrelatedWrappedLineAtTheStartNotOnRelease()
     {
         Open("long");
+        _canvas.Arrange(LayoutShape.LeftToRight);
         var wrapped = _canvas.Edges.Where(e => e.Curve.IsWrapped).Select(e => (e.From, e.To)).ToList();
         Assert.NotEmpty(wrapped); // the chain wraps after 5 steps (D-060)
         Assert.DoesNotContain(wrapped, w => w.From == "s8" || w.To == "s8");

@@ -58,8 +58,32 @@ public sealed class LayoutMenuTests : IDisposable
     }
 
     [Fact]
+    public void ANewFlowRunsTopToBottom()
+    {
+        Assert.Equal(LayoutShape.TopToBottom, _canvas.LayoutOptions.Shape);
+        Assert.True(Node("out").Y >= Node("bt").Bounds.Bottom);
+        Assert.Equal((PortSide.Bottom, PortSide.Top), (_canvas.OutSide, _canvas.InSide));
+        Assert.Equal((_canvas.OutSide, _canvas.InSide), (_canvas.Scene.OutSide, _canvas.Scene.InSide));
+    }
+
+    [Fact]
+    public void LeftToRightIsRememberedAsAChoice()
+    {
+        _canvas.Arrange(LayoutShape.LeftToRight);
+        Assert.Equal(LayoutShape.LeftToRight, _store.Settings.Flows["f"].Shape);
+
+        Restart();
+
+        Assert.Equal(LayoutShape.LeftToRight, _canvas.LayoutOptions.Shape);
+        Assert.True(Node("out").X >= Node("bt").Bounds.Right);
+        _canvas.Arrange(LayoutShape.TopToBottom);
+        Assert.Empty(_store.Settings.Flows);
+    }
+
+    [Fact]
     public void AChoiceLaysTheFlowOutAgainAtOnceAndIsNotAFlowEdit()
     {
+        _canvas.Arrange(LayoutShape.LeftToRight);
         var column = Node("out").X - Node("bt").X;
 
         _canvas.SetLayout(spacing: LayoutSpacing.Roomy);
@@ -67,12 +91,14 @@ public sealed class LayoutMenuTests : IDisposable
         Assert.Equal(column + 96 - 64, Node("out").X - Node("bt").X); // one column gap wider
         Assert.Equal(LayoutSpacing.Roomy, _store.Settings.Flows["f"].Spacing);
         Assert.False(_session.HasUnsavedChanges);
+        _canvas.Undo(); // the Arrange above: Spacing itself was no undo step
         Assert.False(_canvas.CanUndo);
     }
 
     [Fact]
     public void RightAnglesMakeEveryEdgeOrthogonal()
     {
+        _canvas.Arrange(LayoutShape.LeftToRight);
         Assert.All(_canvas.Edges, e => Assert.False(e.Curve.IsOrthogonal));
 
         _canvas.SetLayout(lines: LayoutLines.RightAngles);
@@ -98,6 +124,7 @@ public sealed class LayoutMenuTests : IDisposable
     [Fact]
     public void ADefaultChoiceIsNotStoredAndResetForgetsTheFlow()
     {
+        var curves = _canvas.Edges.Select(e => e.Curve).ToList();
         _canvas.SetLayout(spacing: LayoutSpacing.Normal, wrapAfter: LayoutOptions.DefaultWrapAfter);
         Assert.Empty(_store.Settings.Flows);
 
@@ -111,7 +138,7 @@ public sealed class LayoutMenuTests : IDisposable
 
         Assert.Empty(_store.Settings.Flows);
         Assert.Equal(LayoutOptions.Default, _canvas.LayoutOptions);
-        Assert.All(_canvas.Edges, e => Assert.False(e.Curve.IsOrthogonal));
+        Assert.Equal(curves, _canvas.Edges.Select(e => e.Curve));
     }
 
     [Fact]

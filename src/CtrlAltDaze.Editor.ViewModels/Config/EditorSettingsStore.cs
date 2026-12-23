@@ -15,6 +15,29 @@ public sealed class EditorSettings
     /// <summary>Per-flow view choices by flow id (T13.6's layout choices, D-067).</summary>
     public Dictionary<string, FlowViewSettings> Flows { get; set; } = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Which defaults the choices in <see cref="Flows"/> left out: missing = Arrange was left to right by default,
+    /// 1 = top to bottom (D-189). <see cref="KeepOldLayouts"/> brings an older file up to date.
+    /// </summary>
+    public int? LayoutDefaults { get; set; }
+
+    /// <summary>
+    /// A file from before top to bottom was the default (D-189): a flow with steps placed by hand, or with Wrap or
+    /// Line up set (left to right only), was made for left to right, so it keeps it. The rest follow the new default.
+    /// </summary>
+    internal void KeepOldLayouts()
+    {
+        if (LayoutDefaults is null)
+        {
+            foreach (var view in Flows.Values)
+            {
+                if (view is { Shape: null } && (view.IsPlacedByHand || view.WrapAfter is not null || view.Align is not null))
+                    view.Shape = LayoutShape.LeftToRight;
+            }
+        }
+        LayoutDefaults ??= 1;
+    }
+
     /// <summary>The Flows list's view choices (D-087).</summary>
     public FlowListSettings FlowList { get; set; } = new();
 
@@ -53,7 +76,7 @@ public sealed class FlowViewSettings
 
     public LayoutLines? Lines { get; set; }
 
-    /// <summary>Arrange (D-115); null = left to right.</summary>
+    /// <summary>Arrange (D-115); null = the default, <see cref="LayoutOptions.DefaultShape"/>.</summary>
     public LayoutShape? Shape { get; set; }
 
     /// <summary>Top-left corners of the steps and cards placed by hand (D-115); null = none, the shape lays them out.</summary>
@@ -70,7 +93,7 @@ public sealed class FlowViewSettings
     public LayoutOptions ToOptions() => LayoutOptions.Of(WrapAfter ?? LayoutOptions.DefaultWrapAfter,
         Spacing ?? LayoutSpacing.Normal, Align ?? LayoutAlign.Centre, Lines ?? LayoutLines.Curved) with
     {
-        Shape = Shape ?? LayoutShape.LeftToRight,
+        Shape = Shape ?? LayoutOptions.DefaultShape,
         Placed = IsPlacedByHand ? Placed : null,
     };
 
@@ -184,18 +207,19 @@ public sealed class EditorSettingsStore : IDisposable
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
         {
-            return new EditorSettings();
+            return new EditorSettings { LayoutDefaults = 1 };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _log($"Couldn't read {Path}, using defaults: {e.Message}");
-            return new EditorSettings();
+            return new EditorSettings { LayoutDefaults = 1 };
         }
         try
         {
             var settings = JsonSerializer.Deserialize(text, EditorSettingsJson.Default.EditorSettings)
                 ?? throw new JsonException("The file holds null.");
             settings.Flows = new Dictionary<string, FlowViewSettings>(settings.Flows ?? [], StringComparer.Ordinal);
+            settings.KeepOldLayouts();
             settings.FlowList ??= new FlowListSettings();
             settings.FlowList.CollapsedGroups ??= [];
             return settings;
@@ -203,7 +227,7 @@ public sealed class EditorSettingsStore : IDisposable
         catch (JsonException e)
         {
             _log($"{Path} isn't valid, using defaults: {e.Message}");
-            return new EditorSettings();
+            return new EditorSettings { LayoutDefaults = 1 };
         }
     }
 

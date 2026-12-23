@@ -14,6 +14,7 @@ public class EdgeLabelsTests
 
     private static LayoutOptions Labels(params (string From, string To, double Width)[] labels) => LayoutOptions.Default with
     {
+        Shape = LayoutShape.LeftToRight,
         LabelWidth = (from, to, _) => labels.FirstOrDefault(l => l.From == from && l.To == to).Width,
     };
 

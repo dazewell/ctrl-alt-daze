@@ -48,10 +48,10 @@ public enum LayoutLines
 /// <summary>Layout menu › Arrange (D-115): the structure the steps are laid out in.</summary>
 public enum LayoutShape
 {
-    /// <summary>Columns left to right in run order (D-020, D-060): the default.</summary>
+    /// <summary>Columns left to right in run order (D-020, D-060).</summary>
     LeftToRight,
 
-    /// <summary>Rows top to bottom in run order.</summary>
+    /// <summary>Rows top to bottom in run order: the default (D-189).</summary>
     TopToBottom,
 
     /// <summary>Each step under the step it follows, branches spread out beneath it.</summary>
@@ -78,6 +78,9 @@ public sealed record LayoutOptions
     /// <summary>The default for "Wrap long chains" (After 5 steps).</summary>
     public const int DefaultWrapAfter = 5;
 
+    /// <summary>The default for Arrange (D-189): the panels beside the canvas leave more height than width.</summary>
+    public const LayoutShape DefaultShape = LayoutShape.TopToBottom;
+
     public double ColumnGap { get; init; } = 64;
 
     public double RowGap { get; init; } = 16;
@@ -100,7 +103,7 @@ public sealed record LayoutOptions
     public LayoutLines Lines { get; init; } = LayoutLines.Curved;
 
     /// <summary>Arrange (D-115); anything but left to right goes through <see cref="FlowPlacement"/>.</summary>
-    public LayoutShape Shape { get; init; } = LayoutShape.LeftToRight;
+    public LayoutShape Shape { get; init; } = DefaultShape;
 
     /// <summary>Top-left corners of the steps and cards the user placed by hand (D-115), by id; null = none.</summary>
     public IReadOnlyDictionary<string, Point>? Placed { get; init; }

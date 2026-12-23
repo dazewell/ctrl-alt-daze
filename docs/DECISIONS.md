@@ -1490,7 +1490,7 @@ Status: accepted; "Run the next steps anyway" superseded by D-185 (wording only;
 - Revisit if: users still confuse the second and third option.
 
 ## D-115 · 2026-11-09 · Canvas: Arrange as left to right, top to bottom, tree or circle; drag a step anywhere
-Status: accepted (user, 2026-11-09: "moving the actions where I want… tree, circular… familiar to people using similar software")
+Status: accepted; the default shape superseded by D-189 (user, 2026-11-09: "moving the actions where I want… tree, circular… familiar to people using similar software")
 - Decision: Layout › **Arrange** picks the shape (`LayoutShape`): Left to right (the column layout, default), Top to
   bottom (its columns as rows), Tree (each step under the step it waits for that runs last; parents centred over their
   children), Circle (run order, clockwise from the top). `Core/Layout/FlowPlacement` derives every shape from
@@ -2369,3 +2369,11 @@ User (2026-12-23), choosing "the bigger option": drop "Run the next steps anyway
   flow or a type's default has it, it shows as "It doesn't matter" until another choice is picked.
 - Rejected by the user: keeping it only where no line leaves the step.
 - Rejected: a fourth kind of line ("works or fails, but not skipped"), which would convert exactly but can't be told from "Always" by its name.
+
+## D-189 · 2026-12-23 · Flows are laid out top to bottom unless another shape is picked
+User (2026-12-23): "let's make top to bottom the default layout given that we have panels on the left and right - and horizontal space is limited". Supersedes D-115's default.
+**Decision:** `LayoutOptions.DefaultShape` = top to bottom, for new flows and for existing ones with no layout of their own. Left to right is a stored choice now; Reset layout gives top to bottom.
+- **Older editor.json:** left to right was stored as nothing. A flow with steps placed by hand, or with Wrap or Line up set (left to right only), was made for left to right and keeps it (`EditorSettings.KeepOldLayouts`, once per
+  file, marked by `layoutDefaults: 1`). Else the ports and lines of a hand-made picture would turn. A flow where left to right was picked but nothing else can't be told from one never touched: it turns.
+- A long chain is one tall column (Wrap is left to right only); opening a flow still fits all of it.
+- Rejected: turning only new flows (the existing ones are what the panels squeeze), and guessing the shape from the window's width (a layout must not jump between opens, D-067).

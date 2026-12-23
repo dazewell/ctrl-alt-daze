@@ -382,7 +382,7 @@ selected item, so `ItemInvoked` handles it (`SelectionChanged` doesn't fire). Al
   (`EdgeRoute.WrapLaneY` set on a row break and on the edge from a block's last box into the next line), or with
   Lines › Right angles every other edge (`BendX` = the gap's middle); `EdgeCurve.For(route, lines)` picks.
   Arrange and hand placement (D-115): the canvas lays out through `Core/Layout/FlowPlacement.Arrange`, which is
-  `FlowLayout.Arrange` for left to right with nothing placed, else moves its top-level boxes into the shape
+  `FlowLayout.Arrange` for left to right with nothing placed, else (top to bottom is the default, D-189) moves its top-level boxes into the shape
   (members follow their card), applies `LayoutOptions.Placed` and routes edges by `Sides` (any side; `EdgeCurve`
   bends at `BendY` or one `Elbow`). Tree moves a join that skips a level beside its chain when that cuts the
   sampled line/step crossings (`Tree` → `TreeAt` + `Crossings`); then every line goes through `Route`, which gives one

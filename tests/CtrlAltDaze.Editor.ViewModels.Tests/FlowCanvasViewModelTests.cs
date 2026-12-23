@@ -111,6 +111,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
     [Fact]
     public void MeasuredSizesWidenThePill()
     {
+        _canvas.Arrange(LayoutShape.LeftToRight);
         _canvas.ReportSize("bt", 300, 80);
 
         Assert.Equal(300, Node("bt").Width);
@@ -259,6 +260,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
         session.Load();
         Assert.True(session.CanEdit, string.Join("; ", session.Problems));
         using var canvas = new FlowCanvasViewModel(session, "c");
+        canvas.Arrange(LayoutShape.LeftToRight); // only left to right wraps
         Assert.True(canvas.Find("s6")!.Y > canvas.Find("s5")!.Y, "s6 starts the second row");
 
         canvas.EnsureFocus();
@@ -275,6 +277,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
     [Fact]
     public void ArrowKeysRoveBetweenColumnsAndRows()
     {
+        _canvas.Arrange(LayoutShape.LeftToRight);
         _canvas.EnsureFocus();
         Assert.Equal("bt", _canvas.FocusedId);
         _canvas.MoveFocus(FocusMove.Down);
@@ -342,6 +345,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
     [Fact]
     public void AConnectDragEndsOnTheOverhangingHalfOfAnInputDot()
     {
+        _canvas.Arrange(LayoutShape.LeftToRight);
         var port = FlowCanvasViewModel.InPort(Node("note"));
 
         Assert.Equal("note", _canvas.ConnectTargetAt(new Point(port.X - 3, port.Y))?.Id);
@@ -352,6 +356,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
     [Fact]
     public void UntangleUncrossesColumnsAndSaves()
     {
+        _canvas.Arrange(LayoutShape.LeftToRight);
         Assert.False(_canvas.Untangle());
 
         // vol also waits for the card and sits above out: bt→out and both→vol cross.
@@ -373,6 +378,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
     [Fact]
     public void DraggingFromAnOutputPortConnects()
     {
+        _canvas.Arrange(LayoutShape.LeftToRight);
         var port = FlowCanvasViewModel.OutPort(Node("vol"));
         Assert.Equal("vol", _canvas.OutPortAt(new Point(port.X + 5, port.Y - 5))?.Id);
         Assert.Null(_canvas.OutPortAt(FlowCanvasViewModel.OutPort(Node("w1")))); // members: ports on the card

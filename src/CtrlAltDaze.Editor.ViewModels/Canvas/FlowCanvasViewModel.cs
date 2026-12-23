@@ -615,7 +615,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     public static Point InPort(CanvasNodeViewModel node) => new(node.X, node.Y + node.Height / 2);
 
     /// <summary>The vertical shapes (top to bottom, tree) put the output port under a step and the input port on top (D-115).</summary>
-    public bool PortsVertical => LayoutChoices.Shape is LayoutShape.TopToBottom or LayoutShape.Tree;
+    public bool PortsVertical => LayoutOptions.Shape is LayoutShape.TopToBottom or LayoutShape.Tree;
 
     public PortSide OutSide => PortsVertical ? PortSide.Bottom : PortSide.Right;
 
@@ -1010,8 +1010,8 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     public void Arrange(LayoutShape shape)
     {
         var choices = LayoutChoices;
-        if ((choices.Shape ?? LayoutShape.LeftToRight) != shape || choices.IsPlacedByHand)
-            ChangeView(v => (v.Shape, v.Placed) = (shape == LayoutShape.LeftToRight ? null : shape, null), undoable: true);
+        if ((choices.Shape ?? LayoutOptions.DefaultShape) != shape || choices.IsPlacedByHand)
+            ChangeView(v => (v.Shape, v.Placed) = (shape == LayoutOptions.DefaultShape ? null : shape, null), undoable: true);
         Rearranged?.Invoke(this, EventArgs.Empty);
     }
 
