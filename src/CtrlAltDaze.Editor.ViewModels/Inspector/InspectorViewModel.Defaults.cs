@@ -28,6 +28,9 @@ public sealed partial class InspectorViewModel
     public partial bool RetryDelayIsSet { get; private set; }
 
     [ObservableProperty]
+    public partial bool KeepTryingForIsSet { get; private set; }
+
+    [ObservableProperty]
     public partial bool PolicyIsSet { get; private set; }
 
     /// <summary>"Use the default (1 s)": the Reset link's tooltip.</summary>
@@ -39,6 +42,9 @@ public sealed partial class InspectorViewModel
 
     [ObservableProperty]
     public partial string ResetRetryDelayTip { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ResetKeepTryingForTip { get; private set; } = "";
 
     [ObservableProperty]
     public partial string ResetPolicyTip { get; private set; } = "";
@@ -79,17 +85,25 @@ public sealed partial class InspectorViewModel
         PolicyIndex = (int)effective.OnFailure;
         Retries = effective.RetryCount;
         RetryDelay = effective.RetryDelay.TotalSeconds;
+        KeepTryingFor = effective.RetryFor?.TotalSeconds ?? 0;
+        KeepTryingNote = effective.RetryFor is null ? "Starts the step again until it works. 0 = off."
+            : $"Starts the step again until it works, for {Seconds(effective.RetryFor.Value)} in all"
+                + (effective.RetryCount > 0 ? $" or {Times(effective.RetryCount)}, whichever comes first." : ".")
+                + (effective.Timeout < effective.RetryFor ? $" One try gets {Seconds(effective.Timeout)}." : "")
+                + (KeepTrying.MayDoTwice(step) ? " A try that ran out of time isn't repeated: it may have worked, and this would do it twice." : "");
         Timeout = effective.Timeout.TotalSeconds;
         TimeoutPlaceholder = descriptor is null ? "" : Seconds(descriptor.DefaultTimeout);
 
         TimeoutIsSet = step.Timeout is not null;
         RetriesIsSet = step.RetryCount is not null;
         RetryDelayIsSet = step.RetryDelay is not null;
+        KeepTryingForIsSet = step.RetryFor is not null;
         PolicyIsSet = step.OnFailure is not null;
-        var inherited = StepSettings.Resolve(step with { Timeout = null, RetryCount = null, RetryDelay = null, OnFailure = null }, descriptor, typeDefault);
+        var inherited = StepSettings.Resolve(step with { Timeout = null, RetryCount = null, RetryDelay = null, RetryFor = null, OnFailure = null }, descriptor, typeDefault);
         ResetTimeoutTip = $"Use the default ({Seconds(inherited.Timeout)})";
         ResetRetriesTip = $"Use the default ({Times(inherited.RetryCount)})";
         ResetRetryDelayTip = $"Use the default ({Seconds(inherited.RetryDelay)})";
+        ResetKeepTryingForTip = $"Use the default ({(inherited.RetryFor is { } usual ? Seconds(usual) : "off")})";
         ResetPolicyTip = $"Use the default ({StepDefaultRow.Policy(inherited.OnFailure).ToLowerInvariant()})";
 
         var title = descriptor?.Title ?? step.Step;
@@ -98,7 +112,8 @@ public sealed partial class InspectorViewModel
         UseForAllValues =
         [
             $"Give up after {Seconds(effective.Timeout)}",
-            effective.RetryCount > 0
+            .. effective.RetryFor is { } forAll ? [$"Keep trying for {Seconds(forAll)}, wait {Seconds(effective.RetryDelay)} between tries"] : Array.Empty<string>(),
+            effective.RetryCount == 0 && effective.RetryFor is not null ? "Any number of tries" : effective.RetryCount > 0
                 ? $"Try again {Times(effective.RetryCount)}, wait {Seconds(effective.RetryDelay)} between tries"
                 : "Don't try again",
             .. effective.OnFailure == FailurePolicy.Ignore ? Array.Empty<string>() : [StepDefaultRow.Policy(effective.OnFailure)],
@@ -122,11 +137,12 @@ public sealed partial class InspectorViewModel
     private string Applies(StepNode self)
     {
         var steps = 0;
+        var keepsTrying = KeepsTrying(self);
         var flows = 0;
         foreach (var flow in _session.Current.Flows)
         {
             var n = flow.Nodes.OfType<StepNode>().Count(s => s.Step == self.Step && !(flow.Id == FlowId && s.Id == self.Id)
-                && (s.Timeout is null || s.RetryCount is null || s.RetryDelay is null || s.OnFailure is null
+                && (s.Timeout is null || s.RetryCount is null || s.RetryDelay is null || s.OnFailure is null || keepsTrying && s.RetryFor is null
                     || s.Only is null && ProviderCatalog.Find(s.Step)?.Conditions.Count > 0));
             steps += n;
             flows += n > 0 ? 1 : 0;
@@ -144,6 +160,9 @@ public sealed partial class InspectorViewModel
 
     [RelayCommand]
     private void ResetRetryDelay() => EditStep(s => s with { RetryDelay = null });
+
+    [RelayCommand]
+    private void ResetKeepTryingFor() => EditStep(s => s with { RetryFor = null });
 
     [RelayCommand]
     private void ResetPolicy() => EditStep(s => s with { OnFailure = null });
@@ -165,7 +184,8 @@ public sealed partial class InspectorViewModel
         {
             Timeout = effective.Timeout,
             RetryCount = effective.RetryCount,
-            RetryDelay = effective.RetryCount > 0 ? effective.RetryDelay : _previousDefault?.RetryDelay,
+            RetryFor = effective.RetryFor,
+            RetryDelay = effective.TriesAgain ? effective.RetryDelay : _previousDefault?.RetryDelay,
             // "It doesn't matter" is an older setting that isn't given to more steps (D-185).
             OnFailure = effective.OnFailure == FailurePolicy.Ignore ? _previousDefault?.OnFailure : effective.OnFailure,
             // "Always" with no condition default is the built-in: no key (B8).

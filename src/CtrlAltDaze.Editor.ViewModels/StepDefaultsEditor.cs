@@ -159,6 +159,10 @@ public sealed partial class StepDefaultRow : ObservableObject
     [ObservableProperty]
     public partial double RetryDelaySeconds { get; set; } = double.NaN;
 
+    /// <summary>"Keep trying for" (D-188).</summary>
+    [ObservableProperty]
+    public partial double KeepTryingForSeconds { get; set; } = double.NaN;
+
     /// <summary>-1 = not set; else <see cref="FailurePolicy"/> order.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OffersDoesntMatter))]
@@ -188,6 +192,7 @@ public sealed partial class StepDefaultRow : ObservableObject
             TimeoutSeconds = value.Timeout?.TotalSeconds ?? double.NaN;
             RetryCount = value.RetryCount ?? double.NaN;
             RetryDelaySeconds = value.RetryDelay?.TotalSeconds ?? double.NaN;
+            KeepTryingForSeconds = value.RetryFor?.TotalSeconds ?? double.NaN;
             PolicyIndex = value.OnFailure is { } p ? (int)p : -1;
             OnlyIndex = value.Only is null ? -1 : Inspector.InspectorViewModel.OnlyIndex(ProviderCatalog.Find(StepId)?.Conditions ?? [], value.Only);
             CanEdit = canEdit;
@@ -205,6 +210,8 @@ public sealed partial class StepDefaultRow : ObservableObject
     public void ResetRetryCount() => RetryCount = double.NaN;
 
     public void ResetRetryDelay() => RetryDelaySeconds = double.NaN;
+
+    public void ResetKeepTryingFor() => KeepTryingForSeconds = double.NaN;
 
     public void ResetPolicy() => PolicyIndex = -1;
 
@@ -224,6 +231,8 @@ public sealed partial class StepDefaultRow : ObservableObject
     });
 
     partial void OnRetryDelaySecondsChanged(double value) => Push(d => d with { RetryDelay = ToTime(value, StepDefaultsEditor.MaxDelaySeconds, minimum: 0) });
+
+    partial void OnKeepTryingForSecondsChanged(double value) => Push(d => d with { RetryFor = ToTime(value, StepDefaultsEditor.MaxTimeoutSeconds, minimum: 0) });
 
     partial void OnPolicyIndexChanged(int value) => Push(d => d with
     {
@@ -252,6 +261,8 @@ public sealed partial class StepDefaultRow : ObservableObject
         var parts = new List<string>();
         if (value.Timeout is { } t)
             parts.Add($"Give up after {RunWords.Seconds(t)}");
+        if (value.RetryFor is { } all)
+            parts.Add(all > TimeSpan.Zero ? $"Keep trying for {RunWords.Seconds(all)}" : "Don't keep trying");
         if (value.RetryCount is { } n)
             parts.Add(n == 0 ? "Don't try again" : $"Try again {n} {(n == 1 ? "time" : "times")}");
         if (value.RetryDelay is { } d)

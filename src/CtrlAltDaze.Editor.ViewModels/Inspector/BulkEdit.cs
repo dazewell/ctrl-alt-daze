@@ -13,6 +13,7 @@ public enum BulkField
     Timeout,
     Retries,
     RetryDelay,
+    RetryFor,
     Only,
 }
 
@@ -97,6 +98,7 @@ public sealed class BulkEdit
         rows.Add(Build(BulkField.Timeout, _steps, s => s.Timeout, s => Eff(s).Timeout));
         rows.Add(Build(BulkField.Retries, _steps, s => s.RetryCount, s => Eff(s).RetryCount));
         rows.Add(Build(BulkField.RetryDelay, _steps, s => s.RetryDelay, s => Eff(s).RetryDelay));
+        rows.Add(Build(BulkField.RetryFor, _steps, s => s.RetryFor, s => Eff(s).RetryFor ?? TimeSpan.Zero));
         if (OnlyChoices.Count > 0)
             rows.Add(Build(BulkField.Only, _steps, s => s.Only, s => Eff(s).Only ?? StepNode.OnlyAlways));
         return rows;
@@ -195,6 +197,7 @@ public sealed class BulkEdit
             BulkField.Timeout => s with { Timeout = (TimeSpan?)value },
             BulkField.Retries => s with { RetryCount = (int?)value },
             BulkField.RetryDelay => s with { RetryDelay = (TimeSpan?)value },
+            BulkField.RetryFor => s with { RetryFor = (TimeSpan?)value },
             BulkField.Only => s with { Only = (string?)value },
             _ => s,
         };

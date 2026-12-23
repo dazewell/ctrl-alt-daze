@@ -264,8 +264,12 @@ public static partial class ConfigValidator
             ? [.. list.Items.Cast<ScalarParam>().Select(i => i.Text.Trim())]
             : [];
 
-    private static TimeSpan ResolvedTimeout(StepNode step, ValueDictionary<StepDefault> defaults) =>
-        StepSettings.Resolve(step, ProviderCatalog.Find(step.Step), defaults.TryGetValue(step.Step, out var found) ? found : null).Timeout;
+    /// <summary>The longest one try can take: "Give up after", or "Keep trying for" when that is less (it ends a running try, D-188).</summary>
+    private static TimeSpan ResolvedTimeout(StepNode step, ValueDictionary<StepDefault> defaults)
+    {
+        var settings = StepSettings.Resolve(step, ProviderCatalog.Find(step.Step), defaults.TryGetValue(step.Step, out var found) ? found : null);
+        return settings.RetryFor < settings.Timeout ? settings.RetryFor.Value : settings.Timeout;
+    }
 
     /// <summary>A wait at least as long as its (resolved) time limit would be cut short by the runner.</summary>
     private static void CheckWaits(IReadOnlyList<Flow> flows, ValueDictionary<StepDefault> defaults, List<Problem> problems)
@@ -275,7 +279,8 @@ public static partial class ConfigValidator
             foreach (var step in flow.Nodes.OfType<StepNode>().Where(s => s.Step == ProviderCatalog.WaitId))
             {
                 // Without a limit of its own a wait lasts as long as it says (D-171), up to a day.
-                var limit = step.Timeout ?? (defaults.TryGetValue(step.Step, out var typed) ? typed.Timeout : null);
+                var typed = defaults.TryGetValue(step.Step, out var found) ? found : null;
+                var limit = step.Timeout ?? typed?.Timeout;
                 if (WaitUntil.Length(step) is { } duration)
                 {
                     if (duration >= limit)
@@ -283,6 +288,9 @@ public static partial class ConfigValidator
                             "The step's time limit must be longer than the wait, or it ends the wait early.", flow.Id));
                     else if (duration > MaxDuration)
                         problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.with.{WaitUntil.LengthParam(step)}", "A wait is at most 24 hours.", flow.Id));
+                    else if (duration >= StepSettings.Resolve(step, null, typed).RetryFor)
+                        problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.retry.for",
+                            "Keep trying for longer than the wait, or it ends the wait early.", flow.Id));
                 }
             }
         }
@@ -1099,6 +1107,8 @@ public static partial class ConfigValidator
                 Error(path + ".retry.count", $"Try again 0 to {MaxRetries} times.");
             if (step.RetryDelay is { } wait && (wait < TimeSpan.Zero || wait > MaxDuration))
                 Error(path + ".retry.delay", "Wait 0 s to 24h between tries.");
+            if (step.RetryFor is { } all && (all < TimeSpan.Zero || all > MaxDuration))
+                Error(path + ".retry.for", "Keep trying for 0 s to 24h.");
             var descriptor = catalog.FirstOrDefault(d => d.Id == step.Step);
             if (descriptor is null)
             {

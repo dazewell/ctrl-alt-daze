@@ -46,7 +46,8 @@ public sealed partial class InspectorViewModel
         if (step.OnlyIf.Count > 0)
             parts.Add((parts.Count > 0 ? "and " : "Only if ") + ConditionsText(step.OnlyIf));
         parts.Add(PolicyText(settings.OnFailure, PolicySectionTitle));
-        parts.Add(settings.RetryCount == 0 ? "no retries" : "tries again " + Times(settings.RetryCount));
+        parts.Add(settings.RetryFor is { } all ? $"keeps trying for {Seconds(all)}" + (settings.RetryCount > 0 ? $", at most {Times(settings.RetryCount + 1)}" : "")
+            : settings.RetryCount == 0 ? "no retries" : "tries again " + Times(settings.RetryCount));
         // A Wait takes as long as it says: a limit is only worth a mention when it has its own (D-171).
         if (step.Step != ProviderCatalog.WaitId || step.Timeout is not null)
             parts.Add(Seconds(settings.Timeout));

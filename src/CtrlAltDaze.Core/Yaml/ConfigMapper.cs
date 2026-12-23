@@ -35,7 +35,7 @@ public static class ConfigMapper
             StepDefaults = NullIfEmpty(config.Settings.StepDefaults.ToDictionary(d => d.Key, d => new StepDefaultDocument
             {
                 Timeout = Duration.Format(d.Value.Timeout),
-                Retry = RetryToDocument(d.Value.RetryCount, d.Value.RetryDelay),
+                Retry = RetryToDocument(d.Value.RetryCount, d.Value.RetryDelay, d.Value.RetryFor),
                 OnFailure = d.Value.OnFailure is { } policy ? EnumText(policy) : null,
                 Only = d.Value.Only,
             })),
@@ -130,7 +130,7 @@ public static class ConfigMapper
                 document.Step = step.Step;
                 document.With = step.With.Count == 0 ? null : step.With.ToDictionary(p => p.Key, p => new ParamDocument(p.Value));
                 document.Timeout = Duration.Format(step.Timeout);
-                document.Retry = RetryToDocument(step.RetryCount, step.RetryDelay);
+                document.Retry = RetryToDocument(step.RetryCount, step.RetryDelay, step.RetryFor);
                 document.Only = step.Only;
                 document.OnlyIf = OnlyIfToDocuments(step.OnlyIf);
                 document.Until = OnlyIfToDocuments(step.Until);
@@ -157,11 +157,12 @@ public static class ConfigMapper
     /// <summary>The id an "Only run if" check without one gets (T25.1): its place in the list.</summary>
     public static string OnlyIfId(int index) => $"if{index + 1}";
 
-    private static RetryDocument? RetryToDocument(int? count, TimeSpan? delay) =>
-        count is null && delay is null ? null : new RetryDocument
+    private static RetryDocument? RetryToDocument(int? count, TimeSpan? delay, TimeSpan? all) =>
+        count is null && delay is null && all is null ? null : new RetryDocument
         {
             Count = count?.ToString(CultureInfo.InvariantCulture),
             Delay = Duration.Format(delay),
+            For = Duration.Format(all),
         };
 
     private static Dictionary<string, T>? NullIfEmpty<T>(Dictionary<string, T> map) => map.Count == 0 ? null : map;
@@ -252,6 +253,7 @@ public static class ConfigMapper
                 }
                 int? count = null;
                 TimeSpan? delay = null;
+                TimeSpan? all = null;
                 if (document.Retry is { } retry)
                 {
                     count = Int(retry.Count, path + ".retry.count");
@@ -266,6 +268,12 @@ public static class ConfigMapper
                         Error(path + ".retry.delay", "Wait 0 s to 24h between tries.");
                         delay = null;
                     }
+                    all = DurationOrNull(retry.For, path + ".retry.for");
+                    if (all is { } a && (a < TimeSpan.Zero || a > ConfigValidator.MaxDuration))
+                    {
+                        Error(path + ".retry.for", "Keep trying for 0 s to 24h.");
+                        all = null;
+                    }
                 }
                 FailurePolicy? onFailure = TryEnum(document.OnFailure, path + ".onFailure", FailurePolicy.Stop, out var policy) && document.OnFailure is not null
                     ? policy : null;
@@ -276,7 +284,7 @@ public static class ConfigMapper
                     Error(path + ".only", $"Use one of: {string.Join(", ", ids)}.");
                     only = null;
                 }
-                var entry = new StepDefault { Timeout = timeout, RetryCount = count, RetryDelay = delay, OnFailure = onFailure, Only = only };
+                var entry = new StepDefault { Timeout = timeout, RetryCount = count, RetryDelay = delay, RetryFor = all, OnFailure = onFailure, Only = only };
                 if (!entry.IsEmpty)
                     entries.Add(KeyValuePair.Create(id, entry));
             }
@@ -543,6 +551,7 @@ public static class ConfigMapper
                 Timeout = DurationOrNull(document.Timeout, path + ".timeout"),
                 RetryCount = Int(document.Retry?.Count, path + ".retry.count"),
                 RetryDelay = DurationOrNull(document.Retry?.Delay, path + ".retry.delay"),
+                RetryFor = DurationOrNull(document.Retry?.For, path + ".retry.for"),
                 Only = string.IsNullOrWhiteSpace(document.Only) ? null : document.Only.Trim(),
                 OnlyIf = ReadOnlyIf(document.OnlyIf, path + ".onlyIf"),
                 Until = ReadChecks(document.Until, path + ".until", "until"),

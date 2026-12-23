@@ -65,6 +65,12 @@ public sealed partial class InspectorViewModel
     public partial BulkRowView ManyRetryDelayView { get; private set; } = BulkRowView.None;
 
     [ObservableProperty]
+    public partial double ManyKeepTryingFor { get; set; } = double.NaN;
+
+    [ObservableProperty]
+    public partial BulkRowView ManyKeepTryingForView { get; private set; } = BulkRowView.None;
+
+    [ObservableProperty]
     public partial bool ManyCanRetryDelay { get; private set; }
 
     [ObservableProperty]
@@ -120,7 +126,10 @@ public sealed partial class InspectorViewModel
         ManyRetryDelay = delay is { State: not BulkState.Mixed, Value: TimeSpan d } ? d.TotalSeconds : double.NaN;
         ManyRetryDelayView = View(delay, "Wait between tries", v => Seconds((TimeSpan)v!), n, what);
         // Nothing to wait between when no step tries again.
-        ManyCanRetryDelay = retries is not { State: not BulkState.Mixed, Value: 0 };
+        var all = bulk.Row(BulkField.RetryFor);
+        ManyKeepTryingFor = all is { State: not BulkState.Mixed, Value: TimeSpan a } ? a.TotalSeconds : double.NaN;
+        ManyKeepTryingForView = View(all, "Keep trying for", v => (TimeSpan)v! == TimeSpan.Zero ? "off" : Seconds((TimeSpan)v!), n, what);
+        ManyCanRetryDelay = retries is not { State: not BulkState.Mixed, Value: 0 } || ManyKeepTryingFor is not 0;
         var timeout = bulk.Row(BulkField.Timeout);
         ManyTimeout = timeout is { State: not BulkState.Mixed, Value: TimeSpan t } ? t.TotalSeconds : double.NaN;
         ManyTimeoutView = View(timeout, "Give up after", v => Seconds((TimeSpan)v!), n, what);
@@ -255,7 +264,7 @@ public sealed partial class InspectorViewModel
         return flow => change(flow) is var next && next == flow ? flow : next with
         {
             Nodes = [.. next.Nodes.Select(n => n is StepNode s && ids.Contains(s.Id)
-                ? s with { RetryDelay = count == 0 ? null : s.RetryDelay ?? (TypeDefault(s.Step)?.RetryDelay is null ? TimeSpan.FromSeconds(1) : null) }
+                ? s with { RetryDelay = count == 0 ? KeepsTrying(s) ? s.RetryDelay : null : s.RetryDelay ?? (TypeDefault(s.Step)?.RetryDelay is null ? TimeSpan.FromSeconds(1) : null) }
                 : n)],
         };
     }
@@ -276,6 +285,17 @@ public sealed partial class InspectorViewModel
     {
         if (!double.IsNaN(value))
             ApplyMany(BulkField.RetryDelay, TimeSpan.FromMilliseconds(Math.Round(Math.Max(0, value) * 1000)));
+    }
+
+    partial void OnManyKeepTryingForChanged(double value)
+    {
+        if (double.IsNaN(value))
+            return;
+        // 0 is "not set" unless a type's default is on, as for one step.
+        if (value <= 0 && _bulk?.Nodes.OfType<StepNode>().All(s => TypeDefault(s.Step)?.RetryFor is null) == true)
+            ApplyMany(BulkField.RetryFor, null, reset: true);
+        else
+            ApplyMany(BulkField.RetryFor, TimeSpan.FromMilliseconds(Math.Round(Math.Max(0, value) * 1000)));
     }
 
     partial void OnManyTimeoutChanged(double value)
@@ -303,6 +323,9 @@ public sealed partial class InspectorViewModel
 
     [RelayCommand]
     private void ResetManyRetryDelay() => ApplyMany(BulkField.RetryDelay, null, reset: true);
+
+    [RelayCommand]
+    private void ResetManyKeepTryingFor() => ApplyMany(BulkField.RetryFor, null, reset: true);
 
     [RelayCommand]
     private void ResetManyTimeout() => ApplyMany(BulkField.Timeout, null, reset: true);

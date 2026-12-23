@@ -259,6 +259,8 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
                 badges.Add(new Badge("", "Only if…", step.Only is null && step.OnlyIf.Count == 0));
             if (effective!.RetryCount > 0)
                 badges.Add(new Badge("", $"×{effective.RetryCount}", step.RetryCount is null));
+            if (effective!.RetryFor is { } keepFor)
+                badges.Add(new Badge("", Duration.Format(keepFor), step.RetryFor is null));
             if (stepDescriptor is not null && effective.Timeout != stepDescriptor.DefaultTimeout)
                 badges.Add(new Badge("", Duration.Format(effective.Timeout) ?? "", step.Timeout is null));
         }

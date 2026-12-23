@@ -44,7 +44,7 @@ public sealed class BulkEditTests : IDisposable
         var bulk = Bulk("w1", "w2");
         Assert.Equal("wait", bulk.StepType);
         Assert.True(bulk.HasTiming);
-        Assert.Equal([BulkField.OnFailure, BulkField.Timeout, BulkField.Retries, BulkField.RetryDelay], bulk.Rows.Select(r => r.Field));
+        Assert.Equal([BulkField.OnFailure, BulkField.Timeout, BulkField.Retries, BulkField.RetryDelay, BulkField.RetryFor], bulk.Rows.Select(r => r.Field));
 
         var conditional = Bulk("bt", "bt");
         Assert.Contains(conditional.Rows, r => r.Field == BulkField.Only);

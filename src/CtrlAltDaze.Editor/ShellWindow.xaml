@@ -666,6 +666,18 @@
                                                                         <ColumnDefinition Width="*" />
                                                                         <ColumnDefinition Width="Auto" />
                                                                     </Grid.ColumnDefinitions>
+                                                                    <NumberBox Header="Keep trying for (seconds)" PlaceholderText="Off" Minimum="0" Maximum="86400"
+                                                                               SpinButtonPlacementMode="Inline" SmallChange="1"
+                                                                               AutomationProperties.Name="Keep trying for, seconds"
+                                                                               Value="{x:Bind KeepTryingForSeconds, Mode=TwoWay}" />
+                                                                    <Button Grid.Column="1" VerticalAlignment="Bottom" Content="Reset" Tag="{x:Bind}" Click="OnResetKeepTryingFor"
+                                                                            AutomationProperties.Name="Reset keep trying for to the built-in value" />
+                                                                </Grid>
+                                                                <Grid ColumnSpacing="8">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                    </Grid.ColumnDefinitions>
                                                                     <NumberBox Header="Try again (times)" PlaceholderText="0" Minimum="0" Maximum="10"
                                                                                SpinButtonPlacementMode="Inline"
                                                                                AutomationProperties.Name="Try again, times"
