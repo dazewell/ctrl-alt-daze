@@ -104,8 +104,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 - Cards: select ≥ 2 → Ctrl+G / "Run together" (members' outer edges move to the card); Ctrl+Shift+G ungroups
   (stacked in one column, edges kept); drag pills in/out/between cards. No nested cards; grouping linked steps drops the
   links between them (a dropped fallback is said beside the card, D-058); a new edge between members is refused (§5.7 #4).
-- Fallback edges (`when: failure`): edge context menu "Only if it fails" → edge drawn critical-dashed with an
-  "Only if it fails" chip; `always` → "Always" chip; a plain line reads "When it works" where another line of the step says otherwise, and "Even if it fails" where the step still ignores failures (D-185); a link for an answer → its words ("1 hour", "1 hour or 2 hours", "Any other answer", D-173). The columns leave room for the words, up to 180 DIP; where steps placed by hand leave less, they end in "…", and pointing at or picking the line shows all of them (D-184). The same without the edge menu: the inspector's
+- Fallback edges (`when: failure`): edge context menu "Failure" → edge drawn critical-dashed with an
+  "Failure" chip; `always` → "Always" chip; a plain line reads "Success" where another line of the step says otherwise, and "Ignore errors" where the step still ignores failures (D-185); a link for an answer → its words ("1 hour", "1 hour or 2 hours", "Any other answer", D-173). The columns leave room for the words, up to 180 DIP; where steps placed by hand leave less, they end in "…", and pointing at or picking the line shows all of them (D-184). The same without the edge menu: the inspector's
   "If it fails, run…" and Connections (§5.4); the empty state's tip points there.
 - Selection: click, Ctrl+click, marquee (mouse/pen), Ctrl+A. An edge is clicked within 12 DIP of its curve (20 touch)
   and selected alone (Ctrl adds); the marquee takes edges with both ends inside and shows its selection while dragging; Del removes a selected edge. Ctrl+C/V/D copy nodes + inner edges + library
@@ -206,7 +206,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   Time: a text box that reads "2 hours", "90 s" or a bare number of minutes and shows `2h` (D-171). Key/value rows + "Add header". Script: monospace 8 lines
   + "Open in editor".
 - Failure policy: RadioButtons with descriptions — "Stop the flow" (default) "If this fails, the whole flow stops." ·
-  "Skip what follows" "If this fails, the steps after it are skipped. "Only if it fails" and "Always" lines still run, and so do other paths." · "It doesn't matter" "If this fails, it counts as done.", only where an older flow or a type's default has it (D-185). Hover/focus previews: affected nodes dim on the canvas.
+  "Skip what follows" "If this fails, the steps after it are skipped. "Failure" and "Always" lines still run, and so do other paths." · "It doesn't matter" "If this fails, it counts as done.", only where an older flow or a type's default has it (D-185). Hover/focus previews: affected nodes dim on the canvas.
   Below it **"If it fails, run…"** (DropDownButton): "A new step…" opens the step search (D-184; added after this step with
   `when: failure`, selected) or a step already in the flow (no loops; an existing edge becomes a fallback).
   Any new fallback (this menu, Connections, the edge menu) turns "Stop the flow" into "Skip what follows",
@@ -217,7 +217,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   "When the answer is 1 hour, run…" (a new step or one in the flow). An Ask's own answers can be added, moved and removed, and "Add answers from…" takes
   one per line of a value; Yes/No, devices and flows only get their paths. Connections and the line's menu offer the same answers.
 - Connections: one row per edge at the step ("Runs after Connect", "Show message runs after this") with a
-  ComboBox "When it works" / "Only if it fails" / "Always".
+  ComboBox "Success" / "Failure" / "Always".
 - **Wait (D-186):** the picker "Wait" on top: "For a time" (How long) or "Until something is true". Until shows the "Only if" list under "Until" ("Goes on as soon as all of these are true."), then
   "Wait at most" (1m, "The step fails if it still isn't true by then."). An empty list says "Add a condition to wait for." The pill reads "Until the internet: connected". A Check's "Is" help points here:
   "Fails when it isn't. To wait until it is, use a Wait step."
@@ -343,7 +343,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   (finished nodes) · Row 3: Caption current step "Connecting Technics…". ~104 DIP, grows with text size.
   Success: "Done" (status column) / "Took 3.1 s", hides after the duration, click-through. Longer outcomes are
   row 3's first line in the tone colour (D-035). Partial: "Done, with a problem" (caution) / "Set default device
-  didn't work, so it went on without it." A "may fail" step or one with an "only if it fails" or "always" line never makes it partial
+  didn't work, so it went on without it." A "may fail" step or one with a "failure" or "always" line never makes it partial
   (D-163). Failure: critical glyph, "Didn't finish", first failure in plain
   words (≤ 2 lines), Row 4 "Select to see what happened" (opens the run),
   stays 6 s and is clickable (still never activates on show).
@@ -380,8 +380,8 @@ Close" · 31 "Closing in 5 s" · 32 "The menu can't show over this full-screen g
 windowed, then try again." · 33 "Couch TV didn't start. It needs fixing." · 34–37 (controller recorder) removed, D-086 ·
 38 "A menu can't list its own flow." · 39 "That would make a loop: Couch waits for TV menu, which waits for Couch."
 · 40 "Couch TV isn't there anymore. Remove it from the menu." · 41 "Wait for it to finish" / "Steps after the menu
-wait for the picked flow, and stop if it fails." · 42 "You picked Couch TV. Testing doesn't run it." · 43 (recorder) removed · 44 "Nothing picked" · 45 "These steps start together now, so the "only if it fails" or
-"always" connection between them is gone." · 46 "If this fails, its fallback runs and the flow carries
+wait for the picked flow, and stop if it fails." · 42 "You picked Couch TV. Testing doesn't run it." · 43 (recorder) removed · 44 "Nothing picked" · 45 "These steps start together now, so the "Failure" or
+"Always" connection between them is gone." · 46 "If this fails, its fallback runs and the flow carries
 on, so it's set to "Skip what follows" now." · M13: 47 "Not needed" · 48 "Connect Technics didn't work, so
 Connect Sony ran instead." · 49 "A flow can't run itself." · 50 "That would make a loop: Headphones runs Make it the
 default, which runs Headphones." · 51 "Make it the default isn't there anymore. Pick another flow." · 52 "Make it the

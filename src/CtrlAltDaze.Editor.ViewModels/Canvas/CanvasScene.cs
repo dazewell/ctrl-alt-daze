@@ -37,7 +37,7 @@ public sealed record SceneEdge(EdgeRoute Route, EdgeCurve Curve, EdgeStyle Style
 
     internal static string? ChipOf(EdgeStyle style, string? label) => style switch
     {
-        EdgeStyle.IfFails => LineWords.OnlyIfFails,
+        EdgeStyle.IfFails => LineWords.Failure,
         EdgeStyle.Always => LineWords.Always,
         _ => label,
     };

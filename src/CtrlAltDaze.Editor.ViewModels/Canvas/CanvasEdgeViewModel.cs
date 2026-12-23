@@ -12,7 +12,7 @@ public enum EdgeStyle
     /// <summary>Into a may-fail step: dashed 4/4.</summary>
     IntoMayFail,
 
-    /// <summary><c>when: failure</c>: critical, dashed, "Only if it fails" chip.</summary>
+    /// <summary><c>when: failure</c>: critical, dashed, "Failure" chip.</summary>
     IfFails,
 
     /// <summary><c>when: always</c>: "Always" chip.</summary>
@@ -48,7 +48,7 @@ public sealed partial class CanvasEdgeViewModel : ObservableObject
 
     public EdgeStyle Style { get; private set; }
 
-    /// <summary>"1 hour", "Any other answer" (D-173), "When it works" beside lines that say otherwise, "Even if it fails" (D-185); null = the plain case.</summary>
+    /// <summary>"1 hour", "Any other answer" (D-173), "Success" beside lines that say otherwise, "Ignore errors" (D-185); null = the plain case.</summary>
     public string? Label { get; private set; }
 
     /// <summary>Text on the midpoint chip; null = no chip.</summary>

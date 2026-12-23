@@ -681,7 +681,7 @@ public sealed class InspectorViewModelTests : IDisposable
         Assert.NotNull(id);
         Assert.Equal(EdgeWhen.Failure, Step(id!).After.Single(e => e.From == "vol").When);
         Assert.Equal([id!], _canvas.SelectedIds);
-        Assert.Equal("Only if it fails", _canvas.Edges.Single(e => e.To == id).Chip);
+        Assert.Equal("Failure", _canvas.Edges.Single(e => e.To == id).Chip);
         _canvas.Undo(); // one gesture, one undo step
         Assert.Null(_canvas.Flow!.FindNode(id!));
     }

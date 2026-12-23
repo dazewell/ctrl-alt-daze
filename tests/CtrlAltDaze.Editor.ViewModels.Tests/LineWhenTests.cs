@@ -70,15 +70,15 @@ public sealed class LineWhenTests : IDisposable
     [Fact]
     public void LinesSayWhenTheyRun()
     {
-        Assert.Equal("Even if it fails", Line("old", "out").Chip);
-        Assert.Equal("Only if it fails", Line("old", "sony").Chip);
-        Assert.Equal("Even if it fails", Line("typed", "typedNext").Chip); // from the type's default
+        Assert.Equal("Ignore errors", Line("old", "out").Chip);
+        Assert.Equal("Failure", Line("old", "sony").Chip);
+        Assert.Equal("Ignore errors", Line("typed", "typedNext").Chip); // from the type's default
         Assert.Null(Line("sony", "plain").Chip); // nothing to tell apart
 
         _canvas.SetWhen(Line("sony", "typed"), EdgeWhen.Always);
 
         Assert.Equal("Always", Line("sony", "typed").Chip);
-        Assert.Equal("When it works", Line("sony", "plain").Chip);
+        Assert.Equal("Success", Line("sony", "plain").Chip);
     }
 
     [Fact]
@@ -114,15 +114,15 @@ public sealed class LineWhenTests : IDisposable
     {
         _canvas.Select("old");
         var line = _inspector.Connections.Single(c => c.To == "out");
-        Assert.Equal(["Even if it fails", "When it works", "Only if it fails", "Always"], line.Options);
+        Assert.Equal(["Ignore errors", "Success", "Failure", "Always"], line.Options);
         Assert.Equal(0, line.WhenIndex);
 
         line.WhenIndex = 1;
 
         Assert.Equal(EdgeWhen.Success, When("old", "out"));
         Assert.Equal(FailurePolicy.Skip, Step("old").OnFailure);
-        Assert.Equal("When it works", Line("old", "out").Chip);
-        Assert.Equal(["When it works", "Only if it fails", "Always"], _inspector.Connections.Single(c => c.To == "out").Options);
+        Assert.Equal("Success", Line("old", "out").Chip);
+        Assert.Equal(["Success", "Failure", "Always"], _inspector.Connections.Single(c => c.To == "out").Options);
     }
 
     [Fact]

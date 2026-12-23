@@ -316,7 +316,7 @@ public static partial class ConfigValidator
         }
     }
 
-    /// <summary>A step that ignores failures runs its plain lines beside its "only if it fails" ones, which is rarely meant (D-185).</summary>
+    /// <summary>A step that ignores failures runs its plain lines beside its "failure" ones, which is rarely meant (D-185).</summary>
     private static void CheckBothWays(IReadOnlyList<Flow> flows, ValueDictionary<StepDefault> defaults, List<Problem> problems)
     {
         foreach (var flow in flows)
@@ -326,7 +326,7 @@ public static partial class ConfigValidator
                 var lines = flow.Nodes.SelectMany(n => n.After).Where(e => e.From == node.Id).ToList();
                 if (lines.Exists(e => e.When == EdgeWhen.Failure) && lines.Exists(e => FlowLines.EvenIfItFails(flow, e, defaults)))
                     problems.Add(new(Severity.Warning, $"flows.{flow.Id}.nodes.{node.Id}.onFailure",
-                        "If this fails, its other lines run beside the \"Only if it fails\" ones. Set when each line runs: \"When it works\" or \"Always\".", flow.Id));
+                        "If this fails, its other lines run beside the \"Failure\" ones. Set when each line runs: \"Success\" or \"Always\".", flow.Id));
             }
         }
     }
@@ -1059,7 +1059,7 @@ public static partial class ConfigValidator
             }
         }
 
-        /// <summary>A link for some answers (D-173): it leaves a step that ends with an answer, on "when it works", and names answers it can give.</summary>
+        /// <summary>A link for some answers (D-173): it leaves a step that ends with an answer, on "success", and names answers it can give.</summary>
         private void CheckAnswers(Edge edge, string path)
         {
             if (!StepAnswers.Gives(_nodes[edge.From], catalog))
