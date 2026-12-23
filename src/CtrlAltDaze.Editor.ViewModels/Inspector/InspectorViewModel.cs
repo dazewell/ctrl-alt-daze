@@ -1086,6 +1086,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
     /// <summary>Hover/focus on "If … fails": fades what wouldn't run if this node failed; null clears it.</summary>
     public void PreviewPolicy(int? index)
     {
+        _previewing = index is not null;
         if (index is not ({ } i and >= 0 and <= 2) || NodeId is null || Flow is not { } flow)
         {
             _canvas.Preview(null);

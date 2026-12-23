@@ -210,7 +210,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   "These keep going: …". Also in view where the file or the type's default says otherwise than on, since that changes how the run ends. A hidden switch never writes. A step in a card has none: "The other steps in Run together still finish,
   then the card fails." An older flow's ignored failure reads "It counts as done." with the link "Count it as a failure" (D-185).
   Below it **"If it fails, run…"** (DropDownButton): "A new step…" opens the step search (D-184; added after this step with
-  `when: failure`, selected) or a step already in the flow (no loops; an existing edge becomes a fallback). The step's own setting stays as it is (D-191).
+  `when: failure`, selected) or a step already in the flow (no loops; an existing edge becomes a fallback). The step's own stop or don't stays as it is (D-191).
   Setting a line of a step whose failure didn't matter, or giving it its first, moves that onto its lines as "Always" (D-185).
 - Answers (D-173; Ask, Pick a device, Show menu): after the settings, one row per answer: words · "gives" value (empty = the words) · what it runs, with
   "When the answer is 1 hour, run…" (a new step or one in the flow). An Ask's own answers can be added, moved and removed, and "Add answers from…" takes
@@ -424,7 +424,7 @@ The live items below are bundled into one runnable kit with a report table: [ACC
 - Flows list groups (M16, D-087): a header row per tray folder (chevron, folder glyph, name, "4 flows · 1 running", "n flows need fixing", `…` menu: Rename…, Ungroup, Turn all on/off, Move up/down); members 24 DIP in on a thin rail; the chevron or a click on the header collapses (per PC, `editor.json` `flowList.collapsedGroups`); card menu "Move to ›" = No group · each group · New group…. Header name "Audio, group, 4 flows, expanded".
 - M16 (checked 2026-11-05 by code and tests; the editor and tray were **not** run live, the user's installed engine holds the pipe): [x] drag, Alt+↑/↓/← and Move to reorder and regroup, one Undo each (`FlowReorderTests`, `GroupedListTests`); [x] sort, search, filter keep groups in place (`FlowViewTests`); [x] selection and bulk Group / Move / Turn on/off / Delete (`FlowSelectionTests`); [x] Duplicate = "X copy" after the original, shortcuts cleared, one Undo; "Show in tray menu" / "Line above in tray" write the flow and undo (`FlowDuplicateTrayTests`). **Open, for the user:** the tray menu changing live after those two toggles (engine running); drag insertion line and group look in light/dark/high contrast; "3 selected" read by Narrator is out of scope (D-091); 225 % text on rows and the command bar; long list scroll while dragging.
 - Light/dark/high contrast: every run state distinguishable without colour.
-- Failure-ignored pill: dashed border + "Failure ignored" chip; the line into it stays solid (D-192).
+- Failure-ignored pill: dashed border + "Failure ignored" chip; it doesn't change the lines into it: a success line stays solid (D-192).
 - Dragging into a cycle shows the refusal tip and leaves no edge.
 - After any drop: columns aligned, gaps 64/16, no overlap.
 - 225 % text size: pills grow taller, nothing clips; pop-up grows too.

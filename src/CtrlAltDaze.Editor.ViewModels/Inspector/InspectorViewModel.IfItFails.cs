@@ -14,6 +14,7 @@ public sealed partial class InspectorViewModel
     private const int MaxNames = 4;
 
     private FailureEffect? _failure;
+    private bool _previewing; // the pointer or the focus is on "If … fails"
 
     /// <summary>"If Connect (Technics) fails"; a check "says no".</summary>
     [ObservableProperty]
@@ -54,7 +55,7 @@ public sealed partial class InspectorViewModel
         {
             if (value == StopsFlow || _loading || !ShowsStopSwitch || !CanEdit)
                 return;
-            PolicyIndex = (int)(value ? FailurePolicy.Stop : FailurePolicy.Skip);
+            SetPolicy(value ? FailurePolicy.Stop : FailurePolicy.Skip);
         }
     }
 
@@ -63,7 +64,14 @@ public sealed partial class InspectorViewModel
     private void CountAsFailure()
     {
         if (FailureIgnored && CanEdit)
-            PolicyIndex = (int)FailurePolicy.Stop;
+            SetPolicy(FailurePolicy.Stop);
+    }
+
+    private void SetPolicy(FailurePolicy policy)
+    {
+        PolicyIndex = (int)policy;
+        if (_previewing)
+            PreviewPolicy(PolicyIndex); // the canvas dims what the new setting stops
     }
 
     /// <summary>Whether <see cref="StopsFlow"/> is in view for this step or card.</summary>

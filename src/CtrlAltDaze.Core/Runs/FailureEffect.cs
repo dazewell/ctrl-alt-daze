@@ -18,6 +18,8 @@ namespace CtrlAltDaze.Core.Runs;
 public sealed record FailureEffect(string Unit, bool Ignored, bool HasLine, bool Stops, IReadOnlyList<string> Runs,
     IReadOnlyList<string> DoesntRun, IReadOnlyList<string> Beside, bool HasNext)
 {
+    private const int MaxAlwaysLines = 4;
+
     /// <summary>What happens when <paramref name="id"/> fails. A draft that isn't valid yet gets the best answer it allows.</summary>
     /// <param name="flow">The flow, as in the file.</param>
     /// <param name="id">A step, a card, or a step in a card.</param>
@@ -33,7 +35,7 @@ public sealed record FailureEffect(string Unit, bool Ignored, bool HasLine, bool
         var hasLine = FlowShape.ReadyForFailure(flow).Contains(unit);
         var after = Downstream(flow, unit);
 
-        var way = new Way(flow, unit, alwaysAfterFailure: false);
+        var way = new Way(flow, unit, failing: 0);
         var worked = Play(way.AnyAnswer(), way, null);
         // No way leads to it (two answers at once, a failure of a step that is off): start there, as "Run from this step" does.
         string? startAt = worked.Contains(unit) ? null : unit;
@@ -41,14 +43,14 @@ public sealed record FailureEffect(string Unit, bool Ignored, bool HasLine, bool
             worked = Play(way.AnyAnswer(), way, null, startAt);
         var ran = Play(way.Flow, way, id, startAt);
         var could = Play(way.AnyNext(), way, id, startAt);
-        var unsure = flow.Nodes.SelectMany(n => n.After).Where(e => e.Answers.Count > 0 && after.Contains(e.From))
+        var unsure = flow.Nodes.SelectMany(n => n.After).Where(e => e.Answers.Count > 0 && e.From != unit && !way.Before.Contains(e.From))
             .SelectMany(e => Downstream(flow, e.From)).ToHashSet(StringComparer.Ordinal);
 
         var beside = Beside(worked, way);
-        if (way.HasAlways)
+        // Behind an "always" line it runs after a failure too, and other steps run beside it then: every mix of the first few such lines.
+        for (var failing = 1; failing < 1 << Math.Min(way.AlwaysLines, MaxAlwaysLines); failing++)
         {
-            // Behind an "always" line it runs after a failure too, and other steps run beside it then.
-            var other = new Way(flow, unit, alwaysAfterFailure: true);
+            var other = new Way(flow, unit, failing);
             beside = [.. beside.Union(Beside(Play(other.AnyAnswer(), other, null), other))];
         }
         return new(unit, ignored, hasLine, !ignored && !hasLine && top.OnFailure is null or FailurePolicy.Stop,
@@ -120,12 +122,12 @@ public sealed record FailureEffect(string Unit, bool Ignored, bool HasLine, bool
         return started;
     }
 
-    /// <summary>How the steps before a unit have to end for it to start.</summary>
+    /// <summary>How the steps before a unit have to end for it to start. Bit n of <c>failing</c>: the step before the n-th "always" line fails.</summary>
     private sealed class Way
     {
         private readonly string _unit;
 
-        public Way(Flow flow, string unit, bool alwaysAfterFailure)
+        public Way(Flow flow, string unit, int failing)
         {
             _unit = unit;
             Back(unit);
@@ -140,10 +142,9 @@ public sealed record FailureEffect(string Unit, bool Ignored, bool HasLine, bool
             {
                 foreach (var edge in flow.FindNode(to)?.After ?? [])
                 {
-                    HasAlways |= edge.When == EdgeWhen.Always;
                     if (edge.From == unit || !Before.Add(edge.From))
                         continue;
-                    if (edge.When == EdgeWhen.Failure || edge.When == EdgeWhen.Always && alwaysAfterFailure)
+                    if (edge.When == EdgeWhen.Failure || edge.When == EdgeWhen.Always && (failing >> Math.Min(AlwaysLines++, 30) & 1) == 1)
                         Fails.Add(edge.From);
                     else if (edge.Answers.Count > 0)
                         Answers[edge.From] = edge.Answers[0];
@@ -160,7 +161,8 @@ public sealed record FailureEffect(string Unit, bool Ignored, bool HasLine, bool
 
         public Dictionary<string, string> Answers { get; } = new(StringComparer.Ordinal);
 
-        public bool HasAlways { get; private set; }
+        /// <summary>Steps on the way that may end either way.</summary>
+        public int AlwaysLines { get; private set; }
 
         /// <summary>Every answer still to come is given at once.</summary>
         public Flow AnyAnswer() => Lines(e => e.Answers.Count > 0 && !Before.Contains(e.From) ? e with { Answers = [] } : e);

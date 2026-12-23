@@ -128,6 +128,22 @@ public sealed class IfItFailsTests : IDisposable
     }
 
     [Fact]
+    public void TurningTheSwitchUpdatesWhatTheCanvasDims()
+    {
+        Reopen("beside");
+        _canvas.Select("a");
+        _inspector.PreviewPolicy(_inspector.PolicyIndex);
+        Assert.True(_canvas.Find("b")!.IsDimmed);
+
+        _inspector.StopsFlow = false;
+        Assert.False(_canvas.Find("b")!.IsDimmed);
+
+        _inspector.PreviewPolicy(null);
+        _inspector.StopsFlow = true;
+        Assert.False(_canvas.Find("b")!.IsDimmed);
+    }
+
+    [Fact]
     public void AStepInACardPointsToTheCard()
     {
         Reopen("beside");

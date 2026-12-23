@@ -2423,11 +2423,11 @@ Config values and what runs do are unchanged: on = `stop`, off = `skip`.
   What an answer or another failure still decides is left out rather than guessed.
 - **`stop` and `skip` also end the run differently** with nothing beside the step: failed, or "Done, with a problem", which a calling flow and "when a flow fails" events see. So a saved or default `skip` keeps the switch in view; it is hidden only
   while the value is `stop`, and a hidden switch never writes.
-- **A new fallback no longer writes `skip`** (D-059 did, so the panel would show what happens; the sentence does now). With a line, both run the same. Removing the line gives back what the step had.
+- **A new fallback no longer writes `skip`** (D-059 did, so the panel would show what happens; the sentence does now). With a line, both run the same. Removing the line gives back a `stop` or `skip` the step had; an `ignore` moved onto its lines for good (D-185).
 - "Use these for all" saves the policy only from a step that shows the switch. Several steps and type defaults: the same name with On / Off. A step in a card has no switch, since only its card's counts.
 - An ignored failure (D-185) reads "It counts as done." with "Count it as a failure" to leave it.
 - Rejected: better words for "Skip what follows" (any name for it needs the lines explained), and always showing the switch (on most steps it does nothing).
 
 ## D-192 · 2026-12-23 · Only "Failure" and "Always" lines are dashed
 User (2026-12-23), on "every line solid except Failure and Always": "yes, otherwise most of the cases would simply be dashed".
-**Decision:** a line into a step whose own failure is ignored is solid like any other. The step says it itself (dashed border, "Failure ignored"); on the line it read as if the line were special.
+**Decision:** a success line into a step whose own failure is ignored is solid like any other. The step says it itself (dashed border, "Failure ignored"); on the line it read as if the line were special.

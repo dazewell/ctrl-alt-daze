@@ -108,6 +108,19 @@ public class FailureEffectTests
         Assert.Equal(["ok", "sony"], Of("tell", Step("a"), Step("tell", Always("a")), Step("ok", new Edge("a")), Step("sony", Fails("a"))).Beside);
 
     [Fact]
+    public void EveryMixOfAlwaysLinesOnTheWayCounts() =>
+        Assert.Contains("x", Of("target", Step("a"), Step("b", Always("a")), Step("target", Always("b")), Step("x", Fails("a"), new Edge("b"))).Beside);
+
+    [Fact]
+    public void AnAnswerOfAStepBesideItIsNotPromisedEither()
+    {
+        var effect = Of("a", Step("a"), Step("ask"), Step("yes", For("ask", "Yes")), Step("tell", Always("a"), new Edge("ask")));
+
+        Assert.Empty(effect.Runs);
+        Assert.Empty(effect.DoesntRun);
+    }
+
+    [Fact]
     public void AMemberFailsItsCard()
     {
         Node[] nodes = [new GroupNode("card", ["m1", "m2"]), Step("m1"), Step("m2"), Step("after", new Edge("card")), Step("other")];
