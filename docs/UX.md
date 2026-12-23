@@ -487,6 +487,7 @@ Fluent settings-page rhythm on the 4-DIP grid (§5.3). Screenshot of the rule ap
   list, heading block → content, between side-by-side controls · 12 between fields of one section · 16 between repeated
   multi-field items (an input, a value) · 24 between sections. Spacing comes from the parent panel's `Spacing`, never
   from margins on headings, so an empty or collapsed child adds no gap: lists that can be empty collapse (`Any(Count)`).
+  A closed InfoBar still counts for `Spacing`: bind its `Visibility` to the same value as `IsOpen` (a test enforces it).
 - **Headings:** panel kind = Caption secondary ("Flow", "Bluetooth › Connect") · section = BodyStrong (`PanelSection`)
   · field label = Body (the control's `Header`, or a TextBlock 8 above) · help = Caption secondary (`SettingsCardDescription`).
 - **Section shape:** heading, then its one-line description right under it (4), then rows, then errors, then add links

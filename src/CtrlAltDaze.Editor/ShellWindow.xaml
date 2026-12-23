@@ -71,15 +71,15 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- On top of every page (UX §5.1). -->
-                <StackPanel Spacing="8" Margin="36,8,36,8" MaxWidth="1000">
+                <!-- On top of every page (UX §5.1). A closed InfoBar still counts for Spacing, so each is collapsed as well. -->
+                <StackPanel Spacing="8" Margin="36,8,36,0" MaxWidth="1000">
                     <InfoBar Severity="Error" Title="Can't edit config.yaml" IsClosable="False"
-                             IsOpen="{x:Bind ViewModel.Session.HasLoadError, Mode=OneWay}"
+                             IsOpen="{x:Bind ViewModel.Session.HasLoadError, Mode=OneWay}" Visibility="{x:Bind ViewModel.Session.HasLoadError, Mode=OneWay}"
                              Message="{x:Bind ViewModel.Session.LoadError, Mode=OneWay}" />
                     <InfoBar Severity="Error" Title="Couldn't save" IsClosable="False"
-                             IsOpen="{x:Bind ViewModel.Session.HasSaveError, Mode=OneWay}"
+                             IsOpen="{x:Bind ViewModel.Session.HasSaveError, Mode=OneWay}" Visibility="{x:Bind ViewModel.Session.HasSaveError, Mode=OneWay}"
                              Message="{x:Bind ViewModel.Session.SaveError, Mode=OneWay}" />
-                    <InfoBar x:Name="ConflictBar" Severity="Warning" IsClosable="False"
+                    <InfoBar x:Name="ConflictBar" Visibility="Collapsed" Severity="Warning" IsClosable="False"
                              Title="The file changed outside the editor"
                              Message="Your recent edits here aren't saved. Keep yours or take the file's version.">
                         <InfoBar.ActionButton>
@@ -90,11 +90,11 @@
                                     Command="{x:Bind ViewModel.Session.ReloadCommand}" />
                         </InfoBar.Content>
                     </InfoBar>
-                    <InfoBar x:Name="ReloadedBar" Severity="Informational"
+                    <InfoBar x:Name="ReloadedBar" Visibility="Collapsed" Severity="Informational"
                              Message="The editor now shows the file's version."
                              CloseButtonCommand="{x:Bind ViewModel.Session.DismissOutsideChangeCommand}" />
                     <InfoBar Severity="Informational" Title="Ctrl Alt Daze isn't running" IsClosable="False"
-                             IsOpen="{x:Bind ViewModel.EngineMissing, Mode=OneWay}"
+                             IsOpen="{x:Bind ViewModel.EngineMissing, Mode=OneWay}" Visibility="{x:Bind ViewModel.EngineMissing, Mode=OneWay}"
                              Message="You can still edit. Shortcuts, the tray and runs need it.">
                         <InfoBar.ActionButton>
                             <Button x:Name="StartEngineButton" Content="Start it" Click="OnStartEngine" />
@@ -106,7 +106,7 @@
                      stretching parent: as the scroller's direct content it was arranged past the right edge when maximized (X-003). -->
                 <ScrollViewer x:Name="PagesScroller" Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
                     <Grid>
-                        <Grid x:Name="PageGrid" Padding="36,0,36,36" MaxWidth="1072">
+                        <Grid x:Name="PageGrid" Padding="36,8,36,36" MaxWidth="1072">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
@@ -285,12 +285,12 @@
                                                HorizontalAlignment="Center" Style="{StaticResource SettingsCardDescription}" />
                                 </StackPanel>
                                 <InfoBar Severity="Error" Title="Desktop shortcut" Message="{x:Bind ViewModel.Flows.DesktopError, Mode=OneWay}"
-                                         IsOpen="{x:Bind ViewModel.Flows.HasDesktopError, Mode=OneWay}" IsClosable="False" />
+                                         IsOpen="{x:Bind ViewModel.Flows.HasDesktopError, Mode=OneWay}" Visibility="{x:Bind ViewModel.Flows.HasDesktopError, Mode=OneWay}" IsClosable="False" />
                                 <InfoBar Severity="Error" Title="Couldn't run it" Message="{x:Bind ViewModel.Flows.RunError, Mode=OneWay}"
-                                         IsOpen="{x:Bind ViewModel.Flows.HasRunError, Mode=OneWay}" IsClosable="False" />
+                                         IsOpen="{x:Bind ViewModel.Flows.HasRunError, Mode=OneWay}" Visibility="{x:Bind ViewModel.Flows.HasRunError, Mode=OneWay}" IsClosable="False" />
                                 <!-- #67 (D-076): open until another Delete, New flow, opening a flow, leaving the page or closing. -->
                                 <InfoBar x:Name="DeletedBar" Severity="Informational" Message="{x:Bind ViewModel.Flows.DeletedText, Mode=OneWay}"
-                                         IsOpen="{x:Bind ViewModel.Flows.CanUndoDelete, Mode=OneWay}" IsClosable="False">
+                                         IsOpen="{x:Bind ViewModel.Flows.CanUndoDelete, Mode=OneWay}" Visibility="{x:Bind ViewModel.Flows.CanUndoDelete, Mode=OneWay}" IsClosable="False">
                                     <InfoBar.ActionButton>
                                         <Button Content="Undo" Command="{x:Bind ViewModel.Flows.UndoDeleteCommand}" />
                                     </InfoBar.ActionButton>
@@ -919,7 +919,7 @@
                 </ScrollViewer>
 
                 <!-- Runs (UX §5.5): its own list and detail scroll, so it sits outside the pages' scroller. -->
-                <Grid x:Name="RunsPage" Grid.Row="1" Padding="36,0,36,16" RowSpacing="8" Visibility="Collapsed">
+                <Grid x:Name="RunsPage" Grid.Row="1" Padding="36,8,36,16" RowSpacing="8" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />

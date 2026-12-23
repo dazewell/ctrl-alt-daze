@@ -1482,7 +1482,7 @@ public sealed partial class ShellWindow : Window
         if (narrow == _responsiveNarrow)
             return;
         _responsiveNarrow = narrow;
-        PageGrid.Padding = narrow ? new Thickness(16, 0, 16, 24) : new Thickness(36, 0, 36, 36);
+        PageGrid.Padding = narrow ? new Thickness(16, 8, 16, 24) : new Thickness(36, 8, 36, 36);
         LayoutCommandBar(narrow);
     }
 
@@ -1674,8 +1674,12 @@ public sealed partial class ShellWindow : Window
         var name = ViewModel.Session.FileName;
         ConflictBar.Title = name + " changed outside the editor";
         ReloadedBar.Title = name + " changed outside the editor";
-        ConflictBar.IsOpen = ViewModel.Session.OutsideChange == OutsideChange.Conflict;
-        ReloadedBar.IsOpen = ViewModel.Session.OutsideChange == OutsideChange.Reloaded;
+        var conflict = ViewModel.Session.OutsideChange == OutsideChange.Conflict;
+        var reloaded = ViewModel.Session.OutsideChange == OutsideChange.Reloaded;
+        ConflictBar.Visibility = Show(conflict);
+        ReloadedBar.Visibility = Show(reloaded);
+        ConflictBar.IsOpen = conflict;
+        ReloadedBar.IsOpen = reloaded;
     }
 
     private void OnStartEngine(object sender, RoutedEventArgs e)

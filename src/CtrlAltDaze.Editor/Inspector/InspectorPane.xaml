@@ -723,7 +723,7 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
-                    <InfoBar IsOpen="{x:Bind ViewModel.HasDefaultsNotice, Mode=OneWay}" Severity="Success" IsClosable="True" Message="{x:Bind ViewModel.DefaultsNotice, Mode=OneWay}"
+                    <InfoBar IsOpen="{x:Bind ViewModel.HasDefaultsNotice, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasDefaultsNotice, Mode=OneWay}" Severity="Success" IsClosable="True" Message="{x:Bind ViewModel.DefaultsNotice, Mode=OneWay}"
                              CloseButtonCommand="{x:Bind ViewModel.DismissDefaultsNoticeCommand}">
                         <InfoBar.ActionButton>
                             <Button Content="Undo" Command="{x:Bind ViewModel.UndoDefaultsCommand}" />
@@ -740,7 +740,7 @@
             <StackPanel Visibility="{x:Bind ViewModel.IsMany, Mode=OneWay, FallbackValue=Collapsed}" Spacing="8" Margin="0,8,0,0" motion:Motion.Animate="True">
                 <TextBlock Text="{x:Bind ViewModel.ManyHeader, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
                 <TextBlock Text="{x:Bind ViewModel.ManyHint, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
-                <InfoBar IsOpen="{x:Bind ViewModel.HasManyProblem, Mode=OneWay}" Severity="Warning" IsClosable="False" Message="{x:Bind ViewModel.ManyProblem, Mode=OneWay}" />
+                <InfoBar IsOpen="{x:Bind ViewModel.HasManyProblem, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasManyProblem, Mode=OneWay}" Severity="Warning" IsClosable="False" Message="{x:Bind ViewModel.ManyProblem, Mode=OneWay}" />
 
                 <!-- Params every selected step has (T15.3): the same controls as for one step; differing values read "Mixed". -->
                 <TextBlock Text="Settings" Style="{StaticResource InspectorSection}" Visibility="{x:Bind ViewModel.ManyHasFields, Mode=OneWay}" />

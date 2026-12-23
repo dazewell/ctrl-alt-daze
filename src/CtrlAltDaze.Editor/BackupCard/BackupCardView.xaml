@@ -10,7 +10,7 @@
     <StackPanel Spacing="4" motion:Motion.Animate="True">
         <TextBlock Text="Backup and restore" Style="{StaticResource SettingsSection}" />
 
-        <InfoBar x:Name="MessageBar" IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}" Message="{x:Bind ViewModel.Message, Mode=OneWay}"
+        <InfoBar x:Name="MessageBar" IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasMessage, Mode=OneWay}" Message="{x:Bind ViewModel.Message, Mode=OneWay}"
                  IsClosable="True" Closed="OnMessageClosed" AutomationProperties.LiveSetting="Polite" />
 
         <Grid Style="{StaticResource SettingsCard}">
