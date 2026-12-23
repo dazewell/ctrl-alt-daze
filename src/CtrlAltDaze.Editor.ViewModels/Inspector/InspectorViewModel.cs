@@ -162,7 +162,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
 
     public static string Describe(FailurePolicy policy) => policy switch
     {
-        FailurePolicy.Skip => "If this fails, the steps after it are skipped. \"Only if it fails\" and \"Always\" lines still run, and so do other paths.",
+        FailurePolicy.Skip => "If this fails, the steps after it are skipped. \"Failure\" and \"Always\" lines still run, and so do other paths.",
         FailurePolicy.Ignore => "If this fails, it counts as done.",
         _ => "If this fails, the whole flow stops.",
     };
@@ -1126,7 +1126,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// What wouldn't run if <paramref name="id"/> failed (as <c>Scheduler</c> decides): Stop — everything except it and
-    /// what it waits for, unless an "only if it fails" or "always" line is ready for it (then as Skip); Skip — what waits for it through "if it
+    /// what it waits for, unless a "failure" or "always" line is ready for it (then as Skip); Skip — what waits for it through "if it
     /// works" edges, but not past "always" lines; It doesn't matter — nothing. A card member fails into its card, whose
     /// policy decides. Cards bring their members.
     /// </summary>

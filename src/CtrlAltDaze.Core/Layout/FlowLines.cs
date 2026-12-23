@@ -3,8 +3,8 @@ using CtrlAltDaze.Core.Model;
 namespace CtrlAltDaze.Core.Layout;
 
 /// <summary>
-/// When each line runs is set on the line: when it works, only if it fails, always (D-185). <c>onFailure: ignore</c> on a step with
-/// lines is the older way to say "these too if it fails"; it still runs as it did, reads "Even if it fails" on its lines, and moves
+/// When each line runs is set on the line: success, failure, always (D-185, D-190). <c>onFailure: ignore</c> on a step with
+/// lines is the older way to say "these too if it fails"; it still runs as it did, reads "Ignore errors" on its lines, and moves
 /// onto them (<see cref="OntoLines"/>) once one of them is set.
 /// </summary>
 public static class FlowLines
@@ -22,7 +22,7 @@ public static class FlowLines
         return flow.Nodes.Any(n => n.After.Any(e => e.From == unit));
     }
 
-    /// <summary>A line set to "when it works" that runs after a failure too, because its step still ignores failures.</summary>
+    /// <summary>A line set to "success" that runs after a failure too, because its step still ignores failures.</summary>
     public static bool EvenIfItFails(Flow flow, Edge edge, ValueDictionary<StepDefault>? defaults)
     {
         ArgumentNullException.ThrowIfNull(flow);

@@ -175,7 +175,7 @@ public class SchedulerTests
     [Fact]
     public void AnAlwaysLineDoesntExcuseAJoinThatWaitsForTheStepToWork()
     {
-        // Unlike an "only if it fails" line, "always" is no other way round: j still needs both.
+        // Unlike a "failure" line, "always" is no other way round: j still needs both.
         var scheduler = new Scheduler(Flow(
             Step("a"), Step("other"), Step("tell", "after: [{ id: a, when: always }]"), Step("j", "after: [a, other]")));
 

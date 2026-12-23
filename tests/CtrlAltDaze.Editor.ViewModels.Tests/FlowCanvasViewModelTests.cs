@@ -87,7 +87,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
         Assert.Equal(EdgeStyle.Normal, _canvas.Edges.Single(e => e.To == "vol").Style);
         var fallback = _canvas.Edges.Single(e => e.To == "note");
         Assert.Equal(EdgeStyle.IfFails, fallback.Style);
-        Assert.Equal("Only if it fails", fallback.Chip);
+        Assert.Equal("Failure", fallback.Chip);
     }
 
     [Fact]

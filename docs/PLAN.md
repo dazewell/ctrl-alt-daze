@@ -1014,3 +1014,4 @@ the final v1 release with the breaking-release marking (M30) is out.** Reviews: 
 - [x] T31.9 (D-187, branch `claude/project-thread-szamx9`) Android steps check that a connected device answers, and reconnect it if not. Not tried on a real phone yet.
 - [x] T31.10 (D-188, branch `claude/project-thread-szamx9`) "Keep trying for" on every step, beside tries and pauses. Not seen on a real screen yet.
 - [x] T31.11 (D-189, branch `claude/project-thread-vykygc`) Top to bottom is the default layout; flows arranged by hand for left to right keep it.
+- [x] T31.12 (D-190, branch `claude/project-thread-tnlirw`) Shorter words on the lines: Success, Failure, Always, Ignore errors. Not seen on a real screen yet.

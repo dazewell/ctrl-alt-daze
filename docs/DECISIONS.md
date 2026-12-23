@@ -2407,3 +2407,10 @@ User (2026-12-23): "let's make top to bottom the default layout given that we ha
 - **Seen on ZenBoo** (canvas 325 DIP wide between the panels): two steps side by side fitted at 55 %, just under the 60 % that shows each step's second line, so `FitView` now gives up to 32 of the 48 margin to stay at 60 %.
   And the words on a line round a step were cut to "Wh…" beside it: they sit in the gap between the rows now (`EdgeLabels.Spot`).
 - Rejected: turning only new flows (the existing ones are what the panels squeeze), and guessing the shape from the window's width (a layout must not jump between opens, D-067).
+
+## D-190 · 2026-12-23 · Lines say "Success", "Failure", "Always"
+User (2026-12-23): the words on the lines are "too verbose now"; agreed to these. Supersedes D-185's words only; what each line does is unchanged.
+**Decision:** "When it works" → "Success", "Only if it fails" → "Failure", "Always" stays, "Even if it fails" (a step that still has `onFailure: ignore`) → "Ignore errors". Same words on the canvas, in the line's menu and
+in Connections (`LineWords`), and in texts that quote them. Config values (`success`, `failure`, `always`) don't change, and a step's lone success line still has no words.
+- **Why these:** the usual words in automation tools (GitHub Actions, Jenkins), and short enough to fit between steps.
+- Rejected: "Works / Fails" (less common), "On success / On failure / On completion" (clear, but longer).

@@ -183,7 +183,7 @@ public sealed partial class FlowCanvas
         menu.Items.Add(new MenuFlyoutSeparator());
         var evenIfFails = _viewModel?.EvenIfItFails(edge) == true; // an older setting on the step (D-185): shown until another is picked
         if (evenIfFails)
-            menu.Items.Add(new ToggleMenuFlyoutItem { Text = LineWords.EvenIfFails, IsChecked = true });
+            menu.Items.Add(new ToggleMenuFlyoutItem { Text = LineWords.IgnoreErrors, IsChecked = true });
         void Add(string text, EdgeWhen when)
         {
             var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = edge.When == when && !evenIfFails };
@@ -193,8 +193,8 @@ public sealed partial class FlowCanvas
         if (_viewModel is { } vm && vm.AnswerChoices(edge.From) is { Count: > 0 } choices)
             AddAnswers(vm, choices);
         else
-            Add(LineWords.WhenItWorks, EdgeWhen.Success);
-        Add(LineWords.OnlyIfFails, EdgeWhen.Failure);
+            Add(LineWords.Success, EdgeWhen.Success);
+        Add(LineWords.Failure, EdgeWhen.Failure);
         Add(LineWords.Always, EdgeWhen.Always);
         menu.Items.Add(new MenuFlyoutSeparator());
         var remove = new MenuFlyoutItem { Text = "Remove connection", Icon = new FontIcon { Glyph = "" } };

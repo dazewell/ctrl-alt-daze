@@ -294,12 +294,12 @@ public sealed class Scheduler
         }
     }
 
-    // The last part: the step worked, so a "when it works" link only stayed quiet because it is for another answer (D-173).
+    // The last part: the step worked, so a "success" link only stayed quiet because it is for another answer (D-173).
     private bool IsUntakenBranch(Edge edge) =>
         _outcomes[edge.From] == NodeOutcome.NotNeeded || _excused.Contains(edge.From) || IsHandled(edge.From, _outcomes[edge.From])
         || IsOtherAnswer(edge);
 
-    /// <summary>A "when it works" link that didn't fire although the step worked.</summary>
+    /// <summary>A "success" link that didn't fire although the step worked.</summary>
     private bool IsOtherAnswer(Edge edge) =>
         edge.When == EdgeWhen.Success && _outcomes[edge.From] is NodeOutcome.Succeeded or NodeOutcome.FailedIgnored;
 

@@ -39,7 +39,7 @@ public static class FlowShape
     }
 
     /// <summary>
-    /// Units (and their members) whose failure a line of theirs is ready for: "only if it fails" or "always" (D-185). They don't stop the
+    /// Units (and their members) whose failure a line of theirs is ready for: "failure" or "always" (D-185). They don't stop the
     /// flow, and their failure is no problem of the run. Which branches are alternatives is <see cref="WithFallback"/>'s question.
     /// </summary>
     public static IReadOnlySet<string> ReadyForFailure(Flow flow)

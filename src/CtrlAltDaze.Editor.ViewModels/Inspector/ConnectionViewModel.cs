@@ -11,7 +11,7 @@ namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 public sealed partial class ConnectionViewModel : ObservableObject
 {
     /// <summary>What a link can wait for, for any step.</summary>
-    public static IReadOnlyList<string> Conditions { get; } = [LineWords.WhenItWorks, LineWords.OnlyIfFails, LineWords.Always];
+    public static IReadOnlyList<string> Conditions { get; } = [LineWords.Success, LineWords.Failure, LineWords.Always];
 
     private readonly IReadOnlyList<LinkOption> _options;
     private readonly Action<ConnectionViewModel, LinkOption> _changed;
@@ -39,7 +39,7 @@ public sealed partial class ConnectionViewModel : ObservableObject
             options.Insert(1, new(AnswerWords.Join(answers, choices), EdgeWhen.Success, answers));
         options.AddRange([new(Conditions[1], EdgeWhen.Failure, []), new(Conditions[2], EdgeWhen.Always, [])]);
         if (evenIfFails)
-            options.Insert(0, new(LineWords.EvenIfFails, EdgeWhen.Success, []));
+            options.Insert(0, new(LineWords.IgnoreErrors, EdgeWhen.Success, []));
         _options = options;
         Options = [.. options.Select(o => o.Text)];
         WhenIndex = options.FindIndex(o => o.When == when && o.Answers.Count == answers.Count && o.Answers.Zip(answers, StepAnswers.Same).All(same => same));
@@ -53,7 +53,7 @@ public sealed partial class ConnectionViewModel : ObservableObject
     /// <summary>"Runs after Connect" (into this step) or "Show a message runs after this" (out of it).</summary>
     public string Text { get; }
 
-    /// <summary>The ComboBox's items, in <see cref="WhenIndex"/> order: "When it works" (or the answers), "Only if it fails", "Always".</summary>
+    /// <summary>The ComboBox's items, in <see cref="WhenIndex"/> order: "Success" (or the answers), "Failure", "Always".</summary>
     public IReadOnlyList<string> Options { get; }
 
     [ObservableProperty]

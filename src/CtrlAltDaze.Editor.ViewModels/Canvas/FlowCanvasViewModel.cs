@@ -676,7 +676,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Edge menu and Connections: when it works, only if it fails, always. The last two switch the source off "Stop the
+    /// Edge menu and Connections: success, failure, always. The last two switch the source off "Stop the
     /// flow" (<see cref="WithFallbackPolicy"/>); a source that ignored failures says so on its other lines from now on.
     /// </summary>
     public void SetWhen(CanvasEdgeViewModel edge, EdgeWhen when)
@@ -700,7 +700,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
         "This step's failure didn't matter. Its lines say that now: the ones set to \"Always\" run even if it fails.";
 
     /// <summary>
-    /// A step or card with an "only if it fails" or "always" line and "Stop the flow" runs that line and goes on (D-024,
+    /// A step or card with a "failure" or "always" line and "Stop the flow" runs that line and goes on (D-024,
     /// D-185), which is what "Skip what follows" says, so the policy shows that (D-059).
     /// </summary>
     public static Flow WithFallbackPolicy(Flow flow, string source, ValueDictionary<StepDefault>? defaults = null)
@@ -717,7 +717,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
 
     private static FailurePolicy EffectivePolicy(Node node, ValueDictionary<StepDefault>? defaults) => FlowLines.PolicyOf(node, defaults);
 
-    /// <summary>The line reads "when it works" in the file but runs after a failure too: its step still ignores failures (D-185).</summary>
+    /// <summary>The line reads "success" in the file but runs after a failure too: its step still ignores failures (D-185).</summary>
     public bool EvenIfItFails(CanvasEdgeViewModel edge)
     {
         ArgumentNullException.ThrowIfNull(edge);
@@ -856,7 +856,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     // ---- Cards (UX §5.2): Ctrl+G, Ctrl+Shift+G, drop zones ----
 
     public const string DroppedFallbackNote =
-        "These steps start together now, so the \"only if it fails\" or \"always\" connection between them is gone.";
+        "These steps start together now, so the \"Failure\" or \"Always\" connection between them is gone.";
 
     /// <summary>Ctrl+G / "Run together" on the selection (steps and cards, in `nodes` order); selects the card.</summary>
     public ConnectRefusal GroupSelection()
