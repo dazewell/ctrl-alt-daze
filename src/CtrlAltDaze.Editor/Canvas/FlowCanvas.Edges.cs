@@ -163,7 +163,7 @@ public sealed partial class FlowCanvas
                 chip?.Remove();
                 keep[key] = chip = new EdgeChip(text, look.Item2);
             }
-            chip.Show(layer, c.Midpoint, room); // a kept chip only moves: no new element per frame or per hover
+            chip.Show(layer, _viewModel?.Scene.ChipSpot(c) ?? c.Midpoint, room); // a kept chip only moves: no new element per frame or per hover
         }
         foreach (var gone in keep.Keys.Where(k => !drawn.Contains(k)).ToList())
         {

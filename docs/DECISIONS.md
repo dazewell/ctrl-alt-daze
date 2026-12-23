@@ -2386,4 +2386,6 @@ User (2026-12-23): "let's make top to bottom the default layout given that we ha
 - **Older editor.json:** left to right was stored as nothing. A flow with steps placed by hand, or with Wrap or Line up set (left to right only), was made for left to right and keeps it (`EditorSettings.KeepOldLayouts`, once per
   file, marked by `layoutDefaults: 1`). Else the ports and lines of a hand-made picture would turn. A flow where left to right was picked but nothing else can't be told from one never touched: it turns.
 - A long chain is one tall column (Wrap is left to right only); opening a flow still fits all of it.
+- **Seen on ZenBoo** (canvas 325 DIP wide between the panels): two steps side by side fitted at 55 %, just under the 60 % that shows each step's second line, so `FitView` now gives up to 32 of the 48 margin to stay at 60 %.
+  And the words on a line round a step were cut to "Wh…" beside it: they sit in the gap between the rows now (`EdgeLabels.Spot`).
 - Rejected: turning only new flows (the existing ones are what the panels squeeze), and guessing the shape from the window's width (a layout must not jump between opens, D-067).

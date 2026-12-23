@@ -317,13 +317,17 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// The camera that shows the whole flow, never above 100 %, centred (D-074); still too big at the smallest zoom, it
-    /// shows where the flow starts.
+    /// shows where the flow starts. Where that would just hide the steps' second lines (<see cref="DetailZoom"/>), the
+    /// margin round the steps gives way first (D-189).
     /// </summary>
     public Camera FitView(double viewportWidth, double viewportHeight)
     {
         if (viewportWidth <= 0 || viewportHeight <= 0 || ExtentWidth <= 0 || ExtentHeight <= 0)
             return Camera.Identity;
         var zoom = Math.Clamp(Math.Min(viewportWidth / ExtentWidth, viewportHeight / ExtentHeight), MinZoom, 1);
+        const double spare = 32; // of the layout's 48
+        if (zoom < DetailZoom && (ExtentWidth - 2 * spare) * DetailZoom <= viewportWidth && (ExtentHeight - 2 * spare) * DetailZoom <= viewportHeight)
+            return Camera.Fit(DetailZoom, ExtentWidth, ExtentHeight, viewportWidth, viewportHeight, spare);
         return Camera.Fit(zoom, ExtentWidth, ExtentHeight, viewportWidth, viewportHeight);
     }
 

@@ -120,6 +120,23 @@ public sealed class FlowCanvasViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TheFitGivesUpMarginBeforeTheStepsSecondLines()
+    {
+        // 55 % with the whole margin, as two steps side by side between the panels on ZenBoo (D-189).
+        double width = _canvas.ExtentWidth * 0.55, height = _canvas.ExtentHeight;
+
+        var view = _canvas.FitView(width, height);
+
+        Assert.Equal(FlowCanvasViewModel.DetailZoom, view.Zoom);
+        Assert.All(_canvas.Nodes, n =>
+        {
+            var shown = view.ToScreen(n.Bounds);
+            Assert.True(shown.X >= 0 && shown.Right <= width && shown.Y >= 0 && shown.Bottom <= height, n.Id);
+        });
+        Assert.Equal(0.45, _canvas.FitView(_canvas.ExtentWidth * 0.45, height).Zoom, 6); // too narrow for that: the whole margin stays
+    }
+
+    [Fact]
     public void FitNeverZoomsPastActualSizeOrBelowTheMinimum()
     {
         Assert.Equal(1, _canvas.FitView(10_000, 10_000).Zoom);
