@@ -718,7 +718,7 @@ Status: accepted (supersedes the "edges between members refused" part of UX §5.
 - Revisit if: users expect the dragged step's dependents to be re-linked to its old predecessors (as Delete does).
 
 ## D-059 · 2026-11-03 · A new fallback switches its source from "Stop the flow" to "Skip what depends on it"
-Status: accepted; `ignore` no longer stays when a line is set (D-185)
+Status: superseded by D-191 (the setting is no longer shown beside a fallback, so it isn't changed either)
 - Decision: when an edge from a step or card becomes `when: failure` (inspector "If it fails, run…", Connections,
   edge menu) and the source's policy is `stop`, the editor sets `skip` in the same undo step and says so (§5.7 #46).
   `skip`/`ignore` chosen by the user stay; removing the last fallback doesn't switch back.
@@ -2414,3 +2414,20 @@ User (2026-12-23): the words on the lines are "too verbose now"; agreed to these
 in Connections (`LineWords`), and in texts that quote them. Config values (`success`, `failure`, `always`) don't change, and a step's lone success line still has no words.
 - **Why these:** the usual words in automation tools (GitHub Actions, Jenkins), and short enough to fit between steps.
 - Rejected: "Works / Fails" (less common), "On success / On failure / On completion" (clear, but longer).
+
+## D-191 · 2026-12-23 · "If it fails" is a sentence with the flow's steps and one switch where it matters
+User (2026-12-23), on "Skip what follows": "this is soooooooo confusing"; then "yes, the switch "Stop the flow if failed" makes more sense". Supersedes D-059 and the Stop / Skip choice of D-114 and D-185.
+**Decision:** the panel says "If Connect (Technics) fails", "Runs: …", "Doesn't run: …", and shows one switch, "Stop the flow if failed", only where other steps can run beside the step and no "Failure" or "Always" line leaves it.
+Config values and what runs do are unchanged: on = `stop`, off = `skip`.
+- **The sentence is played, not worked out:** `FailureEffect` runs the flow through the engine's own `Scheduler` (moved to Core). Following lines by hand called the step after "headphones, else speakers" skipped, which it isn't (D-112).
+  What an answer or another failure still decides is left out rather than guessed.
+- **`stop` and `skip` also end the run differently** with nothing beside the step: failed, or "Done, with a problem", which a calling flow and "when a flow fails" events see. So a saved or default `skip` keeps the switch in view; it is hidden only
+  while the value is `stop`, and a hidden switch never writes.
+- **A new fallback no longer writes `skip`** (D-059 did, so the panel would show what happens; the sentence does now). With a line, both run the same. Removing the line gives back a `stop` or `skip` the step had; an `ignore` moved onto its lines for good (D-185).
+- "Use these for all" saves the policy only from a step that shows the switch. Several steps and type defaults: the same name with On / Off. A step in a card has no switch, since only its card's counts.
+- An ignored failure (D-185) reads "It counts as done." with "Count it as a failure" to leave it.
+- Rejected: better words for "Skip what follows" (any name for it needs the lines explained), and always showing the switch (on most steps it does nothing).
+
+## D-192 · 2026-12-23 · Only "Failure" and "Always" lines are dashed
+User (2026-12-23), on "every line solid except Failure and Always": "yes, otherwise most of the cases would simply be dashed".
+**Decision:** a success line into a step whose own failure is ignored is solid like any other. The step says it itself (dashed border, "Failure ignored"); on the line it read as if the line were special.

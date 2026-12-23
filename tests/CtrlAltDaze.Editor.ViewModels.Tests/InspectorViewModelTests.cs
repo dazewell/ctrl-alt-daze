@@ -324,8 +324,8 @@ public sealed class InspectorViewModelTests : IDisposable
     }
 
     [Theory]
-    [InlineData(FailurePolicy.Stop, "out,vol,note,both,w1,w2")]
-    [InlineData(FailurePolicy.Skip, "out,vol,note")]
+    [InlineData(FailurePolicy.Stop, "out,vol,both,w1,w2")] // note runs only if out fails, so it isn't missed
+    [InlineData(FailurePolicy.Skip, "out,vol")]
     [InlineData(FailurePolicy.Ignore, "")]
     public void PolicyPreviewDimsWhatWouldntRun(FailurePolicy policy, string dimmed)
     {

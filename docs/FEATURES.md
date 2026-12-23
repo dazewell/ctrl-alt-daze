@@ -8,8 +8,8 @@ What Ctrl Alt Daze does, stack-independent. Source: the 2026-10-31 plan §2. Sta
 - Edge `when`: `success` (default) · `failure` (fallback branch, e.g. buds if headphones fail) · `always`.
 - A node runs when **all** incoming edges are satisfied (except edges from a branch that simply wasn't taken, a handled failure or a "Not needed" fallback: those are alternatives, so a step after a check and its fallback runs once if either fires, D-112); if one can never be satisfied it is **Skipped**,
   and skips propagate (only `always` edges fire from a skipped node).
-- Node failure policy: `stop` (default: cancel the flow) · `skip` ("Skip what follows": skips the steps after it, other branches
-  go on) · `ignore` ("It doesn't matter": counts as done; from older flows, no longer offered, D-185. On a step
+- Node failure policy: `stop` (default: cancel the flow) · `skip` ("Stop the flow if failed" off: skips the steps after it, other branches
+  go on, and the run is "Done, with a problem" at best instead of failed) · `ignore` ("It doesn't matter": counts as done; from older flows, no longer offered, D-185. On a step
   with lines its `success` lines run too and read "Ignore errors"). Retries (count, delay, and "Keep trying for": a time all tries share, D-188), timeout
   (provider default, overridable). A card fails if a member fails with `stop`/`skip`; its own policy then
   applies to what follows it. No nested cards.

@@ -210,7 +210,11 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
         Kind = box.Card is not null ? CanvasNodeKind.Member : Kind == CanvasNodeKind.Card ? CanvasNodeKind.Card : CanvasNodeKind.Step;
     }
 
-    internal void Update(Node node, Configuration config, bool hasProblem)
+    /// <param name="node">The step or card.</param>
+    /// <param name="config">The config it is in.</param>
+    /// <param name="hasProblem">It needs fixing.</param>
+    /// <param name="decides">Its own "Stop the flow if failed" counts: it isn't in a card and no line is ready for its failure (D-191).</param>
+    internal void Update(Node node, Configuration config, bool hasProblem, bool decides = true)
     {
         HasProblem = hasProblem;
         // A step shows its effective policy, retries and timeout (own > its type's default > built-in), dimmer when
@@ -231,8 +235,8 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
             badges.Add(new Badge("", "Turned off"));
         if (MayFail)
             badges.Add(new Badge("", "Failure ignored", policyInherited));
-        else if (policy == FailurePolicy.Skip)
-            badges.Add(new Badge("", "Skip", policyInherited));
+        else if (policy == FailurePolicy.Skip && decides)
+            badges.Add(new Badge("", "Doesn't stop the flow", policyInherited));
         if (node is GroupNode card)
         {
             Kind = CanvasNodeKind.Card;

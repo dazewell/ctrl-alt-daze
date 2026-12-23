@@ -7,7 +7,7 @@ namespace CtrlAltDaze.Editor;
 
 /// <summary>
 /// <c>--choices-probe &lt;log&gt;</c> (with <c>--config samples/choices.yaml</c>, X-023): selects steps with More open and
-/// closed and logs whether the panel's radio choices show what the file says. Only a real window can tell: the view
+/// closed and logs whether the panel's choices show what the file says. Only a real window can tell: the view
 /// model had the right value while no button was checked. <c>scripts/tests/editor-choices.ps1</c> runs it in CI.
 /// </summary>
 public sealed partial class ShellWindow
@@ -38,6 +38,23 @@ public sealed partial class ShellWindow
                 : string.Join(",", Enumerable.Range(0, 3).Where(i => choices[i] is { IsChecked: true, ActualHeight: > 0 }));
         }
 
+        // "If it fails" (D-191): the switch in view, and on or off; else the link of a step that ignores its failure.
+        void CheckFails(string what, string want)
+        {
+            var switches = Under<ToggleSwitch>(InspectorPaneControl).Where(t => t.Name == "StopSwitch" && InView(t)).ToList();
+            var links = Under<HyperlinkButton>(InspectorPaneControl).Count(l => l.Name == "CountAsFailureLink" && InView(l));
+            var shown = (switches.Count, links) switch
+            {
+                (1, 0) => switches[0].IsOn ? "on" : "off",
+                (0, 1) => "ignored",
+                (0, 0) => "nothing",
+                _ => $"{switches.Count} switches and {links} links",
+            };
+            var ok = shown == want;
+            failed |= !ok;
+            log.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}: shows [{shown}], wanted [{want}]");
+        }
+
         async Task<InspectorViewModel> Open(string flow)
         {
             ViewModel.OpenFlow(flow);
@@ -54,8 +71,7 @@ public sealed partial class ShellWindow
 
         try
         {
-            (string Id, int Want)[] steps = [("anyway", 2), ("skip", 1), ("stop", 0), ("long", 2)];
-            const string fails = "If it fails";
+            (string Id, string Want)[] steps = [("anyway", "ignored"), ("skip", "off"), ("stop", "on"), ("long", "ignored"), ("chain", "nothing")];
             const string running = "If it's already running";
             await Settle();
             var panel = await Open("choices");
@@ -67,12 +83,12 @@ public sealed partial class ShellWindow
                 await Pick(id);
                 panel.StepMoreOpen = true;
                 await Settle();
-                Check($"{id}, More opened after", fails, want);
+                CheckFails($"{id}, More opened after", want);
             }
             foreach (var (id, want) in steps.Reverse())
             {
                 await Pick(id);
-                Check($"{id}, More already open", fails, want);
+                CheckFails($"{id}, More already open", want);
             }
             // Scrolled away and back: a list that lets go of what is off screen loses the choice.
             var scroller = Under<ScrollViewer>(InspectorPaneControl).First();
@@ -80,7 +96,7 @@ public sealed partial class ShellWindow
             await Settle();
             scroller.ChangeView(null, 0, null, true);
             await Settle();
-            Check("anyway, scrolled away and back", fails, 2);
+            CheckFails("anyway, scrolled away and back", "ignored");
 
             ViewModel.Editor!.ClearSelection();
             await Settle();
@@ -94,27 +110,30 @@ public sealed partial class ShellWindow
             await Pick("only");
             panel.StepMoreOpen = true;
             await Settle();
-            Check("another flow's step", fails, 1);
+            CheckFails("another flow's step", "off");
             panel = await Open("choices");
             await Pick("anyway");
             panel.StepMoreOpen = true;
             await Settle();
-            Check("back in the first flow", fails, 2);
+            CheckFails("back in the first flow", "ignored");
 
             // Several steps: mixed shows none, the same setting shows it.
             ViewModel.Editor!.SelectOnly(["anyway", "long"]);
             await Settle();
-            Check("two steps alike", panel.ManyPolicyView.Name, 2);
+            var box = Under<ComboBox>(InspectorPaneControl).FirstOrDefault(b => InView(b)
+                && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b) == panel.ManyPolicyView.Name);
+            var alike = box?.SelectedIndex == 2;
+            failed |= !alike;
+            log.WriteLine($"{(alike ? "ok  " : "FAIL")} two steps alike: shows [{box?.SelectedIndex}], wanted [2]");
 
             // A choice still writes, and only a choice does.
             var untouched = !ViewModel.Editor!.HasChanges;
             failed |= !untouched;
             log.WriteLine($"{(untouched ? "ok  " : "FAIL")} looking changed nothing");
             await Pick("stop");
-            var group = Under<RadioButtons>(InspectorPaneControl).First(b => b.ActualHeight > 0);
-            Choices(group)[1].IsChecked = true;
+            Under<ToggleSwitch>(InspectorPaneControl).First(t => t.Name == "StopSwitch" && InView(t)).IsOn = false;
             await Settle();
-            Check("stop, after choosing Skip", fails, 1);
+            CheckFails("stop, after turning it off", "off");
             var wrote = ViewModel.Editor!.HasChanges && ViewModel.Editor!.Flow?.FindNode("stop")?.OnFailure == Core.Model.FailurePolicy.Skip;
             failed |= !wrote;
             log.WriteLine($"{(wrote ? "ok  " : "FAIL")} the choice reached the step");
@@ -129,6 +148,17 @@ public sealed partial class ShellWindow
         if (failed)
             Environment.ExitCode = 1;
         Close();
+    }
+
+    /// <summary>Laid out, and nothing around it is collapsed: a control that was shown once keeps its ActualHeight after it is hidden.</summary>
+    private static bool InView(FrameworkElement element)
+    {
+        for (DependencyObject? at = element; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is UIElement { Visibility: Visibility.Collapsed })
+                return false;
+        }
+        return element.ActualHeight > 0;
     }
 
     /// <summary>The buttons that are really in the window, in the group's order.</summary>

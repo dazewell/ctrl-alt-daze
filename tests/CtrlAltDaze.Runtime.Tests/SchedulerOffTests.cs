@@ -1,5 +1,4 @@
 using CtrlAltDaze.Core.Runs;
-using CtrlAltDaze.Runtime.Scheduling;
 using static CtrlAltDaze.Runtime.Tests.SchedulerTests;
 
 namespace CtrlAltDaze.Runtime.Tests;

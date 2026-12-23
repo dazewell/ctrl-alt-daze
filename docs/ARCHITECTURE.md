@@ -27,7 +27,7 @@ src/CtrlAltDaze.Core/        pure, AOT/trim-safe, no interop: Model/ (Flow, Node
                              EdgeWhen, FailurePolicy, RetryPolicy, Library*), Yaml/ (DTOs, static context,
                              mapper), Validation/, Catalog/ (provider descriptors + ParamSpec), Layout/
                              (layered auto-arrange), Runs/ (outcome + event records)
-src/CtrlAltDaze.Runtime/     FlowRunner, Scheduler, ResourceLocks, RunHistory, ConfigHost, TriggerRouter,
+src/CtrlAltDaze.Runtime/     FlowRunner, ResourceLocks, RunHistory, ConfigHost, TriggerRouter,
                              IStepProvider/StepContext contracts; TimeProvider everywhere
 src/CtrlAltDaze.Providers/   Windows implementations (CsWin32 NativeMethods.txt, [LibraryImport] for
                              undocumented): Audio, Bluetooth, Display, Process, Script, Http, Android,
@@ -155,7 +155,7 @@ listed first under "Earlier saves". Not built: restoring editor.json from the ca
 
 ## Runtime
 
-`Runtime/Scheduling/Scheduler` (pure, D-025): one per run; `Start()` and `Complete(step, StepResult)` return
+`Core/Runs/Scheduler` (pure, D-025; the editor plays flows through it too: `FailureEffect` says what a failure would do, D-191): one per run; `Start()` and `Complete(step, StepResult)` return
 the steps to start next; `IsStopped` tells the runner to cancel what's running; `Outcomes` per node and
 `Result` (`Outcomes.Summarize`). Units are steps outside cards and cards; a card hands out all its members at
 once. Fallbacks (D-065): a fallback unit that would be skipped ends `NotNeeded` (fires `always` like Skipped); a
@@ -487,7 +487,7 @@ selected item, so `ItemInvoked` handles it (`SelectionChanged` doesn't fire). Al
   device picker, lists and maps as lines; M11 from `Suggest`/`Ordered`/`Examples`, D-050: editable ComboBox of
   `SuggestionItem`s, screens checklist `ScreenChoices` sharing `Core/Layout/ScreenMatch` with the provider (D-051),
   key tokens, an "Examples" menu; an editable ComboBox writes its text back on focus, so `WriteParam` drops writes
-  that change nothing), "If it fails" radio buttons whose hover/focus fades what wouldn't run
+  that change nothing), "If … fails" (`FailureEffect` in words) whose hover/focus fades what wouldn't run
   (`Affected`, via `FlowCanvasViewModel.Preview`), timing, "Test this step" (D-040); a card → name + policy; nothing
   → the flow's settings (name, icon, tray folder, line above, shortcuts with the OSD's `HotkeyRecorder`, when
   running, pop-up). The recorder's `Rejected` carries a `HotkeyRejection` (Num Lock off = a pad navigation key that

@@ -88,7 +88,8 @@ public sealed class LineWhenTests : IDisposable
         {
             _canvas.Select(id);
             Assert.Equal(2, _inspector.PolicyIndex);
-            Assert.True(_inspector.OffersDoesntMatter);
+            Assert.True(_inspector.FailureIgnored);
+            Assert.False(_inspector.StopsFlow);
         }
 
         Assert.False(_canvas.HasChanges);
@@ -140,7 +141,7 @@ public sealed class LineWhenTests : IDisposable
         bool Offered(string id)
         {
             _canvas.Select(id);
-            return _inspector.OffersDoesntMatter;
+            return _inspector.FailureIgnored;
         }
 
         Assert.False(Offered("sony"));
@@ -155,8 +156,9 @@ public sealed class LineWhenTests : IDisposable
         Assert.False(_inspector.ManyOffersDoesntMatter);
 
         _canvas.Select("last");
-        _inspector.PolicyIndex = 1;
-        Assert.False(_inspector.OffersDoesntMatter);
+        _inspector.CountAsFailureCommand.Execute(null);
+        Assert.False(_inspector.FailureIgnored);
+        Assert.Null(Step("last").OnFailure);
     }
 
     [Fact]
@@ -174,12 +176,12 @@ public sealed class LineWhenTests : IDisposable
     }
 
     [Fact]
-    public void AnAlwaysLineSwitchesStopToSkip()
+    public void AnAlwaysLineLeavesThePolicyAsItIs()
     {
         _canvas.SetWhen(Line("card", "end"), EdgeWhen.Always);
 
-        Assert.Equal(FailurePolicy.Skip, Step("card").OnFailure);
-        Assert.Equal([FlowCanvasViewModel.AlwaysPolicyNote], _notes);
+        Assert.Null(Step("card").OnFailure);
+        Assert.Empty(_notes);
     }
 
     [Fact]

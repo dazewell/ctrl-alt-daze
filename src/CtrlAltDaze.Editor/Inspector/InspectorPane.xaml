@@ -589,38 +589,28 @@
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                <!-- If it fails (UX §5.4): hover or focus previews what wouldn't run. -->
-                <TextBlock Text="{x:Bind ViewModel.PolicySectionTitle, Mode=OneWay}" Style="{StaticResource InspectorSection}" />
-                <RadioButtons x:Name="PolicyButtons" Loaded="OnRadioButtonsLoaded" Opacity="{x:Bind local:InspectorPane.DimStep(ViewModel.IsStep, ViewModel.PolicyIsSet), Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.PolicyIndex, Mode=TwoWay}" AutomationProperties.Name="{x:Bind ViewModel.PolicySectionTitle, Mode=OneWay}"
-                              IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">
-                    <RadioButton Tag="0" PointerEntered="OnPolicyHover" PointerExited="OnPolicyLeave" GotFocus="OnPolicyHover" LostFocus="OnPolicyLeave"
-                                 AutomationProperties.Name="Stop the flow. If this fails, the whole flow stops.">
-                        <StackPanel>
-                            <TextBlock Text="Stop the flow" />
-                            <TextBlock Text="If this fails, the whole flow stops." Style="{StaticResource SettingsCardDescription}" />
-                        </StackPanel>
-                    </RadioButton>
-                    <RadioButton Tag="1" PointerEntered="OnPolicyHover" PointerExited="OnPolicyLeave" GotFocus="OnPolicyHover" LostFocus="OnPolicyLeave"
-                                 AutomationProperties.Name="Skip what follows. If this fails, the steps after it are skipped. &quot;Failure&quot; and &quot;Always&quot; lines still run, and so do other paths.">
-                        <StackPanel>
-                            <TextBlock Text="Skip what follows" />
-                            <TextBlock Text="If this fails, the steps after it are skipped. &quot;Failure&quot; and &quot;Always&quot; lines still run, and so do other paths." Style="{StaticResource SettingsCardDescription}" />
-                        </StackPanel>
-                    </RadioButton>
-                    <RadioButton Tag="2" PointerEntered="OnPolicyHover" PointerExited="OnPolicyLeave" GotFocus="OnPolicyHover" LostFocus="OnPolicyLeave"
-                                 Visibility="{x:Bind ViewModel.OffersDoesntMatter, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.DoesntMatterName, Mode=OneWay}">
-                        <StackPanel>
-                            <TextBlock Text="It doesn't matter" />
-                            <TextBlock Text="{x:Bind ViewModel.DoesntMatterText, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" />
-                        </StackPanel>
-                    </RadioButton>
-                </RadioButtons>
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-4,0,0" motion:Motion.Animate="True">
+                <!-- If it fails (UX §5.4, D-191): what happens, in the flow's own steps; hover or focus dims what wouldn't run. -->
+                <StackPanel Spacing="8" Background="Transparent" PointerEntered="OnPolicyHover" PointerExited="OnPolicyLeave">
+                    <TextBlock Text="{x:Bind ViewModel.FailTitle, Mode=OneWay}" Style="{StaticResource InspectorSection}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.FailText, Mode=OneWay}" TextWrapping="Wrap" />
+                    <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.ShowsStopSwitch, Mode=OneWay}">
+                        <ToggleSwitch x:Name="StopSwitch" Header="{x:Bind ViewModel.StopSwitchText, Mode=OneWay}" IsOn="{x:Bind ViewModel.StopsFlow, Mode=TwoWay}"
+                                      OnContent="On" OffContent="Off" AutomationProperties.Name="{x:Bind ViewModel.StopSwitchText, Mode=OneWay}"
+                                      AutomationProperties.HelpText="{x:Bind ViewModel.StopSwitchNote, Mode=OneWay}"
+                                      Opacity="{x:Bind local:InspectorPane.DimStep(ViewModel.IsStep, ViewModel.PolicyIsSet), Mode=OneWay}"
+                                      IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" GotFocus="OnPolicyHover" LostFocus="OnPolicyLeave" />
+                        <TextBlock Text="{x:Bind ViewModel.StopSwitchNote, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <HyperlinkButton x:Name="CountAsFailureLink" Content="Count it as a failure" Command="{x:Bind ViewModel.CountAsFailureCommand}"
+                                     IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Visibility="{x:Bind ViewModel.FailureIgnored, Mode=OneWay}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-4,0,0" motion:Motion.Animate="True"
+                            Visibility="{x:Bind ViewModel.ShowsPolicyRow, Mode=OneWay}">
                     <TextBlock Text="Default" Style="{StaticResource SettingsCardDescription}" VerticalAlignment="Center"
                            Visibility="{x:Bind local:InspectorPane.ShowDefault(ViewModel.IsStep, ViewModel.PolicyIsSet), Mode=OneWay}" />
                     <HyperlinkButton Command="{x:Bind ViewModel.ResetPolicyCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ResetPolicyTip, Mode=OneWay}"
                                  Visibility="{x:Bind local:InspectorPane.ShowSet(ViewModel.IsStep, ViewModel.PolicyIsSet), Mode=OneWay}"
-                                 AutomationProperties.Name="Reset If it fails">
+                                 AutomationProperties.Name="Reset Stop the flow if failed">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <FontIcon Glyph="&#xE777;" FontSize="12" />
                         <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
@@ -801,28 +791,15 @@
                     </StackPanel>
                 </StackPanel>
 
-                <TextBlock Text="{x:Bind ViewModel.ManyPolicyTitle, Mode=OneWay}" Style="{StaticResource InspectorSection}" />
-                <RadioButtons Loaded="OnRadioButtonsLoaded" SelectedIndex="{x:Bind ViewModel.ManyPolicyIndex, Mode=TwoWay}" Opacity="{x:Bind local:InspectorPane.DimRow(ViewModel.ManyPolicyView), Mode=OneWay}"
-                              AutomationProperties.Name="{x:Bind ViewModel.ManyPolicyView.Name, Mode=OneWay}">
-                    <RadioButton AutomationProperties.Name="Stop the flow. If this fails, the whole flow stops.">
-                        <StackPanel>
-                            <TextBlock Text="Stop the flow" />
-                            <TextBlock Text="If this fails, the whole flow stops." Style="{StaticResource SettingsCardDescription}" />
-                        </StackPanel>
-                    </RadioButton>
-                    <RadioButton AutomationProperties.Name="Skip what follows. If this fails, the steps after it are skipped. &quot;Failure&quot; and &quot;Always&quot; lines still run, and so do other paths.">
-                        <StackPanel>
-                            <TextBlock Text="Skip what follows" />
-                            <TextBlock Text="If this fails, the steps after it are skipped. &quot;Failure&quot; and &quot;Always&quot; lines still run, and so do other paths." Style="{StaticResource SettingsCardDescription}" />
-                        </StackPanel>
-                    </RadioButton>
-                    <RadioButton Visibility="{x:Bind ViewModel.ManyOffersDoesntMatter, Mode=OneWay}" AutomationProperties.Name="It doesn't matter. If this fails, it counts as done.">
-                        <StackPanel>
-                            <TextBlock Text="It doesn't matter" />
-                            <TextBlock Text="If this fails, it counts as done." Style="{StaticResource SettingsCardDescription}" />
-                        </StackPanel>
-                    </RadioButton>
-                </RadioButtons>
+                <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.ManyShowsPolicy, Mode=OneWay}">
+                <ComboBox Header="{x:Bind ViewModel.ManyPolicyTitle, Mode=OneWay}" HorizontalAlignment="Stretch" PlaceholderText="Mixed"
+                          SelectedIndex="{x:Bind ViewModel.ManyPolicyIndex, Mode=TwoWay}" Opacity="{x:Bind local:InspectorPane.DimRow(ViewModel.ManyPolicyView), Mode=OneWay}"
+                          IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.ManyPolicyView.Name, Mode=OneWay}">
+                    <!-- FailurePolicy's order -->
+                    <ComboBoxItem Content="On" />
+                    <ComboBoxItem Content="Off" />
+                    <ComboBoxItem Content="It doesn't matter" Visibility="{x:Bind ViewModel.ManyOffersDoesntMatter, Mode=OneWay}" />
+                </ComboBox>
                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-4,0,0" motion:Motion.Animate="True">
                         <TextBlock Text="{x:Bind ViewModel.ManyPolicyView.Caption, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" VerticalAlignment="Center"
                                Visibility="{x:Bind ViewModel.ManyPolicyView.ShowCaption, Mode=OneWay}" />
@@ -835,6 +812,7 @@
                         </StackPanel>
                     </HyperlinkButton>
                     </StackPanel>
+                </StackPanel>
 
                 <StackPanel Visibility="{x:Bind ViewModel.ManyHasTiming, Mode=OneWay}" Spacing="8">
                     <TextBlock Text="Timing" Style="{StaticResource InspectorSection}" />

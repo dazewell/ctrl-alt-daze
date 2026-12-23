@@ -28,11 +28,10 @@ public sealed partial class InspectorViewModel
 
     private void LoadSummaries()
     {
-        LoadDoesntMatter();
         StepMoreText = Node switch
         {
             StepNode step => Describe(step, StepSettings.Resolve(step, ProviderCatalog.Find(step.Step), TypeDefault(step.Step))),
-            GroupNode card => PolicyText(card.OnFailure ?? FailurePolicy.Stop, "If it fails"),
+            GroupNode => FailSummary(),
             _ => "",
         };
         FlowMoreText = Flow is { } flow ? Describe(flow) : "";
@@ -45,7 +44,7 @@ public sealed partial class InspectorViewModel
             parts.Add("Only if " + CanvasNodeViewModel.OnlyLabel(step.Step, only));
         if (step.OnlyIf.Count > 0)
             parts.Add((parts.Count > 0 ? "and " : "Only if ") + ConditionsText(step.OnlyIf));
-        parts.Add(PolicyText(settings.OnFailure, PolicySectionTitle));
+        parts.Add(FailSummary());
         parts.Add(settings.RetryFor is { } all ? $"keeps trying for {Seconds(all)}" + (settings.RetryCount > 0 ? $", at most {Times(settings.RetryCount + 1)}" : "")
             : settings.RetryCount == 0 ? "no retries" : "tries again " + Times(settings.RetryCount));
         // A Wait takes as long as it says: a limit is only worth a mention when it has its own (D-171).
@@ -53,9 +52,6 @@ public sealed partial class InspectorViewModel
             parts.Add(Seconds(settings.Timeout));
         return string.Join(" · ", parts);
     }
-
-    private static string PolicyText(FailurePolicy policy, string when) =>
-        $"{when}: {StepDefaultRow.Policy(policy).ToLowerInvariant()}";
 
     private string Describe(Flow flow)
     {

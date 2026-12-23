@@ -104,7 +104,7 @@ public sealed partial class InspectorViewModel
         ResetRetriesTip = $"Use the default ({Times(inherited.RetryCount)})";
         ResetRetryDelayTip = $"Use the default ({Seconds(inherited.RetryDelay)})";
         ResetKeepTryingForTip = $"Use the default ({(inherited.RetryFor is { } usual ? Seconds(usual) : "off")})";
-        ResetPolicyTip = $"Use the default ({StepDefaultRow.Policy(inherited.OnFailure).ToLowerInvariant()})";
+        ResetPolicyTip = $"Use the default ({StepDefaultRow.OnOff(inherited.OnFailure).ToLowerInvariant()})";
 
         var title = descriptor?.Title ?? step.Step;
         DefaultsCaption = typeDefault is { IsEmpty: false } ? $"From the default for {title} steps" : "";
@@ -116,7 +116,7 @@ public sealed partial class InspectorViewModel
             effective.RetryCount == 0 && effective.RetryFor is not null ? "Any number of tries" : effective.RetryCount > 0
                 ? $"Try again {Times(effective.RetryCount)}, wait {Seconds(effective.RetryDelay)} between tries"
                 : "Don't try again",
-            .. effective.OnFailure == FailurePolicy.Ignore ? Array.Empty<string>() : [StepDefaultRow.Policy(effective.OnFailure)],
+            .. ShowsStopSwitch ? [StepDefaultRow.Policy(effective.OnFailure)] : Array.Empty<string>(),
         ];
         if (descriptor?.Conditions.Count > 0 && effective.Only is { } only)
         {
@@ -186,8 +186,8 @@ public sealed partial class InspectorViewModel
             RetryCount = effective.RetryCount,
             RetryFor = effective.RetryFor,
             RetryDelay = effective.TriesAgain ? effective.RetryDelay : _previousDefault?.RetryDelay,
-            // "It doesn't matter" is an older setting that isn't given to more steps (D-185).
-            OnFailure = effective.OnFailure == FailurePolicy.Ignore ? _previousDefault?.OnFailure : effective.OnFailure,
+            // Only what the panel shows: an older "ignore" isn't given to more steps (D-185), nor a value that changes nothing here (D-191).
+            OnFailure = ShowsStopSwitch ? effective.OnFailure : _previousDefault?.OnFailure,
             // "Always" with no condition default is the built-in: no key (B8).
             Only = effective.Only == StepNode.OnlyAlways && _previousDefault?.Only is null ? null : effective.Only,
         });

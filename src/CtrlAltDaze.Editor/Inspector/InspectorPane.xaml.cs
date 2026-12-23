@@ -674,11 +674,7 @@ public sealed partial class InspectorPane : UserControl
             output.Remove();
     }
 
-    private void OnPolicyHover(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is string tag && int.TryParse(tag, out var index))
-            _viewModel?.PreviewPolicy(index);
-    }
+    private void OnPolicyHover(object sender, RoutedEventArgs e) => _viewModel?.PreviewPolicy(_viewModel.PolicyIndex);
 
     private void OnPolicyLeave(object sender, RoutedEventArgs e) => _viewModel?.PreviewPolicy(null);
 

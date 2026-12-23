@@ -2,7 +2,6 @@ using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Core.Runs;
 using CtrlAltDaze.Core.Validation;
 using CtrlAltDaze.Core.Yaml;
-using CtrlAltDaze.Runtime.Scheduling;
 
 namespace CtrlAltDaze.Runtime.Tests;
 

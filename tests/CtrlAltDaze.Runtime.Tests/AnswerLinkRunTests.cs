@@ -4,7 +4,6 @@ using CtrlAltDaze.Core.Yaml;
 using CtrlAltDaze.Runtime.Control;
 using CtrlAltDaze.Runtime.Menus;
 using CtrlAltDaze.Runtime.Providers;
-using CtrlAltDaze.Runtime.Scheduling;
 using static CtrlAltDaze.Runtime.Tests.FlowRunnerTests;
 
 namespace CtrlAltDaze.Runtime.Tests;

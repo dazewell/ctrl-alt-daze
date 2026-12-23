@@ -38,7 +38,7 @@ public sealed partial class InspectorViewModel
 
     /// <summary>A check step (<c>area.check</c>): it fails when the answer isn't what the user chose.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PolicySectionTitle), nameof(FallbackText), nameof(FallbackTip))]
+    [NotifyPropertyChangedFor(nameof(PolicySectionTitle), nameof(StopSwitchText), nameof(FallbackText), nameof(FallbackTip))]
     public partial bool IsCheck { get; private set; }
 
     /// <summary>"If it isn't" for a check, else "If it fails".</summary>

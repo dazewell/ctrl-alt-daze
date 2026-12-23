@@ -1,4 +1,4 @@
-# Opens the built editor on a scratch copy of samples/choices.yaml and checks that the panel's radio choices show what
+# Opens the built editor on a scratch copy of samples/choices.yaml and checks that the panel's choices show what
 # the file says (X-023). The window shows for about half a minute; nothing touches the user's config or devices.
 #   pwsh scripts/tests/editor-choices.ps1            after a Release build
 param([string]$Configuration = 'Release')

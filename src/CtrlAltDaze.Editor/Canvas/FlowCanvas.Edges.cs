@@ -25,17 +25,17 @@ namespace CtrlAltDaze.Editor.Canvas;
 public sealed partial class FlowCanvas
 {
     /// <summary>One set of edge paths: one per style, whatever the edge count (D-037).</summary>
-    private sealed record EdgePaths(Shape Normal, Shape MayFail, Shape Always, Shape IfFails, Shape Selected,
+    private sealed record EdgePaths(Shape Normal, Shape Always, Shape IfFails, Shape Selected,
         Shape NormalArrows, Shape IfFailsArrows, Shape SelectedArrows)
     {
-        public IEnumerable<Shape> All => [Normal, MayFail, Always, IfFails, Selected, NormalArrows, IfFailsArrows, SelectedArrows];
+        public IEnumerable<Shape> All => [Normal, Always, IfFails, Selected, NormalArrows, IfFailsArrows, SelectedArrows];
     }
 
     private EdgePaths? _staticPaths, _livePaths;
 
-    private EdgePaths StaticPaths => _staticPaths ??= new(NormalEdges, MayFailEdges, AlwaysEdges, IfFailsEdges, SelectedEdges, NormalArrows, IfFailsArrows, SelectedArrows);
+    private EdgePaths StaticPaths => _staticPaths ??= new(NormalEdges, AlwaysEdges, IfFailsEdges, SelectedEdges, NormalArrows, IfFailsArrows, SelectedArrows);
 
-    private EdgePaths LivePaths => _livePaths ??= new(LiveNormalEdges, LiveMayFailEdges, LiveAlwaysEdges, LiveIfFailsEdges, LiveSelectedEdges, LiveNormalArrows, LiveIfFailsArrows, LiveSelectedArrows);
+    private EdgePaths LivePaths => _livePaths ??= new(LiveNormalEdges, LiveAlwaysEdges, LiveIfFailsEdges, LiveSelectedEdges, LiveNormalArrows, LiveIfFailsArrows, LiveSelectedArrows);
 
     /// <summary>
     /// Every edge into the static set; during a live drag only the lines that don't touch the moved steps, from the
@@ -124,7 +124,6 @@ public sealed partial class FlowCanvas
             var accent = edge.IsSelected || edge.IsHovered || edge.IsLit;
             var path = accent ? paths.Selected : edge.Style switch
             {
-                EdgeStyle.IntoMayFail => paths.MayFail,
                 EdgeStyle.IfFails => paths.IfFails,
                 EdgeStyle.Always => paths.Always,
                 _ => paths.Normal,
