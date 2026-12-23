@@ -275,7 +275,7 @@ public sealed class FlowRunner
     }
 
     /// <summary>One try of a call that waits.</summary>
-    private readonly record struct CallTry(string? Error, CalledRun? Called, bool Quiet);
+    private readonly record struct CallTry(string? Error, CalledRun? Called, bool Quiet, bool TimedOut = false);
 
     /// <summary>Tries whose start Runs marks; a step that kept trying for hours must not fill the history.</summary>
     private const int MaxShownRetries = 50;
@@ -422,7 +422,7 @@ public sealed class FlowRunner
                     { ParentRunId = scope.ParentRunId, ParentNodeId = scope.ParentNodeId });
             if (each is not null)
             {
-                (error, var last, quiet) = await RunItemsAsync(each, scope, flow, node, budget, values, library, flowToken).ConfigureAwait(false);
+                (error, var last, quiet, _) = await RunItemsAsync(each, scope, flow, node, budget, values, library, flowToken).ConfigureAwait(false);
                 called = last ?? called;
                 summary = each.Summary;
                 if (quiet)
@@ -460,7 +460,9 @@ public sealed class FlowRunner
                     }
                     var call = await CallAsync(scope, flow, node, ConfigValidator.CalledFlow(node) ?? "", FlowInputs.Given(node), budget.ForOne, flowToken,
                         values, library).ConfigureAwait(false);
-                    (error, called, quiet) = (call.Error, call.Called ?? called, call.Quiet);
+                    if (round > 1)
+                        lastError = error ?? lastError;
+                    (error, called, quiet, timedOut) = (call.Error, call.Called ?? called, call.Quiet, call.TimedOut);
                     if (quiet)
                         return Done(StepResult.Cancelled, attempt, null);
                     if ((error is null) == repeat.UntilWorks || round >= repeat.Rounds || flowToken.IsCancellationRequested)
@@ -762,7 +764,7 @@ public sealed class FlowRunner
             FlowOutcome.Failed => new($"{flow.Name} didn't finish: {FirstFailure(flow, result.Nodes)}", called, false),
             _ when result.Stopped => new(null, called, false), // the called flow ended itself on purpose (T24.1): this step is done
             _ when flowToken.IsCancellationRequested => new("Cancelled.", called, false),
-            _ when timeoutCancel.IsCancellationRequested => new($"{flow.Name} didn't finish in {Duration.Format(timeout)}.", called, false),
+            _ when timeoutCancel.IsCancellationRequested => new($"{flow.Name} didn't finish in {Duration.Format(timeout)}.", called, false, TimedOut: true),
             _ => new(null, called, true), // ended quietly from inside (a menu with nothing picked, D-054)
         };
     }
@@ -859,7 +861,8 @@ public sealed class FlowRunner
             called = call.Called ?? called;
             if (call.Quiet)
                 return new(null, called, true);
-            (item.Worked, item.Error, item.Called) = (call.Error is null, call.Error, call.Called);
+            var cut = call.TimedOut && budget.Left <= TimeSpan.Zero; // says less than why it failed before
+            (item.Worked, item.Error, item.Called) = (call.Error is null, cut ? item.Error ?? call.Error : call.Error, call.Called);
             if (!item.Worked)
                 failed ??= call.Called;
             if (each.StopAt == (item.Worked ? FlowEach.AtSuccess : FlowEach.AtFailure))

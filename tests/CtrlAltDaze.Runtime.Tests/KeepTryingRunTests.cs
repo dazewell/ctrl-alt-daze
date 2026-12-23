@@ -145,6 +145,19 @@ public sealed class KeepTryingRunTests : IDisposable
         Assert.InRange(a.Duration, TimeSpan.FromSeconds(18), TimeSpan.FromSeconds(25));
     }
 
+    [Theory]
+    [InlineData("flow: g")]
+    [InlineData("flow: g, repeat: 10")]
+    [InlineData("flow: g, forEach: x")]
+    public async Task ACalledFlowThatIsCutShortKeepsTheReasonBefore(string call)
+    {
+        _phone = n => n == 1 ? "down" : "hangs";
+        var a = await Run($"step: flow.run, with: {{ {call} }}, retry: {{ for: 20s }}",
+            "  g:\n    nodes:\n      - { id: b, step: android.connect, timeout: 5m }\n");
+        Assert.StartsWith("Kept trying for 20s: ", a.Error, StringComparison.Ordinal);
+        Assert.Contains("The phone is off", a.Error, StringComparison.Ordinal);
+    }
+
     private sealed class Starter(Configuration config) : IFlowStarter
     {
         public CalledFlow Resolve(string flowId) => new(config.Flows.Single(f => f.Id == flowId), Library.Empty, flowId, null);
