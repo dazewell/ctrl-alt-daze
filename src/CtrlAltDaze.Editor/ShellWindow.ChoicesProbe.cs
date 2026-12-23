@@ -41,8 +41,8 @@ public sealed partial class ShellWindow
         // "If it fails" (D-191): the switch in view, and on or off; else the link of a step that ignores its failure.
         void CheckFails(string what, string want)
         {
-            var switches = Under<ToggleSwitch>(InspectorPaneControl).Where(t => t is { Name: "StopSwitch", ActualHeight: > 0 }).ToList();
-            var links = Under<HyperlinkButton>(InspectorPaneControl).Count(l => l is { Name: "CountAsFailureLink", ActualHeight: > 0 });
+            var switches = Under<ToggleSwitch>(InspectorPaneControl).Where(t => t.Name == "StopSwitch" && InView(t)).ToList();
+            var links = Under<HyperlinkButton>(InspectorPaneControl).Count(l => l.Name == "CountAsFailureLink" && InView(l));
             var shown = (switches.Count, links) switch
             {
                 (1, 0) => switches[0].IsOn ? "on" : "off",
@@ -120,7 +120,7 @@ public sealed partial class ShellWindow
             // Several steps: mixed shows none, the same setting shows it.
             ViewModel.Editor!.SelectOnly(["anyway", "long"]);
             await Settle();
-            var box = Under<ComboBox>(InspectorPaneControl).FirstOrDefault(b => b.ActualHeight > 0
+            var box = Under<ComboBox>(InspectorPaneControl).FirstOrDefault(b => InView(b)
                 && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b) == panel.ManyPolicyView.Name);
             var alike = box?.SelectedIndex == 2;
             failed |= !alike;
@@ -131,7 +131,7 @@ public sealed partial class ShellWindow
             failed |= !untouched;
             log.WriteLine($"{(untouched ? "ok  " : "FAIL")} looking changed nothing");
             await Pick("stop");
-            Under<ToggleSwitch>(InspectorPaneControl).First(t => t is { Name: "StopSwitch", ActualHeight: > 0 }).IsOn = false;
+            Under<ToggleSwitch>(InspectorPaneControl).First(t => t.Name == "StopSwitch" && InView(t)).IsOn = false;
             await Settle();
             CheckFails("stop, after turning it off", "off");
             var wrote = ViewModel.Editor!.HasChanges && ViewModel.Editor!.Flow?.FindNode("stop")?.OnFailure == Core.Model.FailurePolicy.Skip;
@@ -148,6 +148,17 @@ public sealed partial class ShellWindow
         if (failed)
             Environment.ExitCode = 1;
         Close();
+    }
+
+    /// <summary>Laid out, and nothing around it is collapsed: a control that was shown once keeps its ActualHeight after it is hidden.</summary>
+    private static bool InView(FrameworkElement element)
+    {
+        for (DependencyObject? at = element; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is UIElement { Visibility: Visibility.Collapsed })
+                return false;
+        }
+        return element.ActualHeight > 0;
     }
 
     /// <summary>The buttons that are really in the window, in the group's order.</summary>
