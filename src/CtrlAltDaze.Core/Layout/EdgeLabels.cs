@@ -32,6 +32,33 @@ public static class EdgeLabels
     }
 
     /// <summary>
+    /// Where a line's label goes: its middle, but on a lane that runs down beside <paramref name="steps"/> the gap
+    /// between two of them nearest to that middle, since beside a step there is no room for words (D-189).
+    /// </summary>
+    public static Point Spot(EdgeCurve curve, IEnumerable<Rect> steps)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        var middle = curve.Midpoint;
+        if (curve.Lane is not { } x || !curve.LaneIsX)
+            return middle;
+        double lo = Math.Min(curve.Control1.Y, curve.Control2.Y), hi = Math.Max(curve.Control1.Y, curve.Control2.Y);
+        const double reach = MaxWidth / 2 + Clearance;
+        var beside = steps.Where(r => r.X < x + reach && r.Right > x - reach).OrderBy(r => r.Y).ToList();
+        if (!beside.Any(r => r.Y < middle.Y + Height / 2 && r.Bottom > middle.Y - Height / 2))
+            return middle;
+        var best = middle;
+        var bottom = double.NegativeInfinity;
+        foreach (var r in beside)
+        {
+            var y = Math.Clamp((bottom + r.Y) / 2, lo, hi);
+            if (y - Height / 2 >= bottom && y + Height / 2 <= r.Y && (best == middle || Math.Abs(y - middle.Y) < Math.Abs(best.Y - middle.Y)))
+                best = new Point(x, y);
+            bottom = Math.Max(bottom, r.Bottom);
+        }
+        return best;
+    }
+
+    /// <summary>
     /// How wide a label centred on <paramref name="at"/> may be without running over a step beside it or into the next
     /// label on its height (<paramref name="others"/>: the other labels' centres).
     /// </summary>

@@ -238,6 +238,7 @@ public sealed class AnswerLinksEditorTests : IDisposable
     [Fact]
     public void TheWordsOnALineFitBetweenTheSteps()
     {
+        _canvas.Arrange(LayoutShape.LeftToRight);
         _canvas.MeasureChip = text => text == AnswerWords.Other ? 130 : 60;
 
         var (ask, timer) = (_canvas.Find("ask")!, _canvas.Find("timer")!);
@@ -249,6 +250,7 @@ public sealed class AnswerLinksEditorTests : IDisposable
     [Fact]
     public void AStepMovedCloserCutsTheWords()
     {
+        _canvas.Arrange(LayoutShape.LeftToRight);
         _canvas.MeasureChip = _ => 130;
         _canvas.MoveBy(["timer"], -80, 0);
 

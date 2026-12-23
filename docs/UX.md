@@ -85,8 +85,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   "Turn <flow> on/off"; at the minimum width the inspector is 240 wide and the card's shortcut/step text trims at 150 so the last-run text stays.
 
 ## 5.2 Canvas interaction
-- **Layout is automatic until a step is placed by hand** (D-020, D-115): left→right columns (one per layer), gaps 64
-  between columns, 16 between rows; a drag to empty canvas places by hand ("Arrange and drag anywhere" below). No
+- **Layout is automatic until a step is placed by hand** (D-020, D-115): rows top to bottom (one per layer, D-189), or in
+  Left to right columns with gaps 64 between columns, 16 between rows; a drag to empty canvas places by hand ("Arrange and drag anywhere" below). No
   coordinates in YAML.
 - **Direct manipulation** (D-119, D-120; M21, not built yet): what you see while dragging is what you get. Dragged
   steps, their ports, lines, chips and arrowheads move together every frame, snapped to the 8-DIP grid, so the drop
@@ -122,14 +122,14 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   Right-drag pans over pills and edges too, without selecting them; a right click that doesn't leave the system drag
   rectangle still opens the menu (D-069).
 - Empty state: centred glyph, title, line, "Add a step" button.
-- Keyboard: canvas is one tab stop with roving focus; Right/Left = next/previous step, Up/Down = same column;
+- Keyboard: canvas is one tab stop with roving focus; arrows = the nearest step that way (Left to right: Right/Left = next/previous step, Up/Down = same column);
   Enter → inspector; F2 rename; Alt+Up/Down reorder; Alt+Right into the adjacent card; Ctrl+L "Runs after…"
   checklist (cycle-making choices disabled with the reason).
 - Screen readers: **Outline view** (TreeView in run order; card = branch) is the accessible equivalent; item
   name e.g. "Set default output, Technics. Audio. Waits for Connect Technics. Failure ignored."; its context menu has
   every canvas command; each row has a second line "Waits for … · Failure ignored · Needs fixing" (F-019); live region announces run results (≤ 1/s); canvas exposes the same names.
 
-- Long simple chains (more than 5 boxes, no forks or joins) wrap onto new rows like text; forks, joins and
+- Left to right only: long simple chains (more than 5 boxes, no forks or joins) wrap onto new rows like text; forks, joins and
   side-by-side branches keep their own columns (D-060). Whatever follows a wrapped chain starts on a new line
   under it, at its left edge, joined like the wrapped rows (D-066).
 - **Layout** (M13, replaces Tidy up, D-067): a CommandBar flyout, per flow on this PC, applied at once (not a flow
@@ -139,7 +139,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   Radio items show the current choice; strings #63. Untangle off shows its reason where a shortcut would sit (a
   disabled item has no tooltip). Reset layout is off while the flow has the default layout. After a pick the canvas
   has focus, so Ctrl+Z undoes Untangle.
-- **Arrange and drag anywhere** (D-115): Layout › Arrange › Left to right / Top to bottom / Tree / Circle lays every
+- **Arrange and drag anywhere** (D-115): Layout › Arrange › Left to right / Top to bottom (the default, D-189) / Tree / Circle lays every
   step out afresh. Dragging a step, card or the selection to empty canvas leaves it there (8-DIP grid); the other steps
   stay put. While steps are placed by hand no shape is ticked, "Arrange again" lays them out in the shape, and Wrap,
   Spacing, Line up and Untangle show "Placed by hand". Moves, Arrange and Reset layout undo with Ctrl+Z.

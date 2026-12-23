@@ -272,7 +272,7 @@ public sealed class CanvasPlacementTests : IDisposable
         var moved = At("bt");
         var id = _canvas.AddStep("wait", ["note"]);
         Assert.NotNull(_canvas.Find(id!));
-        Assert.True(Node(id!).X > Node("note").X); // beside the step it runs after
+        Assert.True(Node(id!).Y > Node("note").Y); // under the step it runs after
 
         _canvas.Undo(); // the new step goes
         Assert.Null(_canvas.Find(id!));
@@ -298,14 +298,14 @@ public sealed class CanvasPlacementTests : IDisposable
 
         _canvas.Undo();
         Assert.Equal(placed, Everything());
-        Assert.Equal(LayoutShape.LeftToRight, _canvas.LayoutOptions.Shape);
+        Assert.Equal(LayoutShape.TopToBottom, _canvas.LayoutOptions.Shape);
     }
 
     [Fact]
-    public void ArrangeLeftToRightStoresNothing()
+    public void ArrangeTopToBottomStoresNothing()
     {
         _canvas.Arrange(LayoutShape.Circle);
-        _canvas.Arrange(LayoutShape.LeftToRight);
+        _canvas.Arrange(LayoutShape.TopToBottom);
 
         Assert.True(_canvas.LayoutChoices.IsDefault);
         Assert.Empty(_store.Settings.Flows);

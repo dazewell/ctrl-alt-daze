@@ -1012,3 +1012,4 @@ the final v1 release with the breaking-release marking (M30) is out.** Reviews: 
 - [x] T31.7 (D-185, branch `claude/project-thread-dol2zj`) When a line runs is set on the line; "Run the next steps anyway" leaves the step panel. Not seen on a real screen yet.
 - [x] T31.8 (D-186, branch `claude/project-thread-szamx9`) Wait lasts for a time or until conditions hold, up to a limit. Not seen on a real screen yet.
 - [x] T31.9 (D-187, branch `claude/project-thread-szamx9`) Android steps check that a connected device answers, and reconnect it if not. Not tried on a real phone yet.
+- [x] T31.11 (D-189, branch `claude/project-thread-vykygc`) Top to bottom is the default layout; flows arranged by hand for left to right keep it.

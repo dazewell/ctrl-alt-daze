@@ -317,13 +317,17 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// The camera that shows the whole flow, never above 100 %, centred (D-074); still too big at the smallest zoom, it
-    /// shows where the flow starts.
+    /// shows where the flow starts. Where that would just hide the steps' second lines (<see cref="DetailZoom"/>), the
+    /// margin round the steps gives way first (D-189).
     /// </summary>
     public Camera FitView(double viewportWidth, double viewportHeight)
     {
         if (viewportWidth <= 0 || viewportHeight <= 0 || ExtentWidth <= 0 || ExtentHeight <= 0)
             return Camera.Identity;
         var zoom = Math.Clamp(Math.Min(viewportWidth / ExtentWidth, viewportHeight / ExtentHeight), MinZoom, 1);
+        const double spare = 32; // of the layout's 48
+        if (zoom < DetailZoom && (ExtentWidth - 2 * spare) * DetailZoom <= viewportWidth && (ExtentHeight - 2 * spare) * DetailZoom <= viewportHeight)
+            return Camera.Fit(DetailZoom, ExtentWidth, ExtentHeight, viewportWidth, viewportHeight, spare);
         return Camera.Fit(zoom, ExtentWidth, ExtentHeight, viewportWidth, viewportHeight);
     }
 
@@ -615,7 +619,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     public static Point InPort(CanvasNodeViewModel node) => new(node.X, node.Y + node.Height / 2);
 
     /// <summary>The vertical shapes (top to bottom, tree) put the output port under a step and the input port on top (D-115).</summary>
-    public bool PortsVertical => LayoutChoices.Shape is LayoutShape.TopToBottom or LayoutShape.Tree;
+    public bool PortsVertical => LayoutOptions.Shape is LayoutShape.TopToBottom or LayoutShape.Tree;
 
     public PortSide OutSide => PortsVertical ? PortSide.Bottom : PortSide.Right;
 
@@ -1010,8 +1014,8 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     public void Arrange(LayoutShape shape)
     {
         var choices = LayoutChoices;
-        if ((choices.Shape ?? LayoutShape.LeftToRight) != shape || choices.IsPlacedByHand)
-            ChangeView(v => (v.Shape, v.Placed) = (shape == LayoutShape.LeftToRight ? null : shape, null), undoable: true);
+        if ((choices.Shape ?? LayoutOptions.DefaultShape) != shape || choices.IsPlacedByHand)
+            ChangeView(v => (v.Shape, v.Placed) = (shape == LayoutOptions.DefaultShape ? null : shape, null), undoable: true);
         Rearranged?.Invoke(this, EventArgs.Empty);
     }
 

@@ -14,6 +14,7 @@ public class EdgeLabelsTests
 
     private static LayoutOptions Labels(params (string From, string To, double Width)[] labels) => LayoutOptions.Default with
     {
+        Shape = LayoutShape.LeftToRight,
         LabelWidth = (from, to, _) => labels.FirstOrDefault(l => l.From == from && l.To == to).Width,
     };
 
@@ -54,6 +55,27 @@ public class EdgeLabelsTests
         var arrangement = FlowPlacement.Arrange(FlowOf(Step("ask"), Step("a", "ask")), _ => Pill, Labels(("ask", "a", 120)) with { Placed = placed });
 
         Assert.Equal(160, GapBetween(arrangement, "ask", "a"));
+    }
+
+    /// <summary>Seen on ZenBoo (D-189): top to bottom, the line round a step had its words cut to "Wh…" beside that step.</summary>
+    [Theory]
+    [InlineData(LayoutLines.Curved)]
+    [InlineData(LayoutLines.RightAngles)]
+    public void TheLabelOfALineRoundAStepSitsInTheGapBetweenTheRows(LayoutLines lines)
+    {
+        var flow = FlowOf(Step("check"), Step("connect", "check"), Step("tell", "connect", "check"));
+        var arrangement = FlowPlacement.Arrange(flow, _ => Pill, LayoutOptions.Default with { Lines = lines });
+        var steps = arrangement.Boxes.Select(b => b.Bounds).ToList();
+        var round = EdgeCurve.For(arrangement.Edges.Single(e => e is { From: "check", To: "tell" }), lines);
+        Assert.NotNull(round.Lane);
+
+        var spot = EdgeLabels.Spot(round, steps);
+
+        Assert.Equal(round.Lane, spot.X);
+        Assert.All(steps, r => Assert.True(spot.Y + 10 <= r.Y || spot.Y - 10 >= r.Bottom));
+        Assert.Equal(EdgeLabels.MaxWidth, EdgeLabels.Fit(spot, steps, []));
+        var direct = EdgeCurve.For(arrangement.Edges.Single(e => e is { From: "check", To: "connect" }), lines);
+        Assert.Equal(direct.Midpoint, EdgeLabels.Spot(direct, steps)); // other lines keep theirs in the middle
     }
 
     [Fact]

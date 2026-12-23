@@ -403,7 +403,15 @@ public sealed partial class CanvasScene
         : Drag?.StaticCurve(from, to) ?? FindEdge(from, to)?.Curve ?? default;
 
     /// <summary>How wide the chip of a line drawn with <paramref name="curve"/> may be where the boxes are shown now (D-184).</summary>
-    public double ChipRoom(string from, string to, EdgeCurve curve) => EdgeLabels.Fit(curve.Midpoint,
-        _items.Where(i => i.HasPorts).Select(i => ShownBounds(i.Id)),
-        _edges.Where(e => e.Chip is not null && (e.From != from || e.To != to)).Select(e => ShownCurve(e.From, e.To).Midpoint));
+    public double ChipRoom(string from, string to, EdgeCurve curve)
+    {
+        var steps = ShownSteps();
+        return EdgeLabels.Fit(EdgeLabels.Spot(curve, steps), steps,
+            _edges.Where(e => e.Chip is not null && (e.From != from || e.To != to)).Select(e => EdgeLabels.Spot(ShownCurve(e.From, e.To), steps)));
+    }
+
+    /// <summary>The centre of the chip of a line drawn with <paramref name="curve"/> where the boxes are shown now.</summary>
+    public Point ChipSpot(EdgeCurve curve) => EdgeLabels.Spot(curve, ShownSteps());
+
+    private List<Rect> ShownSteps() => [.. _items.Where(i => i.HasPorts).Select(i => ShownBounds(i.Id))];
 }
