@@ -250,6 +250,8 @@ public sealed partial class ShellWindow : Window
         Activated -= OnFirstActivated;
         if (Program.MemoryProbe is var (flowId, log))
             _ = RunMemoryProbeAsync(flowId, log);
+        if (Program.ChoicesProbe is { } choicesLog)
+            _ = RunChoicesProbeAsync(choicesLog);
         _ = ViewModel.Flows.RefreshRunsAsync();
         _ = ViewModel.Settings.RefreshAutostartAsync();
         if (Program.ShowAbout)

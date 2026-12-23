@@ -145,7 +145,9 @@ public sealed partial class InspectorPane : UserControl
 
     /// <summary>
     /// RadioButtons lays its items out uniform to the largest, so a one-line choice beside a three-line one gets a
-    /// three-line row (a gap under it): its repeater stacks them at their own heights instead.
+    /// three-line row (a gap under it): its repeater stacks them at their own heights instead. RadioButtons also checks
+    /// the button of SelectedIndex only when the index changes: behind a closed More there is no button yet, so each
+    /// one is checked when it is made (X-023).
     /// </summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "XAML wires it on the instance")]
     private void OnRadioButtonsLoaded(object sender, RoutedEventArgs e)
@@ -155,23 +157,33 @@ public sealed partial class InspectorPane : UserControl
         // Loaded comes while the step section is still collapsed, before any template: apply it now, and try again
         // when it is first laid out.
         buttons.ApplyTemplate();
-        if (!StackItems(buttons))
+        if (!SetUp(buttons))
             buttons.SizeChanged += OnRadioButtonsSized;
     }
 
     private void OnRadioButtonsSized(object sender, SizeChangedEventArgs e)
     {
-        if (StackItems((DependencyObject)sender))
+        if (SetUp((Control)sender))
             ((FrameworkElement)sender).SizeChanged -= OnRadioButtonsSized;
     }
 
-    private static bool StackItems(DependencyObject buttons)
+    private static bool SetUp(Control control)
     {
-        if (FindRepeater(buttons) is not { } repeater)
+        if (control is not RadioButtons buttons || FindRepeater(buttons) is not { } repeater)
             return false;
-        if (repeater.Layout is not StackLayout)
-            repeater.Layout = new StackLayout();
+        if (repeater.Layout is StackedLayout)
+            return true;
+        repeater.ElementPrepared += (_, args) => ShowChoice(buttons, args.Element, args.Index);
+        repeater.Layout = new StackedLayout();
+        for (var i = 0; i < buttons.Items.Count; i++)
+            ShowChoice(buttons, repeater.TryGetElement(i), i);
         return true;
+    }
+
+    private static void ShowChoice(RadioButtons buttons, UIElement? element, int index)
+    {
+        if (index == buttons.SelectedIndex && element is RadioButton { IsChecked: not true } button)
+            button.IsChecked = true;
     }
 
     private static ItemsRepeater? FindRepeater(DependencyObject parent)
