@@ -74,20 +74,20 @@ public static partial class ConfigValidator
     }
 
     /// <summary>
-    /// "Only if" of a step, an event and a flow (T25.1, D-150, D-175): each entry must be a check step
+    /// "Only if" of a step, an event and a flow (T25.1, D-150, D-175), and what a Wait waits for (D-186): each entry must be a check step
     /// (<see cref="ProviderCatalog.Checks"/>). The checks are validated by every step rule above, in stand-in flows: a step's where the
     /// step is (<see cref="FlowChecks.Expand"/>), so they may read what it may; an event's and a flow's as a flow of their own with the
-    /// flow's inputs (that is how the guard runs them). The problems move to <c>….onlyIf.&lt;check&gt;</c>. A problem there is a flow
+    /// flow's inputs (that is how the guard runs them). The problems move to <c>….onlyIf.&lt;check&gt;</c> (<c>until</c>). A problem there is a flow
     /// error, as for a step: a broken guard must not let anything run unguarded.
     /// </summary>
     private static void CheckOnlyIf(Configuration config, IReadOnlyList<ProviderDescriptor> catalog, Func<string, bool>? folderExists, List<Problem> problems)
     {
-        void Shape(Flow flow, ValueList<StepNode> checks, string path)
+        void Shape(Flow flow, ValueList<StepNode> checks, string path, string takes = "\"Only if\" takes")
         {
             if (checks.Count > FlowChecks.Max)
                 problems.Add(new(Severity.Error, path, $"At most {FlowChecks.Max} conditions.", flow.Id));
             foreach (var check in checks.Where(c => !ProviderCatalog.Checks.Contains(c.Step) && catalog.Any(d => d.Id == c.Step)))
-                problems.Add(new(Severity.Error, $"{path}.{check.Id}.step", $"\"Only if\" takes checks only; {catalog.First(d => d.Id == check.Step).Title} changes something.", flow.Id));
+                problems.Add(new(Severity.Error, $"{path}.{check.Id}.step", $"{takes} checks only; {catalog.First(d => d.Id == check.Step).Title} changes something.", flow.Id));
         }
         // Validates stand-ins (one per flow at most) and moves what is wrong in their checks to where they are written.
         void Move(IEnumerable<Flow> standIns, Func<Flow, string, string?> pathOf)
@@ -96,7 +96,7 @@ public static partial class ConfigValidator
             if (flows.Count == 0)
                 return;
             // The other flows stay, for a call's outputs, without conditions of their own.
-            var all = config.Flows.Select(f => flows.GetValueOrDefault(f.Id) ?? f with { OnlyIf = [], Triggers = [], Nodes = FlowChecks.Expand(f) == f ? f.Nodes : [.. f.Nodes.Select(n => n is StepNode s ? s with { OnlyIf = [] } : n)] });
+            var all = config.Flows.Select(f => flows.GetValueOrDefault(f.Id) ?? FlowChecks.Bare(f) with { OnlyIf = [], Triggers = [] });
             foreach (var problem in Validate(config with { Flows = [.. all] }, catalog: catalog, folderExists: folderExists))
             {
                 if (problem.FlowId is not { } id || !flows.TryGetValue(id, out var flow))
@@ -112,13 +112,21 @@ public static partial class ConfigValidator
         {
             Shape(flow, flow.OnlyIf, $"flows.{flow.Id}.onlyIf");
             foreach (var step in flow.Nodes.OfType<StepNode>())
+            {
                 Shape(flow, step.OnlyIf, $"flows.{flow.Id}.nodes.{step.Id}.onlyIf");
+                var until = $"flows.{flow.Id}.nodes.{step.Id}.until";
+                Shape(flow, step.Until, until, "A Wait takes");
+                if (WaitUntil.IsOn(step) && step.Until.Count == 0)
+                    problems.Add(new(Severity.Error, until, "Add a condition to wait for.", flow.Id));
+                else if (!WaitUntil.IsOn(step) && step.Until.Count > 0)
+                    problems.Add(new(Severity.Error, until, $"Only a {ProviderCatalog.WaitId} step with \"{WaitUntil.ModeParam}: {WaitUntil.Until}\" has something to wait for.", flow.Id));
+            }
             for (var i = 0; i < flow.Triggers.Count; i++)
                 Shape(flow, flow.Triggers[i].OnlyIf, $"flows.{flow.Id}.triggers[{i}].onlyIf");
         }
         Move(config.Flows.Where(f => f.OnlyIf.Count > 0).DistinctBy(f => f.Id).Select(GuardFlow), (_, rest) => "onlyIf." + rest);
         Move(config.Flows.Where(f => FlowChecks.Expand(f) != f).DistinctBy(f => f.Id).Select(f => FlowChecks.Expand(f) with { OnlyIf = [], Triggers = [] }),
-            (_, rest) => FlowChecks.Split(rest) is { } at ? $"nodes.{at.Step}.onlyIf.{at.Check}" : null);
+            (_, rest) => FlowChecks.Split(rest) is { } at ? $"nodes.{at.Step}.{at.List}.{at.Check}" : null);
         // Every event's checks in one stand-in per flow: "0/if/if1" is the first event's first check.
         Move(config.Flows.Where(f => f.Triggers.Any(t => t.OnlyIf.Count > 0)).DistinctBy(f => f.Id).Select(f => GuardFlow(f with
         {
@@ -268,14 +276,13 @@ public static partial class ConfigValidator
             {
                 // Without a limit of its own a wait lasts as long as it says (D-171), up to a day.
                 var limit = step.Timeout ?? (defaults.TryGetValue(step.Step, out var typed) ? typed.Timeout : null);
-                if (step.With.TryGetValue("duration", out var value) && value is ScalarParam { Text: var text }
-                    && Duration.TryParse(text, out var duration))
+                if (WaitUntil.Length(step) is { } duration)
                 {
                     if (duration >= limit)
                         problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.timeout",
                             "The step's time limit must be longer than the wait, or it ends the wait early.", flow.Id));
                     else if (duration > MaxDuration)
-                        problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.with.duration", "A wait is at most 24 hours.", flow.Id));
+                        problems.Add(new(Severity.Error, $"flows.{flow.Id}.nodes.{step.Id}.with.{WaitUntil.LengthParam(step)}", "A wait is at most 24 hours.", flow.Id));
                 }
             }
         }
@@ -1114,7 +1121,7 @@ public static partial class ConfigValidator
                 else
                     Error($"{path}.with.{name}", $"{descriptor.Title} has no setting \"{name}\" ({Names(descriptor)}).");
             }
-            foreach (var spec in descriptor.Params.Where(p => p.Required && !step.With.ContainsKey(p.Name)))
+            foreach (var spec in descriptor.Params.Where(p => p.Required && !step.With.ContainsKey(p.Name) && descriptor.Shows(p, step.With)))
                 Error(path + ".with", $"{spec.Title} is missing.");
         }
 

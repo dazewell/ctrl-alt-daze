@@ -59,7 +59,8 @@ locks, idempotency check ("already in state → no-op"), and an optional enumera
   one device picker per input; the Runs page expands a call into the called flow's steps · M12: `menu.show` — a
   no-focus menu of flows over every window (list or grid, normal or large), keyboard/mouse, and an Xbox pad while it is open; picking launches the flow, or with "wait" runs it nested (D-054, D-055, D-061, D-086). Not over exclusive full-screen games (#32).
 
-**Wait until:** a check step with "Try again" and "Wait between tries" waits for a fact (a program running, a file, a connection) before the next step; no separate step (D-081). The PowerShell step's examples also cover sleep, power plan and dark mode.
+**Wait (D-186):** for a time (`duration`), or until something is true: `mode: until`, `until:` a list of checks written like `onlyIf` (all must hold), `limit` (default 1m, up to 24h, takes values). Past the
+limit the step fails with what was still wrong; `{wait.waited}` says how long it took. A check step with "Try again" still works too. The PowerShell step's examples also cover sleep, power plan and dark mode.
 
 **Turn a step off (T25.4, D-148):** `enabled: false` on a step (menu "Turn off", Ctrl+/, or the inspector's "Run this
 step"): it does nothing and counts as done, the steps after it run, its failure links never fire, its values are empty

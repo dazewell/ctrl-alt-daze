@@ -94,10 +94,17 @@ public sealed partial class InspectorViewModel
     /// <summary>The selected step's conditions beside its own <see cref="OnlyIfOptions"/> (D-175).</summary>
     public ConditionsViewModel StepConditions => _stepConditions ??= new(this);
 
+    /// <summary>What a Wait waits for (D-186).</summary>
+    public ConditionsViewModel UntilConditions => _untilConditions ??= new(this);
+
+    /// <summary>The step waits for something to be true: <see cref="UntilConditions"/> shows.</summary>
+    [ObservableProperty]
+    public partial bool HasUntil { get; private set; }
+
     /// <summary>The flow's: read before anything starts it by itself (D-150).</summary>
     public ConditionsViewModel FlowConditions => _flowConditions ??= new(this);
 
-    private ConditionsViewModel? _stepConditions, _flowConditions;
+    private ConditionsViewModel? _stepConditions, _untilConditions, _flowConditions;
 
     /// <summary>Each event's, by its place; kept while the rows of "Starts when" are made anew, so a list stays as it is on screen.</summary>
     private readonly List<ConditionsViewModel> _eventConditions = [];
@@ -108,15 +115,18 @@ public sealed partial class InspectorViewModel
 
     partial void OnFlowOnlyIfByHandChanged(bool value) => EditFlow(f => f with { OnlyIfByHand = value });
 
-    private IEnumerable<ConditionsViewModel> ConditionLists() => [StepConditions, FlowConditions, .. _eventConditions];
+    private IEnumerable<ConditionsViewModel> ConditionLists() => [StepConditions, UntilConditions, FlowConditions, .. _eventConditions];
 
     private void LoadConditions(StepNode? step, Flow? flow)
     {
-        StepConditions.Load(step?.OnlyIf ?? [], step is null || Flow is not { } around ? null
-            : new($"flows.{FlowId}.nodes.{step.Id}.onlyIf", (around, step.Id), change => EditFlow(f => f with
+        ConditionsPlace? PlaceOf(string list, Func<StepNode, Func<ValueList<StepNode>, ValueList<StepNode>>, StepNode> edit) => step is null || Flow is not { } around ? null
+            : new($"flows.{FlowId}.nodes.{step.Id}.{list}", (around, step.Id), change => EditFlow(f => f with
             {
-                Nodes = [.. f.Nodes.Select(n => n is StepNode s && s.Id == step.Id ? s with { OnlyIf = change(s.OnlyIf) } : n)],
-            })));
+                Nodes = [.. f.Nodes.Select(n => n is StepNode s && s.Id == step.Id ? edit(s, change) : n)],
+            }));
+        StepConditions.Load(step?.OnlyIf ?? [], PlaceOf("onlyIf", (s, change) => s with { OnlyIf = change(s.OnlyIf) }));
+        HasUntil = step is not null && WaitUntil.IsOn(step);
+        UntilConditions.Load(step?.Until ?? [], HasUntil ? PlaceOf("until", (s, change) => s with { Until = change(s.Until) }) : null);
         FlowConditions.Load(flow?.OnlyIf ?? [], flow is null ? null
             : new($"flows.{FlowId}.onlyIf", (ConditionValues(flow, flow.OnlyIf, flow.Triggers), ""), change => EditFlow(f => change(f.OnlyIf) is var next && next.Count == 0
                 ? f with { OnlyIf = next, OnlyIfByHand = false }

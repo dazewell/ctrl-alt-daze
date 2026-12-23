@@ -276,6 +276,9 @@ public sealed class FlowRunner
     /// <summary>One try of a call that waits.</summary>
     private readonly record struct CallTry(string? Error, CalledRun? Called, bool Quiet);
 
+    /// <summary>What a Wait gets on top of its own length before the step's time limit ends it.</summary>
+    private static readonly TimeSpan WaitMargin = TimeSpan.FromMinutes(2);
+
     /// <summary>All attempts of one step. Never throws: every failure becomes a <see cref="StepRun"/>.</summary>
     private async Task<StepRun> RunStepAsync(RunScope scope, Flow flow, Library library, StepNode node,
         RunValues values, long runTicks, CancellationToken flowToken)
@@ -331,12 +334,12 @@ public sealed class FlowRunner
 
         var timeout = node.Timeout ?? descriptor.DefaultTimeout;
         // A Wait with no time limit of its own lasts as long as it says (D-171): a value can ask for more than the default hour.
-        if (node.Step == ProviderCatalog.WaitId && node.Timeout is null && node.With.TryGetValue("duration", out var length)
-            && length is ScalarParam { Text: var span } && Duration.TryParse(span, out var asked) && asked >= timeout)
+        // Until something is true it is its own limit that ends it, so its last look must fit in too (D-186).
+        if (node.Step == ProviderCatalog.WaitId && node.Timeout is null && WaitUntil.Length(node) is { } asked && asked + WaitMargin > timeout)
         {
             if (asked > ConfigValidator.MaxDuration)
                 return Done(StepResult.Failed, 1, "A wait is at most 24 hours.");
-            timeout = asked + TimeSpan.FromMinutes(1);
+            timeout = asked + WaitMargin;
         }
         // Repeat (T27.6, D-151): read after values were filled, with the validator's own reader.
         var repeat = new FlowRepeat.Plan(1, true, TimeSpan.Zero);
@@ -435,6 +438,7 @@ public sealed class FlowRunner
                     ReadsPrivate = name => written.With.TryGetValue(name, out var set) && set is ScalarParam { Text: var from }
                         && (ReadsSensitive(values, [from]) || StepValues.UsesSensitive(flow, [from], _catalog, CalledFlows)),
                     Variables = node.Step == ProviderCatalog.PowerShellId ? StepValues.Variables(flow, node.Id, values, library, _catalog, CalledFlows) : null,
+                    AskUntil = DryRun || written.Until.Count == 0 ? null : (most, token) => UnmetUntilAsync(scope, flow, library, written, values, most, token),
                     RunNested = Flows is null ? null : (target, token) => NestedAsync(scope, flow, node, target, c => called = c, token),
                 };
                 var attemptResult = await AttemptAsync(provider!, context, timeout, flowToken).ConfigureAwait(false);
@@ -960,22 +964,50 @@ public sealed class FlowRunner
         {
             if (flowToken.IsCancellationRequested)
                 return null;
-            if (expanded.FindNode(FlowChecks.IdIn(step.Id, check.Id)) is not StepNode node || !ProviderCatalog.Checks.Contains(node.Step)
-                || _catalog.FirstOrDefault(d => d.Id == node.Step) is not { } descriptor || !_providers.TryGetValue(node.Step, out var provider))
-                continue;
-            var filled = StepValues.Fill(expanded, node, values, library, out var missing, descriptor);
-            if (missing is not null)
-                continue;
-            filled = StepValues.Settle(node, filled, descriptor, out var misfit);
-            if (misfit is not null)
-                continue;
-            var context = new StepContext(expanded, filled, descriptor, library, 1) { Chain = scope.Chain, Trigger = scope.Trigger };
-            var answer = await AttemptAsync(provider, context, node.Timeout ?? descriptor.DefaultTimeout, flowToken).ConfigureAwait(false);
-            if (answer.NotMet)
-                return StepValues.Mask(answer.Error, StepValues.Secrets(expanded, node.Id, values, library, _catalog, CalledFlows)) is { Length: > 0 } why
-                    ? why : $"{FlowChecks.Words(check)} isn't as asked";
+            if (await AskAsync(scope, expanded, library, FlowChecks.IdIn(step.Id, check.Id), check, values, null, flowToken).ConfigureAwait(false) is { Known: true, Why: { } why })
+                return why;
         }
         return null;
+    }
+
+    /// <summary>
+    /// One look at what a Wait waits for (D-186): the first check that doesn't hold, in its words; null = all hold. Here a check that can't
+    /// answer isn't true yet: a network that is still coming up often answers with an error first. Values are read anew for each look.
+    /// </summary>
+    private async Task<string?> UnmetUntilAsync(RunScope scope, Flow flow, Library library, StepNode step, RunValues values, TimeSpan most, CancellationToken token)
+    {
+        var expanded = FlowChecks.Expand(flow);
+        foreach (var check in step.Until.Where(c => c.Enabled))
+        {
+            token.ThrowIfCancellationRequested();
+            if ((await AskAsync(scope, expanded, library, FlowChecks.UntilIdIn(step.Id, check.Id), check, values, most, token).ConfigureAwait(false)).Why is { } why)
+                return why;
+        }
+        return null;
+    }
+
+    /// <summary>What a check said. <paramref name="Why"/> null = it holds; <paramref name="Known"/> false = it couldn't tell, and why.</summary>
+    private readonly record struct CheckAnswer(string? Why, bool Known = true);
+
+    /// <summary>Asks one check of a step, <paramref name="id"/> in <paramref name="expanded"/>, with its own time limit but no more than <paramref name="most"/>.</summary>
+    private async Task<CheckAnswer> AskAsync(RunScope scope, Flow expanded, Library library, string id, StepNode check, RunValues values, TimeSpan? most, CancellationToken token)
+    {
+        if (expanded.FindNode(id) is not StepNode node || !ProviderCatalog.Checks.Contains(node.Step)
+            || _catalog.FirstOrDefault(d => d.Id == node.Step) is not { } descriptor || !_providers.TryGetValue(node.Step, out var provider))
+            return new($"This version can't run \"{check.Step}\" steps.", Known: false);
+        var filled = StepValues.Fill(expanded, node, values, library, out var missing, descriptor);
+        if (missing is not null)
+            return new(NotGiven(expanded, missing, scope.NotRun), Known: false);
+        filled = StepValues.Settle(node, filled, descriptor, out var misfit);
+        if (misfit is not null)
+            return new(misfit, Known: false);
+        var context = new StepContext(expanded, filled, descriptor, library, 1) { Chain = scope.Chain, Trigger = scope.Trigger };
+        var timeout = node.Timeout ?? descriptor.DefaultTimeout;
+        var answer = await AttemptAsync(provider, context, most < timeout ? most.Value : timeout, token).ConfigureAwait(false);
+        if (answer.Error is null)
+            return default;
+        var why = StepValues.Mask(answer.Error, StepValues.Secrets(expanded, node.Id, values, library, _catalog, CalledFlows));
+        return new(why is { Length: > 0 } ? why : $"{FlowChecks.Words(check)} isn't as asked", answer.NotMet);
     }
 
     /// <summary>

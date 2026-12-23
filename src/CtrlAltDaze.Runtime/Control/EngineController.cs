@@ -754,6 +754,12 @@ public sealed class EngineController(Func<ConfigSnapshot> config, FlowLauncher l
                 context.SetSummary(StopProvider.DrySummary(context.Node));
                 return Task.CompletedTask;
             }
+            if (WaitUntil.IsOn(context.Node))
+            {
+                var limit = context.Node.With.TryGetValue(WaitUntil.LimitParam, out var set) ? set.ToString() : WaitUntil.DefaultLimit;
+                context.SetSummary($"Would wait until it's true, at most {limit}");
+                return Task.CompletedTask;
+            }
             if (context.Node.Step == ProviderCatalog.PromptAskId)
             {
                 context.SetSummary(PromptProvider.DryRun(context));

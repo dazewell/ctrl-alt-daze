@@ -69,11 +69,19 @@ public static class StepFamilies
         new("pc.lockKey", "A lock key"),
         new("flag.check", "A flag"),
     ])
-    { Keywords = "if condition test only when branch wait until" };
+    { Keywords = "if condition test only when branch" };
+
+    /// <summary>A pause, or until checks hold (D-186).</summary>
+    public static StepFamily Wait { get; } = new("Wait", "E823", "Wait",
+    [
+        new(ProviderCatalog.WaitId, "For a time") { Param = WaitUntil.ModeParam, Value = WaitUntil.Time },
+        new(ProviderCatalog.WaitId, "Until something is true") { Param = WaitUntil.ModeParam, Value = WaitUntil.Until },
+    ])
+    { Keywords = ProviderCatalog.Find(ProviderCatalog.WaitId)!.Keywords };
 
     public static ValueList<StepFamily> All { get; } =
     [
-        Ask, Check, Twins("audio.setVolume", "android.setVolume"), Twins("audio.mute", "android.mute"), Twins("audio.media", "android.media"),
+        Ask, Check, Wait, Twins("audio.setVolume", "android.setVolume"), Twins("audio.mute", "android.mute"), Twins("audio.media", "android.media"),
     ];
 
     /// <summary>Settings that mean the same under another name, so switching keeps them.</summary>
@@ -121,6 +129,7 @@ public static class StepFamilies
         {
             Step = now.Id,
             With = new(kept.Where(e => now.Shows(now.FindParam(e.Key)!, new ValueDictionary<ParamValue>(with.Where(o => o.Key != e.Key))))),
+            Until = to is { Step: ProviderCatalog.WaitId, Value: WaitUntil.Until } ? step.Until : [],
             Only = step.Only is null or StepNode.OnlyAlways || now.Conditions.Any(c => c.Id == step.Only) ? step.Only : null,
         };
     }

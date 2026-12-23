@@ -18,9 +18,8 @@ public static class ProviderCatalog
 
     private static readonly TimeSpan Short = TimeSpan.FromSeconds(10);
 
-    /// <summary>The "Wait until" recipe in the check steps' help (T18.5, D-081).</summary>
-    /// <summary>For a check that is a step of its own; as an "Only if" condition (D-175) it neither fails nor waits.</summary>
-    public const string WaitUntilHelp = "Fails when it isn't. To wait until it is, set Try again and Wait between tries.";
+    /// <summary>In the check steps' help, the way to "wait until" (D-186). For a check that is a step of its own; as an "Only if" condition (D-175) it neither fails nor waits.</summary>
+    public const string WaitUntilHelp = "Fails when it isn't. To wait until it is, use a Wait step.";
 
     /// <summary>D-161: off applies the screens without Windows saving them, so a restart comes back to the saved ones.</summary>
     private static readonly ParamSpec Remember = new("remember", ParamKind.Boolean, "Keep after a restart")
@@ -609,11 +608,26 @@ public static class ProviderCatalog
             new("days", ParamKind.Choice, "Days") { Choices = ["daily", "weekdays", "weekends"], Captions = ["Every day", "Monday to Friday", "Saturday and Sunday"], Default = "daily" },
             new("from", ParamKind.Text, "From") { Help = "Like 07:00. Empty, with To empty = all day." },
             new("to", ParamKind.Text, "To") { Help = "Like 22:30. Earlier than From = past midnight." },
-            new("is", ParamKind.Choice, "Is") { Choices = ["inside", "outside"], Captions = ["Now is in this time", "Now is outside it"], Default = "inside", Help = "Fails when it isn't. To wait until it is, set Try again and Wait between tries." },
+            new("is", ParamKind.Choice, "Is") { Choices = ["inside", "outside"], Captions = ["Now is in this time", "Now is outside it"], Default = "inside", Help = WaitUntilHelp },
         ]) { Keywords = "time of day weekday weekend night morning hours schedule" },
         new(WaitId, "Wait", Wait, TimeSpan.FromHours(1),
-            [new("duration", ParamKind.Duration, "How long") { Required = true }])
-        { Reports = ["duration"] },
+        [
+            new(WaitUntil.ModeParam, ParamKind.Choice, "Wait")
+            {
+                Fixed = true, Choices = [WaitUntil.Time, WaitUntil.Until], Captions = ["For a time", "Until something is true"], Default = WaitUntil.Time,
+            },
+            new("duration", ParamKind.Duration, "How long") { Required = true, When = new(WaitUntil.ModeParam, [WaitUntil.Time]) },
+            new(WaitUntil.LimitParam, ParamKind.Duration, "Wait at most")
+            {
+                Default = WaitUntil.DefaultLimit, When = new(WaitUntil.ModeParam, [WaitUntil.Until]),
+                Help = "The step fails if it still isn't true by then. Up to 24 hours.",
+            },
+        ])
+        {
+            Reports = ["duration"],
+            Keywords = "until condition when ready delay pause",
+            Values = [new ValueSpec(WaitUntil.WaitedValue, ValueKind.Text, "Waited") { OnFailure = true, Help = "How long it waited, like 12s" }],
+        },
         new("notify", "Show message", Message, Short,
         [
             new("text", ParamKind.Text, "Message") { Required = true },
