@@ -33,31 +33,9 @@ public sealed partial class FlowCanvas
     {
         if (_viewModel is not { CanEdit: true } vm)
             return;
-        var box = new AutoSuggestBox
+        var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        StepSearch.Fill(flyout, "Add a step", StepPaletteViewModel.Search, item =>
         {
-            PlaceholderText = "Search steps",
-            QueryIcon = new SymbolIcon(Symbol.Find),
-            Width = 280,
-            ItemsSource = StepPaletteViewModel.Search(""),
-            UpdateTextOnSelect = false,
-        };
-        AutomationProperties.SetName(box, "Add a step");
-        var flyout = new Flyout { Content = box, Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
-        box.TextChanged += (s, args) =>
-        {
-            if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
-            {
-                s.ItemsSource = StepPaletteViewModel.Search(s.Text);
-                s.IsSuggestionListOpen = true;
-            }
-        };
-        var done = false;
-        void Choose(PaletteItem? item)
-        {
-            if (done || item is null)
-                return;
-            done = true;
-            flyout.Hide();
             if (edge is not null)
                 vm.InsertStep(item.Step, edge);
             else
@@ -65,10 +43,7 @@ public sealed partial class FlowCanvas
             if (Shown)
                 Focus(FocusState.Programmatic);
             RevealFocused();
-        }
-        box.QuerySubmitted += (_, args) =>
-            Choose(args.ChosenSuggestion as PaletteItem ?? (StepPaletteViewModel.Search(args.QueryText) is [var first, ..] ? first : null));
-        flyout.Opened += (_, _) => { box.Focus(FocusState.Programmatic); box.IsSuggestionListOpen = true; };
+        });
         var position = at ?? (vm.FocusedId is { } id && vm.Find(id) is { } node ? P(vm.OutPortOf(node)) : default);
         if (!Shown && FallbackTarget is not null)
             flyout.ShowAt(FallbackTarget, new FlyoutShowOptions { Placement = FlyoutPlacementMode.Bottom });
@@ -180,7 +155,7 @@ public sealed partial class FlowCanvas
         if (_viewModel is null)
             return;
         var position = e.GetPosition(Host);
-        if (_viewModel.HitTest(C(position)) is null && _viewModel.HitTestEdge(C(position)) is null)
+        if (_viewModel.HitTest(C(position)) is null && EdgeAt(C(position)) is null)
         {
             _viewModel.ClearSelection();
             ShowQuickAdd(position, null, null);

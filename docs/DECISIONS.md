@@ -2345,3 +2345,14 @@ Settings › "Earlier saves" as "Before version 2" (Restore, Delete) and is neve
 - Why a plain copy, not a `.dcbackup`: the engine has no zip code (T19.1), and v1 can use the file as it is.
 - Fail-soft: no copy = no marker, a log line, and another try on the next start. A config given on the command line is left out (dev runs, as in D-152).
 - Limit: going back to v1, editing there and updating again makes no second copy; the backup before the update has that one.
+
+## D-184 · 2026-12-22 · Lines make room for their words, and one step search everywhere
+User (2026-12-22, trying v2): "this drop down needs a search for actions since we have too many of them", and an arrangement "needs to be aware of such long connection types and either
+wrap them, or ellipsis or something else" (their "Any other answer" and "Turn off screens only" lay over the steps on both sides).
+**Decision:**
+- **Labels** (answers, "If it fails", "Whatever happens"): left to right, the gap between two columns grows to its longest label + 20 DIP of line on each side, label at most 180 DIP
+  (`EdgeLabels`, `LayoutOptions.LabelWidth`; the canvas measures the words in the user's text size). Only that gap grows.
+- Where the arrangement can't make room (steps placed by hand, the other shapes) a label ends in "…" at the next step or label; hovering or picking its line shows it whole. Steps placed by hand never move for it.
+- **Step search:** `StepSearch` (the canvas's "Add a step" box) also opens from "A new step…" in the "If it fails, run…" and answer menus, and from Settings › "Add a step type…", in place of menus inside menus. Its list is inside the flyout: an AutoSuggestBox's own list ran off the bottom of the screen and Esc closed only that list (seen on ZenBoo).
+- The words are part of the line: pointing at or clicking them is pointing at the line.
+- Rejected: wrapping the words on two lines (labels of three answers would touch in Compact spacing) and ellipsis alone (at a 64 gap about six letters are left).

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="CtrlAltDaze.Editor.Canvas.StepSearch"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vmc="using:CtrlAltDaze.Editor.ViewModels.Canvas"
+    Width="280" Height="360" PreviewKeyDown="OnPreviewKeyDown">
+
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBox x:Name="Query" PlaceholderText="Search steps" TextChanged="OnQueryChanged" />
+        <ListView x:Name="Results" Grid.Row="1" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="OnItemClick" AutomationProperties.Name="Steps">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="vmc:PaletteItem">
+                    <Grid ColumnSpacing="12" Padding="0,6" AutomationProperties.Name="{x:Bind Name}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{x:Bind Area}" Style="{StaticResource SettingsCardDescription}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <TextBlock x:Name="Empty" Grid.Row="1" Visibility="Collapsed" Text="No steps match." Margin="4,8" Style="{StaticResource SettingsCardDescription}" />
+    </Grid>
+</UserControl>

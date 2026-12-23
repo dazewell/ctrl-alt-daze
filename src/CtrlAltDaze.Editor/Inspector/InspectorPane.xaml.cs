@@ -1,4 +1,5 @@
 using CtrlAltDaze.Core.Input;
+using CtrlAltDaze.Editor.Canvas;
 using CtrlAltDaze.Editor.ViewModels.Canvas;
 using CtrlAltDaze.Editor.ViewModels.Inspector;
 using Microsoft.UI.Xaml;
@@ -699,18 +700,15 @@ public sealed partial class InspectorPane : UserControl
     private static void FillRunMenu(MenuFlyout menu, Action<string> addNew, IReadOnlyList<FallbackTarget> targets, Action<string> link)
     {
         menu.Items.Clear();
-        var add = new MenuFlyoutSubItem { Text = "A new step", Icon = new FontIcon { Glyph = "\uE710" } };
-        foreach (var area in StepPaletteViewModel.Entries.GroupBy(i => i.Area))
+        // Too many step types for menus inside menus: the same search as the canvas's "Add a step" (D-184).
+        var button = menu.Target;
+        var add = new MenuFlyoutItem { Text = "A new step…", Icon = new FontIcon { Glyph = "\uE710" } };
+        add.Click += (_, _) =>
         {
-            var group = new MenuFlyoutSubItem { Text = area.Key };
-            foreach (var item in area)
-            {
-                var menuItem = new MenuFlyoutItem { Text = item.Title, Icon = new FontIcon { Glyph = item.Glyph } };
-                menuItem.Click += (_, _) => addNew(item.Step);
-                group.Items.Add(menuItem);
-            }
-            add.Items.Add(group);
-        }
+            var flyout = new Flyout { Placement = menu.Placement };
+            StepSearch.Fill(flyout, "Add a step", StepPaletteViewModel.Search, item => addNew(item.Step));
+            flyout.ShowAt(button);
+        };
         menu.Items.Add(add);
         if (targets.Count == 0)
             return;

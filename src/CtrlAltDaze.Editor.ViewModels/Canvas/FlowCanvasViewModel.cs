@@ -291,6 +291,31 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     public Func<SceneMotion>? Motion { get; set; }
 
     /// <summary>
+    /// How wide the canvas draws a line's words, chip padding included, in the user's text size (D-184); lays the flow
+    /// out again when set. Until then, and in tests, a guess by length.
+    /// </summary>
+    public Func<string, double>? MeasureChip
+    {
+        get => _measureChip;
+        set
+        {
+            _measureChip = value;
+            if (value is not null && Edges.Any(e => e.Chip is not null))
+                Sync(animate: false);
+        }
+    }
+
+    private Func<string, double>? _measureChip;
+
+    /// <summary><see cref="LayoutOptions"/> with room for the words on <paramref name="flow"/>'s lines.</summary>
+    private LayoutOptions OptionsFor(Flow flow) => LayoutOptions with
+    {
+        LabelWidth = (from, to, when) => SceneEdge.ChipOf(CanvasScene.StyleOf(when, false), AnswerWords.Label(_session.Current, flow, from, to)) is { } text
+            ? MeasureChip?.Invoke(text) ?? 18 + 6 * text.Length
+            : 0,
+    };
+
+    /// <summary>
     /// The camera that shows the whole flow, never above 100 %, centred (D-074); still too big at the smallest zoom, it
     /// shows where the flow starts.
     /// </summary>
@@ -1040,7 +1065,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
         var moving = Moving(ids);
         if (moving.Count == 0)
             return null;
-        var options = LayoutOptions with { Placed = Frozen() };
+        var options = OptionsFor(flow) with { Placed = Frozen() };
         var frozen = FlowPlacement.Arrange(flow, id => _measured.GetValueOrDefault(id, DefaultPillSize), options);
         var preview = new DragPreview(frozen, [.. moving.Select(n => n.Id)], options);
         Scene.BeginDrag(preview);
@@ -1414,7 +1439,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
         IsMissing = flow is null;
         flow ??= new Flow(FlowId, "", []);
         FlowName = flow.Name;
-        var options = LayoutOptions;
+        var options = OptionsFor(flow);
         _arrangement = FlowPlacement.Arrange(flow, id => _measured.GetValueOrDefault(id, DefaultPillSize), options);
         IsPlacedByHand = FlowPlacement.HasPlaced(flow, options.Placed);
         ExtentWidth = _arrangement.Extent.Width;

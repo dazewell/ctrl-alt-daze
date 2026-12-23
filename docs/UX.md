@@ -105,7 +105,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   (stacked in one column, edges kept); drag pills in/out/between cards. No nested cards; grouping linked steps drops the
   links between them (a dropped fallback is said beside the card, D-058); a new edge between members is refused (§5.7 #4).
 - Fallback edges (`when: failure`): edge context menu "Only if this fails" → edge drawn critical-dashed with an
-  "If it fails" chip; `always` → "Whatever happens" chip; a link for an answer → its words ("1 hour", "1 hour or 2 hours", "Any other answer", D-173). The same without the edge menu: the inspector's
+  "If it fails" chip; `always` → "Whatever happens" chip; a link for an answer → its words ("1 hour", "1 hour or 2 hours", "Any other answer", D-173). The columns leave room for the words, up to 180 DIP; where steps placed by hand leave less, they end in "…", and pointing at or picking the line shows all of them (D-184). The same without the edge menu: the inspector's
   "If it fails, run…" and Connections (§5.4); the empty state's tip points there.
 - Selection: click, Ctrl+click, marquee (mouse/pen), Ctrl+A. An edge is clicked within 12 DIP of its curve (20 touch)
   and selected alone (Ctrl adds); the marquee takes edges with both ends inside and shows its selection while dragging; Del removes a selected edge. Ctrl+C/V/D copy nodes + inner edges + library
@@ -207,7 +207,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   + "Open in editor".
 - Failure policy: RadioButtons with descriptions — "Stop the flow" (default) "If this fails, the whole flow stops." ·
   "Skip what follows" "If this fails, the steps after it are skipped. Steps on other paths carry on. Only a "When it works" follow-up is skipped; an "Only if it fails" step runs." · "Run the next steps anyway" "If this fails, the steps after it still run, including the "When it works" ones, as if it had worked. Use it only when failure doesn't matter." (D-114) Hover/focus previews: affected nodes dim on the canvas.
-  Below it **"If it fails, run…"** (DropDownButton): "A new step ›" area › step (added after this step with
+  Below it **"If it fails, run…"** (DropDownButton): "A new step…" opens the step search (D-184; added after this step with
   `when: failure`, selected) or a step already in the flow (no loops; an existing edge becomes a fallback).
   Any new fallback (this menu, Connections, the edge menu) turns "Stop the flow" into "Skip what follows",
   which is what the run does then (D-024), in the same undo step, with a tip (§5.7 #46); Skip and Run the next steps anyway stay,
@@ -353,7 +353,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 ## 5.7 Microcopy (the OSD's D-026 voice: plain, friendly, sentence case)
 Appearance (Settings, M22 F-025): Theme, Text size and Animation effects rows, each with a "Change in Windows settings" link (ms-settings:colors / easeofaccess-display / easeofaccess-visualeffects); the editor only follows Windows. Light theme (F-024): pill, card and chip outlines use the strong control stroke (≥ 3:1), dark keeps the subtle card stroke.
 
-Step defaults card (Settings, D-080): "Step defaults" · "How long and how often steps try" / "A step that sets its own value keeps it." · empty "Set how long and how often steps try, once for every step of a type." · "Add a step type…" · row "Give up after 30 s · Try again 2 times · Wait 0.5 s between tries · Skip what follows" + "Used by 5 steps in 2 flows" / "Not used yet" · flyout "Give up after (seconds)", "Try again (times)", "Wait between tries (seconds)", "If it fails", each with Reset.
+Step defaults card (Settings, D-080): "Step defaults" · "How long and how often steps try" / "A step that sets its own value keeps it." · empty "Set how long and how often steps try, once for every step of a type." · "Add a step type…" (the step search, D-184) · row "Give up after 30 s · Try again 2 times · Wait 0.5 s between tries · Skip what follows" + "Used by 5 steps in 2 flows" / "Not used yet" · flyout "Give up after (seconds)", "Try again (times)", "Wait between tries (seconds)", "If it fails", each with Reset.
 1 "This flow is empty" / "Add a step to start. Drag one from the left, or double-click anywhere." · 2 "No flows
 yet" / "A flow does a few things for you with one shortcut, like connecting your headphones and switching to
 them." · 3 "That would make a loop. A step can't wait for something that waits for it." · 4 "Steps in a card

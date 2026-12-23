@@ -105,6 +105,9 @@ public sealed record LayoutOptions
     /// <summary>Top-left corners of the steps and cards the user placed by hand (D-115), by id; null = none.</summary>
     public IReadOnlyDictionary<string, Point>? Placed { get; init; }
 
+    /// <summary>How wide the words on a line (from, to, when) are drawn, 0 = none (D-184); null = no line has any.</summary>
+    public Func<string, string, EdgeWhen, double>? LabelWidth { get; init; }
+
     /// <summary>Column and row gap for a Spacing choice: Compact 40/8, Normal 64/16, Roomy 96/32 (D-067).</summary>
     public static (double Column, double Row) Gaps(LayoutSpacing spacing) => spacing switch
     {
@@ -277,6 +280,13 @@ public static class FlowLayout
         }
         var heights = columns.Select(c => c.Sum(id => sizes[id].Height) + o.RowGap * Math.Max(0, c.Count - 1)).ToList();
         var runs = SpineRuns(columns, edges, layers, o.WrapAfter);
+        // The gap after each column: ColumnGap, or what the longest label on a line across it needs (D-184).
+        var gaps = Enumerable.Repeat(o.ColumnGap, columnCount).ToArray();
+        foreach (var (from, to, when) in edges)
+        {
+            if (layers.TryGetValue(from, out var a) && layers.TryGetValue(to, out var b) && b == a + 1)
+                gaps[a] = EdgeLabels.Gap(o, gaps[a], from, to, when);
+        }
 
         var boxes = new List<NodeBox>();
         void Place(string id, double x, double y, int column, int row)
@@ -319,7 +329,7 @@ public static class FlowLayout
                     Place(columns[c][r], cursor, y, c, r);
                     y += sizes[columns[c][r]].Height + o.RowGap;
                 }
-                cursor += (columns[c].Count == 0 ? 0 : columns[c].Max(id => sizes[id].Width)) + o.ColumnGap;
+                cursor += (columns[c].Count == 0 ? 0 : columns[c].Max(id => sizes[id].Width)) + gaps[c];
             }
             if (length == 0)
                 break;
@@ -327,6 +337,9 @@ public static class FlowLayout
             // A spine run: rows of WrapAfter boxes like text, slots aligned across rows (D-060).
             var slotWidths = Enumerable.Range(0, o.WrapAfter)
                 .Select(k => rows.Where(row => k < row.Length).Max(row => sizes[row[k]].Width)).ToList();
+            // The last box of a row leads down to the next one, so only the gaps inside a row count.
+            var slotGaps = Enumerable.Range(0, o.WrapAfter)
+                .Select(k => Enumerable.Range(0, rows.Count).Where(r => k + 1 < rows[r].Length).Select(r => gaps[end + r * o.WrapAfter + k]).DefaultIfEmpty(o.ColumnGap).Max()).ToList();
             var rowTop = lineTop + Offset(tallest, rowHeights[0]);
             for (var r = 0; r < rows.Count; r++)
             {
@@ -334,7 +347,7 @@ public static class FlowLayout
                 for (var k = 0; k < rows[r].Length; k++)
                 {
                     Place(rows[r][k], x, rowTop + Offset(rowHeights[r], sizes[rows[r][k]].Height), c + r * o.WrapAfter + k, 0);
-                    x += slotWidths[k] + o.ColumnGap;
+                    x += slotWidths[k] + slotGaps[k];
                 }
                 var lane = rowTop + rowHeights[r] + o.WrapRowGap / 2;
                 if (r + 1 < rows.Count)

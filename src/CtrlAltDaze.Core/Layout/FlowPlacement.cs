@@ -552,13 +552,13 @@ public static class FlowPlacement
         Rect Box(string id) => new(at[id].X, at[id].Y, top[id].Width, top[id].Height);
         foreach (var id in order.Where(id => !at.ContainsKey(id)))
         {
-            var after = edges.Where(e => e.To == id && at.ContainsKey(e.From))
-                .Select(e => e.From).OrderByDescending(f => layers.GetValueOrDefault(f)).FirstOrDefault();
+            var line = edges.Where(e => e.To == id && at.ContainsKey(e.From))
+                .OrderByDescending(e => layers.GetValueOrDefault(e.From)).FirstOrDefault();
             var spot = shaped[id];
-            if (after is not null)
+            if (line.From is not null)
             {
-                var a = Box(after);
-                spot = vertical ? new Point(a.X, a.Bottom + LevelGap(o)) : new Point(a.Right + o.ColumnGap, a.Y);
+                var a = Box(line.From);
+                spot = vertical ? new Point(a.X, a.Bottom + LevelGap(o)) : new Point(a.Right + EdgeLabels.Gap(o, o.ColumnGap, line.From, id, line.When), a.Y);
             }
             var size = top[id];
             for (var tries = 0; tries <= at.Count; tries++)

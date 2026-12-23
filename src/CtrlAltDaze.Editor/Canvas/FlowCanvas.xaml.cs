@@ -45,8 +45,8 @@ public sealed partial class FlowCanvas : UserControl
     private RightDragPan? _rightPan;
     private NodeView? _dragged;
     private List<NodeView> _dragViews = []; // moved by the drag preview
-    private readonly Dictionary<(string, string), Border> _chips = []; // static set's chips, kept per edge (T21.6)
-    private readonly Dictionary<(string, string), Border> _liveChips = [];
+    private readonly Dictionary<(string, string), EdgeChip> _chips = []; // static set's chips, kept per edge (T21.6)
+    private readonly Dictionary<(string, string), EdgeChip> _liveChips = [];
     private int _drawnEdgeVersion = -1; // the view model's EdgeVersion the static set was last drawn for
     private Windows.Foundation.Point? _pendingMove; // the latest pointer position, drawn on the next frame
     private bool _onFrames; // CompositionTarget.Rendering subscribed (for a gesture or a glide only: idle = zero)
@@ -124,6 +124,7 @@ public sealed partial class FlowCanvas : UserControl
                 _viewModel.OriginShifted -= OnOriginShifted;
                 _viewModel.Rearranged -= OnRearranged;
                 _viewModel.Motion = null;
+                _viewModel.MeasureChip = null;
                 if (_motionFrames || _animated.Count > 0)
                     FinishMotion();
             }
@@ -136,6 +137,7 @@ public sealed partial class FlowCanvas : UserControl
             _views.Clear();
             if (_viewModel is null)
                 return;
+            _viewModel.MeasureChip = ChipWidth; // lays the flow out again, so before anything listens
             _viewModel.PropertyChanged += OnViewModelChanged;
             _viewModel.Nodes.CollectionChanged += OnNodesChanged;
             _viewModel.Noted += OnNoted;
