@@ -591,17 +591,17 @@
                         </StackPanel>
                     </RadioButton>
                     <RadioButton Tag="1" PointerEntered="OnPolicyHover" PointerExited="OnPolicyLeave" GotFocus="OnPolicyHover" LostFocus="OnPolicyLeave"
-                                 AutomationProperties.Name="Skip what follows. If this fails, the steps after it are skipped. Steps on other paths carry on. Only an &quot;When it works&quot; follow-up is skipped; an &quot;Only if it fails&quot; step runs.">
+                                 AutomationProperties.Name="Skip what follows. If this fails, the steps after it are skipped. &quot;Only if it fails&quot; and &quot;Always&quot; lines still run, and so do other paths.">
                         <StackPanel>
                             <TextBlock Text="Skip what follows" />
-                            <TextBlock Text="If this fails, the steps after it are skipped. Steps on other paths carry on. Only an &quot;When it works&quot; follow-up is skipped; an &quot;Only if it fails&quot; step runs." Style="{StaticResource SettingsCardDescription}" />
+                            <TextBlock Text="If this fails, the steps after it are skipped. &quot;Only if it fails&quot; and &quot;Always&quot; lines still run, and so do other paths." Style="{StaticResource SettingsCardDescription}" />
                         </StackPanel>
                     </RadioButton>
                     <RadioButton Tag="2" PointerEntered="OnPolicyHover" PointerExited="OnPolicyLeave" GotFocus="OnPolicyHover" LostFocus="OnPolicyLeave"
-                                 AutomationProperties.Name="Run the next steps anyway. If this fails, the steps after it still run, including the &quot;When it works&quot; ones, as if it had worked. Use it only when failure doesn't matter.">
+                                 Visibility="{x:Bind ViewModel.OffersDoesntMatter, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.DoesntMatterName, Mode=OneWay}">
                         <StackPanel>
-                            <TextBlock Text="Run the next steps anyway" />
-                            <TextBlock Text="If this fails, the steps after it still run, including the &quot;When it works&quot; ones, as if it had worked. Use it only when failure doesn't matter." Style="{StaticResource SettingsCardDescription}" />
+                            <TextBlock Text="It doesn't matter" />
+                            <TextBlock Text="{x:Bind ViewModel.DoesntMatterText, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" />
                         </StackPanel>
                     </RadioButton>
                 </RadioButtons>
@@ -781,16 +781,16 @@
                             <TextBlock Text="If this fails, the whole flow stops." Style="{StaticResource SettingsCardDescription}" />
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton AutomationProperties.Name="Skip what follows. If this fails, the steps after it are skipped. Steps on other paths carry on. Only an &quot;When it works&quot; follow-up is skipped; an &quot;Only if it fails&quot; step runs.">
+                    <RadioButton AutomationProperties.Name="Skip what follows. If this fails, the steps after it are skipped. &quot;Only if it fails&quot; and &quot;Always&quot; lines still run, and so do other paths.">
                         <StackPanel>
                             <TextBlock Text="Skip what follows" />
-                            <TextBlock Text="If this fails, the steps after it are skipped. Steps on other paths carry on. Only an &quot;When it works&quot; follow-up is skipped; an &quot;Only if it fails&quot; step runs." Style="{StaticResource SettingsCardDescription}" />
+                            <TextBlock Text="If this fails, the steps after it are skipped. &quot;Only if it fails&quot; and &quot;Always&quot; lines still run, and so do other paths." Style="{StaticResource SettingsCardDescription}" />
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton AutomationProperties.Name="Run the next steps anyway. If this fails, the steps after it still run, including the &quot;When it works&quot; ones, as if it had worked. Use it only when failure doesn't matter.">
+                    <RadioButton Visibility="{x:Bind ViewModel.ManyOffersDoesntMatter, Mode=OneWay}" AutomationProperties.Name="It doesn't matter. If this fails, it counts as done.">
                         <StackPanel>
-                            <TextBlock Text="Run the next steps anyway" />
-                            <TextBlock Text="If this fails, the steps after it still run, including the &quot;When it works&quot; ones, as if it had worked. Use it only when failure doesn't matter." Style="{StaticResource SettingsCardDescription}" />
+                            <TextBlock Text="It doesn't matter" />
+                            <TextBlock Text="If this fails, it counts as done." Style="{StaticResource SettingsCardDescription}" />
                         </StackPanel>
                     </RadioButton>
                 </RadioButtons>

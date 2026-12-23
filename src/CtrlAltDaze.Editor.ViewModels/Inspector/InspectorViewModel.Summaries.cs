@@ -28,6 +28,7 @@ public sealed partial class InspectorViewModel
 
     private void LoadSummaries()
     {
+        LoadDoesntMatter();
         StepMoreText = Node switch
         {
             StepNode step => Describe(step, StepSettings.Resolve(step, ProviderCatalog.Find(step.Step), TypeDefault(step.Step))),

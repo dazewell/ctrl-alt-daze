@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CtrlAltDaze.Core.Catalog;
+using CtrlAltDaze.Core.Layout;
 using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Core.Runs;
 
@@ -43,6 +44,10 @@ public sealed partial class InspectorViewModel
     /// <summary>-1 when the steps differ: no radio is chosen.</summary>
     [ObservableProperty]
     public partial int ManyPolicyIndex { get; set; } = -1;
+
+    /// <summary>As <see cref="OffersDoesntMatter"/>: no line leaves any of them, or all have it.</summary>
+    [ObservableProperty]
+    public partial bool ManyOffersDoesntMatter { get; private set; }
 
     [ObservableProperty]
     public partial BulkRowView ManyPolicyView { get; private set; } = BulkRowView.None;
@@ -106,6 +111,7 @@ public sealed partial class InspectorViewModel
 
         var policy = bulk.Row(BulkField.OnFailure);
         ManyPolicyIndex = policy is { State: not BulkState.Mixed, Value: FailurePolicy p } ? (int)p : -1;
+        ManyOffersDoesntMatter = ManyPolicyIndex == (int)FailurePolicy.Ignore || nodes.TrueForAll(node => !FlowLines.HasLines(flow!, node.Id));
         ManyPolicyView = View(policy, ManyPolicyTitle, v => StepDefaultRow.Policy((FailurePolicy)v!).ToLowerInvariant(), n, what);
 
         var retries = bulk.Row(BulkField.Retries);

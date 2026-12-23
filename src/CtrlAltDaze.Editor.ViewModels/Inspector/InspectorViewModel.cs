@@ -162,8 +162,8 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
 
     public static string Describe(FailurePolicy policy) => policy switch
     {
-        FailurePolicy.Skip => "If this fails, the steps after it are skipped. Steps on other paths carry on. Only an \"When it works\" follow-up is skipped; an \"Only if it fails\" step runs.",
-        FailurePolicy.Ignore => "If this fails, the steps after it still run, including the \"When it works\" ones, as if it had worked. Use it only when failure doesn't matter.",
+        FailurePolicy.Skip => "If this fails, the steps after it are skipped. \"Only if it fails\" and \"Always\" lines still run, and so do other paths.",
+        FailurePolicy.Ignore => "If this fails, it counts as done.",
         _ => "If this fails, the whole flow stops.",
     };
 
@@ -173,9 +173,34 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
 
     partial void OnStepOnChanged(bool value) => EditStep(s => s with { Enabled = value });
 
-    /// <summary>0 Stop, 1 Skip, 2 Run the next steps anyway (RadioButtons' SelectedIndex).</summary>
+    /// <summary>0 Stop, 1 Skip, 2 It doesn't matter (RadioButtons' SelectedIndex).</summary>
     [ObservableProperty]
     public partial int PolicyIndex { get; set; }
+
+    /// <summary>
+    /// "It doesn't matter" is offered (D-185): only where no line leaves the step or card, because a line says itself when it runs.
+    /// Where it is already set it stays in view, so no step shows an empty choice.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool OffersDoesntMatter { get; private set; }
+
+    /// <summary>What "It doesn't matter" does here.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DoesntMatterName))]
+    public partial string DoesntMatterText { get; private set; } = "";
+
+    public string DoesntMatterName => $"It doesn't matter. {DoesntMatterText}";
+
+    private void LoadDoesntMatter()
+    {
+        if (Node is not { } node || Flow is not { } flow)
+            return;
+        var lines = FlowLines.HasLines(flow, node.Id);
+        OffersDoesntMatter = !lines || FlowLines.PolicyOf(node, _session.Current.Settings.StepDefaults) == FailurePolicy.Ignore;
+        DoesntMatterText = lines ? "The steps after this run even if it fails. Set when each one runs under Connections, or on its line."
+            : FlowShape.UnitOf(flow, node.Id) != node.Id ? "If this fails, it counts as done, and what follows the card still runs."
+            : "If this fails, it counts as done.";
+    }
 
     // ---- Timing ----
 
@@ -1081,8 +1106,8 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// What wouldn't run if <paramref name="id"/> failed (as <c>Scheduler</c> decides): Stop — everything except it and
-    /// what it waits for, unless an "if it fails" edge handles it (then as Skip); Skip — what waits for it through "if it
-    /// works" edges, but not past "whatever happens" edges; Run the next steps anyway — nothing. A card member fails into its card, whose
+    /// what it waits for, unless an "only if it fails" or "always" line is ready for it (then as Skip); Skip — what waits for it through "if it
+    /// works" edges, but not past "always" lines; It doesn't matter — nothing. A card member fails into its card, whose
     /// policy decides. Cards bring their members.
     /// </summary>
     public static IReadOnlySet<string> Affected(Flow flow, string id, FailurePolicy policy)
@@ -1099,7 +1124,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             policy = flow.FindNode(card)?.OnFailure ?? FailurePolicy.Stop;
         }
         var edges = FlowLayout.Edges(flow, cardOf);
-        if (policy == FailurePolicy.Stop && edges.Any(e => e.From == top && e.When == EdgeWhen.Failure))
+        if (policy == FailurePolicy.Stop && edges.Any(e => e.From == top && e.When is EdgeWhen.Failure or EdgeWhen.Always))
             policy = FailurePolicy.Skip;
         switch (policy)
         {
@@ -1135,7 +1160,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             var at = stack.Pop();
             foreach (var (from, to, when) in edges)
             {
-                // Skip: the failed step fires only its "if it fails" edges; a skipped one still fires "whatever happens".
+                // Skip: the failed step fires only its "if it fails" edges; a skipped one still fires "always".
                 if (onlySuccess && (at == start ? when != EdgeWhen.Success : when == EdgeWhen.Always))
                     continue;
                 var (here, next) = backwards ? (to, from) : (from, to);

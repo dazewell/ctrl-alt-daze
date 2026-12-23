@@ -11,7 +11,7 @@ namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 public sealed partial class ConnectionViewModel : ObservableObject
 {
     /// <summary>What a link can wait for, for any step.</summary>
-    public static IReadOnlyList<string> Conditions { get; } = ["When it works", "Only if it fails", "Whatever happens"];
+    public static IReadOnlyList<string> Conditions { get; } = [LineWords.WhenItWorks, LineWords.OnlyIfFails, LineWords.Always];
 
     private readonly IReadOnlyList<LinkOption> _options;
     private readonly Action<ConnectionViewModel, LinkOption> _changed;
@@ -24,8 +24,9 @@ public sealed partial class ConnectionViewModel : ObservableObject
     /// <param name="answers">The answers it is for (D-173).</param>
     /// <param name="choices">The answers <paramref name="from"/> can give; empty = it doesn't ask.</param>
     /// <param name="branches">Some link from there names an answer, so a plain one is for the others.</param>
+    /// <param name="evenIfFails">Its step still ignores failures (D-185): a row of its own, until another is picked.</param>
     /// <param name="changed">A row was picked.</param>
-    internal ConnectionViewModel(string from, string to, string text, EdgeWhen when, IReadOnlyList<string> answers, IReadOnlyList<StepAnswer> choices, bool branches,
+    internal ConnectionViewModel(string from, string to, string text, EdgeWhen when, IReadOnlyList<string> answers, IReadOnlyList<StepAnswer> choices, bool branches, bool evenIfFails,
         Action<ConnectionViewModel, LinkOption> changed)
     {
         From = from;
@@ -37,6 +38,8 @@ public sealed partial class ConnectionViewModel : ObservableObject
         if (answers.Count > 1) // set in the link's menu on the canvas; here it stays as one row until another is picked
             options.Insert(1, new(AnswerWords.Join(answers, choices), EdgeWhen.Success, answers));
         options.AddRange([new(Conditions[1], EdgeWhen.Failure, []), new(Conditions[2], EdgeWhen.Always, [])]);
+        if (evenIfFails)
+            options.Insert(0, new(LineWords.EvenIfFails, EdgeWhen.Success, []));
         _options = options;
         Options = [.. options.Select(o => o.Text)];
         WhenIndex = options.FindIndex(o => o.When == when && o.Answers.Count == answers.Count && o.Answers.Zip(answers, StepAnswers.Same).All(same => same));
@@ -50,7 +53,7 @@ public sealed partial class ConnectionViewModel : ObservableObject
     /// <summary>"Runs after Connect" (into this step) or "Show a message runs after this" (out of it).</summary>
     public string Text { get; }
 
-    /// <summary>The ComboBox's items, in <see cref="WhenIndex"/> order: "When it works" (or the answers), "Only if it fails", "Whatever happens".</summary>
+    /// <summary>The ComboBox's items, in <see cref="WhenIndex"/> order: "When it works" (or the answers), "Only if it fails", "Always".</summary>
     public IReadOnlyList<string> Options { get; }
 
     [ObservableProperty]

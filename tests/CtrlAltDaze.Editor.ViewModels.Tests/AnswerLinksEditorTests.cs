@@ -211,7 +211,7 @@ public sealed class AnswerLinksEditorTests : IDisposable
     {
         _canvas.Select("say");
         var link = _inspector.Connections.Single();
-        Assert.Equal(["Any other answer", "1 hour", "2 hours", "Not today", "Only if it fails", "Whatever happens"], link.Options);
+        Assert.Equal(["Any other answer", "1 hour", "2 hours", "Not today", "Only if it fails", "Always"], link.Options);
         Assert.Equal(3, link.WhenIndex);
 
         link.WhenIndex = 1;

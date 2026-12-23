@@ -80,7 +80,7 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
     [ObservableProperty]
     public partial string Glyph { get; private set; } = "";
 
-    /// <summary>"Run the next steps anyway" policy: dashed border + "Failure ignored" chip (UX §5.3).</summary>
+    /// <summary>"It doesn't matter" policy: dashed border + "Failure ignored" chip (UX §5.3).</summary>
     [ObservableProperty]
     public partial bool MayFail { get; private set; }
 

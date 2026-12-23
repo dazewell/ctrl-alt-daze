@@ -71,18 +71,18 @@ flows:
       - { id: m17a, step: wait, with: { duration: 1s } }
       - { id: m17b, step: time.check, onFailure: ignore }
       - { id: m18, step: flag.set, with: { name: big-18 }, after: [m16, m15] }
-      - { id: m19, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [m18, m17] }
+      - { id: m19, step: pc.locked, with: { is: unlocked }, onFailure: skip, after: [m18, m17] }
       - { id: m20, step: wait, with: { duration: 1s }, after: [m18, m17] }
       - { id: m21, step: notify, with: { text: "Step 21", sound: false }, after: [m17] }
       - { id: m22, step: network.internet, onFailure: ignore, after: [m21, { id: m19, when: failure }] }
-      - { id: m23, step: power.source, onFailure: ignore, after: [m19, m20] }
-      - { id: m24, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [m21, m19, m20] }
+      - { id: m23, step: power.source, onFailure: ignore, after: [{ id: m19, when: always }, m20] }
+      - { id: m24, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [m21, { id: m19, when: always }, m20] }
       - { id: m25, step: file.check, with: { path: "%WINDIR%" }, after: [m24, m22, m23] }
-      - { id: m26, step: process.check, with: { program: explorer }, onFailure: ignore, after: [m22] }
+      - { id: m26, step: process.check, with: { program: explorer }, onFailure: skip, after: [m22] }
       - { id: m27, step: time.check, onFailure: ignore, after: [m23, m24] }
       - { id: m28, step: flag.set, with: { name: big-28 }, after: [m27] }
       - { id: m29, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [m27, m25, { id: m26, when: failure }] }
-      - { id: m30, step: wait, with: { duration: 1s }, after: [m26, m25] }
+      - { id: m30, step: wait, with: { duration: 1s }, after: [{ id: m26, when: always }, m25] }
       - { id: m31, step: notify, with: { text: "Step 31", sound: false }, after: [m27] }
       - { id: m32, step: network.internet, onFailure: ignore, after: [{ id: m28, when: failure }] }
       - { id: m33, step: power.source, onFailure: ignore, after: [m28, m30] }
@@ -101,10 +101,10 @@ flows:
       - { id: m44, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [m42] }
       - { id: m45, step: file.check, with: { path: "%WINDIR%" }, after: [m40, m41, m42] }
       - { id: m46, step: process.check, with: { program: explorer }, onFailure: ignore, after: [m40, m42, m41] }
-      - { id: m47, step: time.check, onFailure: ignore, after: [m42] }
+      - { id: m47, step: time.check, onFailure: skip, after: [m42] }
       - { id: m48, step: flag.set, with: { name: big-48 }, after: [m45, m43, m46] }
       - { id: m49, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [m44, { id: m47, when: failure }] }
-      - { id: m50, step: wait, with: { duration: 1s }, after: [m47] }
+      - { id: m50, step: wait, with: { duration: 1s }, after: [{ id: m47, when: always }] }
       - { id: m51, group: [m51a, m51b], after: [m50, m48] }
       - { id: m51a, step: wait, with: { duration: 1s } }
       - { id: m51b, step: notify, with: { text: "Step 51", sound: false } }
@@ -127,22 +127,22 @@ flows:
       - { id: p11, step: notify, with: { text: "Step 11", sound: false }, after: [p4] }
       - { id: p12, step: network.internet, onFailure: ignore, after: [p8] }
       - { id: p13, step: power.source, onFailure: ignore, after: [p10] }
-      - { id: p14, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [p12, p9, p11] }
+      - { id: p14, step: file.space, with: { gb: "1" }, onFailure: skip, after: [p12, p9, p11] }
       - { id: p15, step: file.check, with: { path: "%WINDIR%" }, after: [p11, p12, p10] }
-      - { id: p16, step: process.check, with: { program: explorer }, onFailure: ignore, after: [p14, p13] }
-      - { id: p17, group: [p17a, p17b], after: [p14, p15, p13] }
+      - { id: p16, step: process.check, with: { program: explorer }, onFailure: ignore, after: [{ id: p14, when: always }, p13] }
+      - { id: p17, group: [p17a, p17b], after: [{ id: p14, when: always }, p15, p13] }
       - { id: p17a, step: wait, with: { duration: 1s } }
       - { id: p17b, step: time.check, onFailure: ignore }
       - { id: p18, step: flag.set, with: { name: big-18 }, after: [{ id: p14, when: failure }, p15, p13] }
-      - { id: p19, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [p14] }
+      - { id: p19, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [{ id: p14, when: always }] }
       - { id: p20, step: wait, with: { duration: 1s }, after: [p16, p18, p19] }
       - { id: p21, step: notify, with: { text: "Step 21", sound: false }, after: [{ id: p18, when: failure }, p17, p19] }
-      - { id: p22, step: network.internet, onFailure: ignore, after: [p20, p21] }
+      - { id: p22, step: network.internet, onFailure: skip, after: [p20, p21] }
       - { id: p23, step: power.source, onFailure: ignore, after: [p20, { id: p21, when: failure }] }
-      - { id: p24, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [p22] }
-      - { id: p25, step: file.check, with: { path: "%WINDIR%" }, after: [p22] }
+      - { id: p24, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [{ id: p22, when: always }] }
+      - { id: p25, step: file.check, with: { path: "%WINDIR%" }, after: [{ id: p22, when: always }] }
       - { id: p26, step: process.check, with: { program: explorer }, onFailure: ignore, after: [{ id: p22, when: failure }] }
-      - { id: p27, step: time.check, onFailure: ignore, after: [p22] }
+      - { id: p27, step: time.check, onFailure: ignore, after: [{ id: p22, when: always }] }
       - { id: p28, step: flag.set, with: { name: big-28 }, after: [{ id: p23, when: failure }] }
       - { id: p29, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [p27, p26] }
       - { id: p30, step: wait, with: { duration: 1s }, after: [p28, p26, p25] }
@@ -154,24 +154,24 @@ flows:
       - { id: p34b, step: file.space, with: { gb: "1" }, onFailure: ignore }
       - { id: p35, step: file.check, with: { path: "%WINDIR%" }, after: [p29, p33] }
       - { id: p36, step: process.check, with: { program: explorer }, onFailure: ignore, after: [p35] }
-      - { id: p37, step: time.check, onFailure: ignore, after: [p34, p35] }
+      - { id: p37, step: time.check, onFailure: skip, after: [p34, p35] }
       - { id: p38, step: flag.set, with: { name: big-38 }, after: [p36, { id: p37, when: failure }] }
-      - { id: p39, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [p36, p37] }
-      - { id: p40, step: wait, with: { duration: 1s }, after: [p37, p36] }
-      - { id: p41, step: notify, with: { text: "Step 41", sound: false }, after: [p37, p36] }
+      - { id: p39, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [p36, { id: p37, when: always }] }
+      - { id: p40, step: wait, with: { duration: 1s }, after: [{ id: p37, when: always }, p36] }
+      - { id: p41, step: notify, with: { text: "Step 41", sound: false }, after: [{ id: p37, when: always }, p36] }
       - { id: p42, step: network.internet, onFailure: ignore, after: [p38, p40] }
       - { id: p43, step: power.source, onFailure: ignore, after: [p39, p38, p41] }
       - { id: p44, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [{ id: p38, when: failure }] }
       - { id: p45, step: file.check, with: { path: "%WINDIR%" }, after: [p42, p44] }
-      - { id: p46, step: process.check, with: { program: explorer }, onFailure: ignore, after: [p44, p42] }
+      - { id: p46, step: process.check, with: { program: explorer }, onFailure: skip, after: [p44, p42] }
       - { id: p47, step: time.check, onFailure: ignore, after: [p42] }
       - { id: p48, step: flag.set, with: { name: big-48 }, after: [p44, p42, p43] }
       - { id: p49, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [p44, p42, p43] }
-      - { id: p50, step: wait, with: { duration: 1s }, after: [p46, p47] }
+      - { id: p50, step: wait, with: { duration: 1s }, after: [{ id: p46, when: always }, p47] }
       - { id: p51, group: [p51a, p51b], after: [p49] }
       - { id: p51a, step: wait, with: { duration: 1s } }
       - { id: p51b, step: notify, with: { text: "Step 51", sound: false } }
-      - { id: p52, step: network.internet, onFailure: ignore, after: [p46] }
+      - { id: p52, step: network.internet, onFailure: ignore, after: [{ id: p46, when: always }] }
       - { id: p53, step: power.source, onFailure: ignore, after: [p48] }
       - { id: p54, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [{ id: p46, when: failure }, p48] }
       - { id: p55, step: file.check, with: { path: "%WINDIR%" }, after: [p54] }
@@ -183,26 +183,26 @@ flows:
       - { id: p61, step: notify, with: { text: "Step 61", sound: false }, after: [p56, p57] }
       - { id: p62, step: network.internet, onFailure: ignore, after: [p56] }
       - { id: p63, step: power.source, onFailure: ignore, after: [p59, p61] }
-      - { id: p64, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [{ id: p62, when: failure }] }
+      - { id: p64, step: file.space, with: { gb: "1" }, onFailure: skip, after: [{ id: p62, when: failure }] }
       - { id: p65, step: file.check, with: { path: "%WINDIR%" }, after: [p60, p59] }
-      - { id: p66, step: process.check, with: { program: explorer }, onFailure: ignore, after: [p64] }
+      - { id: p66, step: process.check, with: { program: explorer }, onFailure: ignore, after: [{ id: p64, when: always }] }
       - { id: p67, step: time.check, onFailure: ignore, after: [{ id: p64, when: failure }, p65] }
-      - { id: p68, group: [p68a, p68b], after: [p63, p65, p64] }
+      - { id: p68, group: [p68a, p68b], after: [p63, p65, { id: p64, when: always }] }
       - { id: p68a, step: wait, with: { duration: 1s } }
       - { id: p68b, step: flag.set, with: { name: big-68 } }
-      - { id: p69, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [p64, p65, p63] }
+      - { id: p69, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [{ id: p64, when: always }, p65, p63] }
       - { id: p70, step: wait, with: { duration: 1s }, after: [p68, p66] }
       - { id: p71, step: notify, with: { text: "Step 71", sound: false }, after: [p66] }
       - { id: p72, step: network.internet, onFailure: ignore, after: [p71, p70] }
       - { id: p73, step: power.source, onFailure: ignore, after: [p70] }
       - { id: p74, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [p71, p70] }
       - { id: p75, step: file.check, with: { path: "%WINDIR%" }, after: [p70, p71] }
-      - { id: p76, step: process.check, with: { program: explorer }, onFailure: ignore, after: [p74, p73, p72] }
+      - { id: p76, step: process.check, with: { program: explorer }, onFailure: skip, after: [p74, p73, p72] }
       - { id: p77, step: time.check, onFailure: ignore, after: [p74] }
-      - { id: p78, step: flag.set, with: { name: big-78 }, after: [p76, p77] }
+      - { id: p78, step: flag.set, with: { name: big-78 }, after: [{ id: p76, when: always }, p77] }
       - { id: p79, step: pc.locked, with: { is: unlocked }, onFailure: ignore, after: [p77, { id: p76, when: failure }] }
-      - { id: p80, step: wait, with: { duration: 1s }, after: [p76, p77] }
-      - { id: p81, step: notify, with: { text: "Step 81", sound: false }, after: [p77, p76] }
+      - { id: p80, step: wait, with: { duration: 1s }, after: [{ id: p76, when: always }, p77] }
+      - { id: p81, step: notify, with: { text: "Step 81", sound: false }, after: [p77, { id: p76, when: always }] }
       - { id: p82, step: network.internet, onFailure: ignore, after: [p80, p78] }
       - { id: p83, step: power.source, onFailure: ignore, after: [p79, p80, p78] }
       - { id: p84, step: file.space, with: { gb: "1" }, onFailure: ignore, after: [p83, p82] }

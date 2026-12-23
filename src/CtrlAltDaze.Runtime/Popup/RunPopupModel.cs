@@ -178,7 +178,7 @@ public sealed class RunPopupModel
         var view = new PopupView(runId, flowId, run.Flow.Name, "Done", null, 1, "Took " + Seconds(took), null,
             PopupTone.Succeeded, duration, false);
         // Only what the flow wasn't ready for: a may-fail step or a failure with a fallback isn't the problem (D-163).
-        var handled = FlowShape.WithFallback(run.Flow);
+        var handled = FlowShape.ReadyForFailure(run.Flow);
         var problem = run.Finished.FirstOrDefault(r => r.Outcome == NodeOutcome.Failed && !handled.Contains(r.NodeId) || r.IsPartialCall);
         return outcome switch
         {
@@ -226,7 +226,7 @@ public sealed class RunPopupModel
             return $"{run.NameOf(problem.NodeId)} didn't work, so it went on without it.";
         var called = problem.Called!;
         var calledFlow = run.CalledFlows.GetValueOrDefault(called.RunId) ?? new Flow(called.FlowId, called.FlowName, []);
-        var handled = FlowShape.WithFallback(calledFlow);
+        var handled = FlowShape.ReadyForFailure(calledFlow);
         var inner = called.Nodes.FirstOrDefault(r => r.Outcome == NodeOutcome.Failed && !handled.Contains(r.NodeId) || r.IsPartialCall);
         var track = new RunTrack(calledFlow, run.Started);
         foreach (var flow in run.CalledFlows)

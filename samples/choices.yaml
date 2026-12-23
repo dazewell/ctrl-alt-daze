@@ -1,5 +1,8 @@
 # The editor's radio choices (scripts/tests/editor-choices.ps1, X-023): one step per "If it fails" setting, no triggers.
 version: 1
+library:
+  bluetooth:
+    headphones: { address: "00:11:22:33:44:55", name: "Studio Headphones" }
 flows:
   choices:
     name: Choices

@@ -115,7 +115,7 @@ cards take no `with`/`timeout`/`retry`/`only`. A failed node with an outgoing `w
 handled its failure: its `onFailure` policy is not applied, the fallback runs, its `success` dependents are
 skipped, and if nothing else went wrong the flow ends Succeeded (D-024, D-065). `Model/FlowShape`: `Fallbacks`
 (units with an incoming failure edge, or a success edge from a fallback; members follow their card),
-`WithFallback` (units with an outgoing failure edge), `UnitOf`. Durations "500ms", "20s", "1m30s" (`Model/Duration`). Enums read
+`WithFallback` (units with an outgoing failure edge: their other branches are alternatives), `ReadyForFailure` (a failure or an always edge: no stop, no problem; D-185), `UnitOf`. Durations "500ms", "20s", "1m30s" (`Model/Duration`). Enums read
 case-insensitively, written camelCase. Full example: `tests/CtrlAltDaze.Core.Tests/Fixtures/full.yaml`.
 
 Pipeline (Core): `ConfigYaml.Load` → static-context DTOs (`Yaml/ConfigDocument`, all scalars strings, D-023;

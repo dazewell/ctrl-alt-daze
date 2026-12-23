@@ -32,7 +32,7 @@ public static class RunWords
         ArgumentNullException.ThrowIfNull(title);
         if (run.Outcome == FlowOutcome.Succeeded && flow is not null && Outcomes.Fix(flow, run.Nodes) is { } fix)
             return $"{run.FlowName} worked. {Outcomes.FixSentence(flow, run.Nodes, fix, title)}";
-        var handled = flow is null ? null : FlowShape.WithFallback(flow);
+        var handled = flow is null ? null : FlowShape.ReadyForFailure(flow);
         var failed = run.Nodes.FirstOrDefault(n => n.Outcome == NodeOutcome.Failed && handled?.Contains(n.NodeId) != true)
             ?? (run.Outcome == FlowOutcome.Succeeded ? null : run.Nodes.FirstOrDefault(n => n.Outcome == NodeOutcome.FailedIgnored)); // runs recorded before D-163
         var reason = failed?.Error is { } error ? " " + Sentence(FirstLine(error)) : "";

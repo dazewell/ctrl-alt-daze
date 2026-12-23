@@ -39,6 +39,17 @@ public static class FlowShape
     }
 
     /// <summary>
+    /// Units (and their members) whose failure a line of theirs is ready for: "only if it fails" or "always" (D-185). They don't stop the
+    /// flow, and their failure is no problem of the run. Which branches are alternatives is <see cref="WithFallback"/>'s question.
+    /// </summary>
+    public static IReadOnlySet<string> ReadyForFailure(Flow flow)
+    {
+        ArgumentNullException.ThrowIfNull(flow);
+        var sources = flow.Nodes.SelectMany(n => n.After).Where(e => e.When is EdgeWhen.Failure or EdgeWhen.Always).Select(e => e.From);
+        return WithMembers(flow, new HashSet<string>(sources, StringComparer.Ordinal));
+    }
+
+    /// <summary>
     /// Whether another link into the same unit comes from a later step of <paramref name="edge"/>'s source: then the two are ways
     /// that meet again, and one is enough. Otherwise a link for an answer (D-173) is a condition the unit waits for.
     /// </summary>

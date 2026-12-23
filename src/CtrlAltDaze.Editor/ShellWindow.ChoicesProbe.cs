@@ -33,8 +33,9 @@ public sealed partial class ShellWindow
                 && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b) == group).ToList();
             if (buttons.Count != 1)
                 return $"{buttons.Count} groups";
-            var choices = Under<RadioButton>(buttons[0]).OrderBy(b => b.TransformToVisual(buttons[0]).TransformPoint(default).Y).ToList();
-            return choices.Count != 3 ? $"{choices.Count} choices" : string.Join(",", Enumerable.Range(0, 3).Where(i => choices[i].IsChecked == true));
+            var choices = Choices(buttons[0]);
+            return choices.Count != 3 ? $"{choices.Count} choices"
+                : string.Join(",", Enumerable.Range(0, 3).Where(i => choices[i] is { IsChecked: true, ActualHeight: > 0 }));
         }
 
         async Task<InspectorViewModel> Open(string flow)
@@ -111,7 +112,7 @@ public sealed partial class ShellWindow
             log.WriteLine($"{(untouched ? "ok  " : "FAIL")} looking changed nothing");
             await Pick("stop");
             var group = Under<RadioButtons>(InspectorPaneControl).First(b => b.ActualHeight > 0);
-            Under<RadioButton>(group).OrderBy(b => b.TransformToVisual(group).TransformPoint(default).Y).ElementAt(1).IsChecked = true;
+            Choices(group)[1].IsChecked = true;
             await Settle();
             Check("stop, after choosing Skip", fails, 1);
             var wrote = ViewModel.Editor!.HasChanges && ViewModel.Editor!.Flow?.FindNode("stop")?.OnFailure == Core.Model.FailurePolicy.Skip;
@@ -128,6 +129,13 @@ public sealed partial class ShellWindow
         if (failed)
             Environment.ExitCode = 1;
         Close();
+    }
+
+    /// <summary>The buttons that are really in the window, in the group's order.</summary>
+    private static List<RadioButton> Choices(RadioButtons group)
+    {
+        var made = Under<RadioButton>(group).ToHashSet();
+        return [.. group.Items.OfType<RadioButton>().Where(made.Contains)];
     }
 
     private static IEnumerable<T> Under<T>(DependencyObject parent) where T : DependencyObject

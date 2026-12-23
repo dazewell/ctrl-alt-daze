@@ -209,7 +209,7 @@ public sealed partial class RunOverlayViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Steps with an "if it fails" step: their failure is covered, not shown red (D-167).</summary>
-    private static IReadOnlySet<string> Covered(Flow? flow) => flow is null ? new HashSet<string>() : FlowShape.WithFallback(flow);
+    private static IReadOnlySet<string> Covered(Flow? flow) => flow is null ? new HashSet<string>() : FlowShape.ReadyForFailure(flow);
 
     private static string Steps(int n) => n == 1 ? "1 step" : $"{n} steps";
 

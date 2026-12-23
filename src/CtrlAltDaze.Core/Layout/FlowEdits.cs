@@ -5,7 +5,7 @@ namespace CtrlAltDaze.Core.Layout;
 
 /// <summary>
 /// The outcome of a "run together" edit: the new flow, or the old one with a refusal. <paramref name="DroppedFallback"/>
-/// says an "if it fails" / "whatever happens" link between steps that now start together was removed (D-058).
+/// says an "only if it fails" / "always" link between steps that now start together was removed (D-058).
 /// </summary>
 public readonly record struct GroupResult(Flow Flow, ConnectRefusal Refusal, bool DroppedFallback = false)
 {
@@ -221,7 +221,7 @@ public static class FlowEdits
     /// <summary>
     /// Drop on a pill's left third: run before it (D-083). The dragged step takes all of the target's incoming edges,
     /// kinds kept, replacing its own; the target then waits only for it. Its dependents stay as they are.
-    /// <see cref="GroupResult.DroppedFallback"/> says an "if it fails" / "whatever happens" link of its own went.
+    /// <see cref="GroupResult.DroppedFallback"/> says an "only if it fails" / "always" link of its own went.
     /// </summary>
     public static GroupResult RunBefore(Flow flow, string dragged, string target)
     {

@@ -126,7 +126,7 @@ public class SchedulerTests
     [Fact]
     public void StopCancelsPendingAndAsksToCancelRunning()
     {
-        var scheduler = new Scheduler(Flow(Step("a"), Step("slow"), Step("b", "after: [a]"), Step("c", "after: [{ id: a, when: always }]")));
+        var scheduler = new Scheduler(Flow(Step("a"), Step("slow"), Step("b", "after: [a]"), Step("c", "after: [{ id: b, when: always }]")));
 
         Assert.Equal(["a", "slow"], scheduler.Start());
         Assert.Empty(scheduler.Complete("a", StepResult.Failed));
@@ -155,6 +155,46 @@ public class SchedulerTests
         AssertOutcomes(scheduler, ("a", NodeOutcome.Failed), ("b", NodeOutcome.Skipped), ("c", NodeOutcome.Skipped),
             ("d", NodeOutcome.Succeeded), ("e", NodeOutcome.Succeeded));
         Assert.Equal(FlowOutcome.PartiallySucceeded, scheduler.Result);
+    }
+
+    [Theory]
+    [InlineData("stop")]
+    [InlineData("skip")]
+    public void AnAlwaysLineRunsAfterAFailureWhateverTheStepSays(string policy)
+    {
+        // The line is set to run whether the step works or not, so the flow was ready for the failure (D-185).
+        var scheduler = new Scheduler(Flow(
+            Step("a", $"onFailure: {policy}"), Step("tell", "after: [{ id: a, when: always }]"), Step("b", "after: [a]"), Step("c", "after: [b]")));
+
+        Run(scheduler, ("a", StepResult.Failed));
+
+        AssertOutcomes(scheduler, ("a", NodeOutcome.Failed), ("tell", NodeOutcome.Succeeded), ("b", NodeOutcome.Skipped), ("c", NodeOutcome.Skipped));
+        Assert.Equal(FlowOutcome.Succeeded, scheduler.Result);
+    }
+
+    [Fact]
+    public void AnAlwaysLineDoesntExcuseAJoinThatWaitsForTheStepToWork()
+    {
+        // Unlike an "only if it fails" line, "always" is no other way round: j still needs both.
+        var scheduler = new Scheduler(Flow(
+            Step("a"), Step("other"), Step("tell", "after: [{ id: a, when: always }]"), Step("j", "after: [a, other]")));
+
+        Run(scheduler, ("a", StepResult.Failed));
+
+        AssertOutcomes(scheduler, ("a", NodeOutcome.Failed), ("other", NodeOutcome.Succeeded), ("tell", NodeOutcome.Succeeded), ("j", NodeOutcome.Skipped));
+    }
+
+    [Theory]
+    [InlineData(StepResult.Succeeded)]
+    [InlineData(StepResult.Failed)]
+    public void MovingIgnoreOntoTheLinesRunsTheSame(StepResult result)
+    {
+        var old = Flow(Step("a", "onFailure: ignore"), Step("b", "after: [a]"), Step("c", "after: [b]"), Step("fix", "after: [{ id: a, when: failure }]"));
+        var before = new Scheduler(old);
+        var after = new Scheduler(Core.Layout.FlowLines.OntoLines(old, "a", null));
+
+        Assert.Equal(Run(before, ("a", result)), Run(after, ("a", result)));
+        Assert.Equal(before.Result, after.Result);
     }
 
     [Fact]

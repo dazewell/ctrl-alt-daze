@@ -188,7 +188,7 @@ public class StepValuesTests
                   - { id: batt, step: power.battery }
                   - { id: note, step: notify, after: [c], with: { text: "{bt.device}" } }
             """);
-        Assert.Contains("(Run the next steps anyway)", Only(yaml, Severity.Warning).Message);
+        Assert.Contains("(its failure doesn't matter)", Only(yaml, Severity.Warning).Message);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public class StepValuesTests
     public void RunNextStepsAnywayMayLeaveItEmptyUnlessAFallbackIsWritten()
     {
         const string ignoring = "      - { id: bt, step: bluetooth.connect, onFailure: ignore, with: { device: sony } }\n";
-        Assert.Equal("\"Connect\" may not give it (Run the next steps anyway), so Device can be empty. Add what to show when it has no value.",
+        Assert.Equal("\"Connect\" may not give it (its failure doesn't matter), so Device can be empty. Add what to show when it has no value.",
             Only(Yaml(ignoring + Note("{bt.device}")), Severity.Warning).Message);
         Assert.Empty(Problems(Yaml(ignoring + Note("{bt.device|nothing}"))));
         Assert.Empty(Problems(Yaml(ignoring + Note("{bt.device|}"))));
@@ -209,7 +209,7 @@ public class StepValuesTests
     public void ATypeDefaultPolicyCounts()
     {
         const string defaults = "settings:\n  stepDefaults:\n    bluetooth.connect: { onFailure: ignore }\n";
-        Assert.Contains("(Run the next steps anyway)", Only(Yaml(Bt + Note("{bt.device}"), defaults), Severity.Warning).Message);
+        Assert.Contains("(its failure doesn't matter)", Only(Yaml(Bt + Note("{bt.device}"), defaults), Severity.Warning).Message);
     }
 
     [Fact]
@@ -245,9 +245,12 @@ public class StepValuesTests
                   - { id: s, step: script.powershell, with: { script: "exit 3" } }
                   - { id: note, step: notify, after: [{ id: s, when: failure }], with: { text: "Exit {s.exitCode}" } }
                   - { id: n2, step: notify, after: [{ id: s, when: always }], with: { text: "Exit {s.exitCode}" } }
+                  - { id: late, step: script.powershell, after: [n2], with: { script: "exit 3" } }
+                  - { id: n3, step: notify, after: [{ id: late, when: always }], with: { text: "Exit {late.exitCode}" } }
             """);
+        // An "always" line also runs after a skipped step, but a first step is never skipped (D-185).
         var warning = Assert.Single(Problems(yaml));
-        Assert.Equal("flows.f.nodes.n2.with.text", warning.Path);
+        Assert.Equal("flows.f.nodes.n3.with.text", warning.Path);
     }
 
     [Fact]
