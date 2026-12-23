@@ -130,7 +130,7 @@ public static partial class FlowOutputs
         var ignores = (producer.OnFailure ?? typeDefault?.OnFailure ?? FailurePolicy.Stop) == FailurePolicy.Ignore
             || flow.FindNode(unit) is GroupNode { OnFailure: FailurePolicy.Ignore };
         var withFallback = FlowShape.WithFallback(flow);
-        if (!value.OnFailure && (ignores || withFallback.Contains(unit)))
+        if (!value.OnFailure && (ignores || FlowShape.ReadyForFailure(flow).Contains(unit)))
             return "may fail and the flow carry on";
         var fallbacks = FlowShape.Fallbacks(flow);
         var seen = new HashSet<string>(StringComparer.Ordinal);

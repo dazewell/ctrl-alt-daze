@@ -694,9 +694,9 @@
                                                                               AutomationProperties.Name="If it fails"
                                                                               SelectedIndex="{x:Bind PolicyIndex, Mode=TwoWay}">
                                                                         <!-- FailurePolicy's order -->
-                                                                        <x:String>Stop the flow</x:String>
-                                                                        <x:String>Skip what follows</x:String>
-                                                                        <x:String>Run the next steps anyway</x:String>
+                                                                        <ComboBoxItem Content="Stop the flow" />
+                                                                        <ComboBoxItem Content="Skip what follows" />
+                                                                        <ComboBoxItem Content="It doesn't matter" Visibility="{x:Bind OffersDoesntMatter, Mode=OneWay}" />
                                                                     </ComboBox>
                                                                     <Button Grid.Column="1" VerticalAlignment="Bottom" Content="Reset" Tag="{x:Bind}" Click="OnResetPolicy"
                                                                             AutomationProperties.Name="Reset if it fails to the built-in value" />

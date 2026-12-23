@@ -170,7 +170,7 @@ public static class FlowGraph
         };
     }
 
-    /// <summary>"Only if this fails" / "Whatever happens" on the drawn edge <paramref name="from"/> → <paramref name="to"/>.</summary>
+    /// <summary>When the line runs (D-185), on the drawn edge <paramref name="from"/> → <paramref name="to"/>.</summary>
     public static Flow SetWhen(Flow flow, string from, string to, EdgeWhen when)
     {
         ArgumentNullException.ThrowIfNull(flow);

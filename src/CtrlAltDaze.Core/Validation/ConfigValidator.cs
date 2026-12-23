@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using CtrlAltDaze.Core.Catalog;
 using CtrlAltDaze.Core.Input;
+using CtrlAltDaze.Core.Layout;
 using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Core.Runs;
 
@@ -44,6 +45,7 @@ public static partial class ConfigValidator
         foreach (var checker in checkers)
             checker.Check();
         CheckMenus(config.Flows, config.Settings.StepDefaults, problems);
+        CheckBothWays(config.Flows, config.Settings.StepDefaults, problems);
         CheckPrompts(config.Flows, config.Settings.StepDefaults, problems);
         CheckRepeats(config.Flows, problems);
         CheckEach(config.Flows, config.Library, problems);
@@ -295,6 +297,21 @@ public static partial class ConfigValidator
                     continue;
                 problems.Add(new(Severity.Warning, $"flows.{flow.Id}.triggers[{i}].path",
                     $"The folder {folder} isn't there. This trigger starts working once it is.", flow.Id));
+            }
+        }
+    }
+
+    /// <summary>A step that ignores failures runs its plain lines beside its "only if it fails" ones, which is rarely meant (D-185).</summary>
+    private static void CheckBothWays(IReadOnlyList<Flow> flows, ValueDictionary<StepDefault> defaults, List<Problem> problems)
+    {
+        foreach (var flow in flows)
+        {
+            foreach (var node in flow.Nodes)
+            {
+                var lines = flow.Nodes.SelectMany(n => n.After).Where(e => e.From == node.Id).ToList();
+                if (lines.Exists(e => e.When == EdgeWhen.Failure) && lines.Exists(e => FlowLines.EvenIfItFails(flow, e, defaults)))
+                    problems.Add(new(Severity.Warning, $"flows.{flow.Id}.nodes.{node.Id}.onFailure",
+                        "If this fails, its other lines run beside the \"Only if it fails\" ones. Set when each line runs: \"When it works\" or \"Always\".", flow.Id));
             }
         }
     }
@@ -1033,7 +1050,7 @@ public static partial class ConfigValidator
             if (!StepAnswers.Gives(_nodes[edge.From], catalog))
                 Error(path, $"\"{edge.From}\" doesn't end with an answer, so nothing can depend on which one. Remove \"answer\" from this link.");
             else if (edge.When != EdgeWhen.Success)
-                Error(path, "A link for an answer can't also be for a failure or for whatever happens.");
+                Error(path, "A link for an answer can't also be for a failure or for always.");
             else if (edge.Answers.Any(string.IsNullOrWhiteSpace))
                 Error(path, "Say which answer this link is for.");
             else if (StepAnswers.Of((StepNode)_nodes[edge.From], library) is { } known

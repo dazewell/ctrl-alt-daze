@@ -50,7 +50,9 @@ public sealed class Scheduler
     private readonly List<string> _ready = [];
     private readonly IReadOnlySet<string> _fallbacks;
     private readonly IReadOnlySet<string> _withFallback;
+    private readonly IReadOnlySet<string> _readyForFailure;
     private readonly HashSet<string> _excused = []; // skipped only because a handled failure didn't fire success
+    private readonly HashSet<string> _noProblem = []; // the same for every failure the flow was ready for (D-185): wider than _excused, for the result only
     private readonly HashSet<string> _notRun = [];
     private readonly HashSet<string> _off = [];
     private readonly Dictionary<string, string> _answers = []; // step → what a person answered
@@ -64,6 +66,7 @@ public sealed class Scheduler
         StartAt = startAt;
         _fallbacks = FlowShape.Fallbacks(flow);
         _withFallback = FlowShape.WithFallback(flow);
+        _readyForFailure = FlowShape.ReadyForFailure(flow);
         foreach (var node in flow.Nodes)
         {
             _nodes[node.Id] = node;
@@ -109,7 +112,7 @@ public sealed class Scheduler
 
     /// <summary>Only meaningful once <see cref="IsFinished"/>.</summary>
     public FlowOutcome Result => Core.Runs.Outcomes.Summarize(
-        _outcomes.Select(o => (o.Value, IsHandled(o.Key, o.Value) || _excused.Contains(o.Key))), IsCancelled, IsStopped,
+        _outcomes.Select(o => (o.Value, IsExpected(o.Key, o.Value) || _noProblem.Contains(o.Key))), IsCancelled, IsStopped,
         _partialCall);
 
     private bool _partialCall;
@@ -120,6 +123,9 @@ public sealed class Scheduler
 
     private bool IsHandled(string id, NodeOutcome outcome) =>
         outcome is NodeOutcome.Failed or NodeOutcome.FailedIgnored && _withFallback.Contains(id);
+
+    private bool IsExpected(string id, NodeOutcome outcome) =>
+        outcome is NodeOutcome.Failed or NodeOutcome.FailedIgnored && _readyForFailure.Contains(id);
 
     /// <summary>The steps to start first: units with no incoming edges (cards expanded to their members).</summary>
     public IReadOnlyList<string> Start()
@@ -236,7 +242,7 @@ public sealed class Scheduler
         _outcomes[unit.Id] = outcome;
         if (outcome == NodeOutcome.Cancelled || IsStopped || IsCancelled)
             return;
-        var handled = _outgoing[unit.Id].Any(e => e.Target.After[e.Index].When == EdgeWhen.Failure);
+        var handled = _readyForFailure.Contains(unit.Id);
         if (outcome == NodeOutcome.Failed && !handled && unit.OnFailure is null or FailurePolicy.Stop)
         {
             IsStopped = true;
@@ -301,11 +307,14 @@ public sealed class Scheduler
     {
         var outcome = _fallbacks.Contains(unit.Id) ? NodeOutcome.NotNeeded : NodeOutcome.Skipped;
         // The edges that can't fire all come from a failure its fallback handled (or from a skip excused that way).
-        var excused = outcome == NodeOutcome.Skipped && Enumerable.Range(0, unit.After.Count)
-            .Where(i => _fired.TryGetValue((unit.Id, i), out var fired) && !fired)
-            .All(i => _excused.Contains(unit.After[i].From) || IsHandled(unit.After[i].From, _outcomes[unit.After[i].From]));
+        var quiet = Enumerable.Range(0, unit.After.Count).Where(i => _fired.TryGetValue((unit.Id, i), out var fired) && !fired)
+            .Select(i => unit.After[i].From).ToList();
+        var excused = outcome == NodeOutcome.Skipped && quiet.All(from => _excused.Contains(from) || IsHandled(from, _outcomes[from]));
+        var noProblem = outcome == NodeOutcome.Skipped && quiet.All(from => _noProblem.Contains(from) || IsExpected(from, _outcomes[from]));
         if (excused)
             _excused.Add(unit.Id);
+        if (noProblem)
+            _noProblem.Add(unit.Id);
         if (unit is GroupNode card)
         {
             foreach (var member in card.Members)
@@ -313,6 +322,8 @@ public sealed class Scheduler
                 _outcomes[member] = outcome;
                 if (excused)
                     _excused.Add(member);
+                if (noProblem)
+                    _noProblem.Add(member);
             }
         }
         Finish(unit, outcome);

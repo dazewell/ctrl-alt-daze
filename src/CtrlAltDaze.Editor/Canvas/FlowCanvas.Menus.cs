@@ -181,18 +181,21 @@ public sealed partial class FlowCanvas
         var menu = new MenuFlyout();
         menu.Items.Add(Item("Add a step here…", "", () => ShowQuickAdd(at, null, edge)));
         menu.Items.Add(new MenuFlyoutSeparator());
+        var evenIfFails = _viewModel?.EvenIfItFails(edge) == true; // an older setting on the step (D-185): shown until another is picked
+        if (evenIfFails)
+            menu.Items.Add(new ToggleMenuFlyoutItem { Text = LineWords.EvenIfFails, IsChecked = true });
         void Add(string text, EdgeWhen when)
         {
-            var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = edge.When == when };
+            var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = edge.When == when && !evenIfFails };
             item.Click += (_, _) => _viewModel?.SetWhen(edge, when);
             menu.Items.Add(item);
         }
         if (_viewModel is { } vm && vm.AnswerChoices(edge.From) is { Count: > 0 } choices)
             AddAnswers(vm, choices);
         else
-            Add("When it works", EdgeWhen.Success);
-        Add("Only if this fails", EdgeWhen.Failure);
-        Add("Whatever happens", EdgeWhen.Always);
+            Add(LineWords.WhenItWorks, EdgeWhen.Success);
+        Add(LineWords.OnlyIfFails, EdgeWhen.Failure);
+        Add(LineWords.Always, EdgeWhen.Always);
         menu.Items.Add(new MenuFlyoutSeparator());
         var remove = new MenuFlyoutItem { Text = "Remove connection", Icon = new FontIcon { Glyph = "" } };
         remove.Click += (_, _) => _viewModel?.Disconnect(edge);
@@ -203,7 +206,7 @@ public sealed partial class FlowCanvas
         void AddAnswers(FlowCanvasViewModel canvas, IReadOnlyList<StepAnswer> choices)
         {
             var named = canvas.AnswersOf(edge);
-            var any = new ToggleMenuFlyoutItem { Text = AnswerWords.Other, IsChecked = edge.When == EdgeWhen.Success && named.Count == 0 };
+            var any = new ToggleMenuFlyoutItem { Text = AnswerWords.Other, IsChecked = edge.When == EdgeWhen.Success && named.Count == 0 && !evenIfFails };
             any.Click += (_, _) => canvas.SetAnswers(edge, []);
             menu.Items.Add(any);
             foreach (var choice in choices)

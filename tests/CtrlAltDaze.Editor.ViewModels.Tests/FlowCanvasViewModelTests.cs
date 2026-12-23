@@ -87,7 +87,7 @@ public sealed class FlowCanvasViewModelTests : IDisposable
         Assert.Equal(EdgeStyle.Normal, _canvas.Edges.Single(e => e.To == "vol").Style);
         var fallback = _canvas.Edges.Single(e => e.To == "note");
         Assert.Equal(EdgeStyle.IfFails, fallback.Style);
-        Assert.Equal("If it fails", fallback.Chip);
+        Assert.Equal("Only if it fails", fallback.Chip);
     }
 
     [Fact]
@@ -533,17 +533,17 @@ public sealed class FlowCanvasViewModelTests : IDisposable
     }
 
     [Fact]
-    public void LinkingAFallbackKeepsAChosenPolicy()
+    public void LinkingAFallbackKeepsSkipAndMovesIgnoreOntoTheLines()
     {
         var notes = Notes();
         _canvas.Edit(f => f with { Nodes = [.. f.Nodes.Select(n => n.Id == "bt" ? n with { OnFailure = FailurePolicy.Skip } : n)] });
 
-        Assert.Equal(ConnectRefusal.None, _canvas.LinkFallback("out", "vol")); // out: Run the next steps anyway
+        Assert.Equal(ConnectRefusal.None, _canvas.LinkFallback("out", "vol")); // out: its failure doesn't matter
         _canvas.SetWhen(_canvas.Edges.Single(e => e.From == "bt" && e.To == "vol"), EdgeWhen.Failure);
 
-        Assert.Equal(FailurePolicy.Ignore, Policy("out"));
+        Assert.Equal(FailurePolicy.Skip, Policy("out")); // it has lines, so they say when they run (D-185)
         Assert.Equal(FailurePolicy.Skip, Policy("bt"));
-        Assert.Empty(notes);
+        Assert.Equal([FlowCanvasViewModel.OntoLinesNote], notes.Select(n => n.Text));
     }
 
     [Fact]

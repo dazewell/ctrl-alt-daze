@@ -101,7 +101,7 @@ public sealed partial class InspectorViewModel
             effective.RetryCount > 0
                 ? $"Try again {Times(effective.RetryCount)}, wait {Seconds(effective.RetryDelay)} between tries"
                 : "Don't try again",
-            StepDefaultRow.Policy(effective.OnFailure),
+            .. effective.OnFailure == FailurePolicy.Ignore ? Array.Empty<string>() : [StepDefaultRow.Policy(effective.OnFailure)],
         ];
         if (descriptor?.Conditions.Count > 0 && effective.Only is { } only)
         {
@@ -166,7 +166,8 @@ public sealed partial class InspectorViewModel
             Timeout = effective.Timeout,
             RetryCount = effective.RetryCount,
             RetryDelay = effective.RetryCount > 0 ? effective.RetryDelay : _previousDefault?.RetryDelay,
-            OnFailure = effective.OnFailure,
+            // "It doesn't matter" is an older setting that isn't given to more steps (D-185).
+            OnFailure = effective.OnFailure == FailurePolicy.Ignore ? _previousDefault?.OnFailure : effective.OnFailure,
             // "Always" with no condition default is the built-in: no key (B8).
             Only = effective.Only == StepNode.OnlyAlways && _previousDefault?.Only is null ? null : effective.Only,
         });

@@ -44,6 +44,10 @@ public sealed partial class InspectorViewModel
     [ObservableProperty]
     public partial int ManyPolicyIndex { get; set; } = -1;
 
+    /// <summary>As <see cref="OffersDoesntMatter"/>: all of them have it.</summary>
+    [ObservableProperty]
+    public partial bool ManyOffersDoesntMatter { get; private set; }
+
     [ObservableProperty]
     public partial BulkRowView ManyPolicyView { get; private set; } = BulkRowView.None;
 
@@ -106,6 +110,7 @@ public sealed partial class InspectorViewModel
 
         var policy = bulk.Row(BulkField.OnFailure);
         ManyPolicyIndex = policy is { State: not BulkState.Mixed, Value: FailurePolicy p } ? (int)p : -1;
+        ManyOffersDoesntMatter = ManyPolicyIndex == (int)FailurePolicy.Ignore;
         ManyPolicyView = View(policy, ManyPolicyTitle, v => StepDefaultRow.Policy((FailurePolicy)v!).ToLowerInvariant(), n, what);
 
         var retries = bulk.Row(BulkField.Retries);

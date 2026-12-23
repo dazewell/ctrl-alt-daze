@@ -161,7 +161,11 @@ public sealed partial class StepDefaultRow : ObservableObject
 
     /// <summary>-1 = not set; else <see cref="FailurePolicy"/> order.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersDoesntMatter))]
     public partial int PolicyIndex { get; set; } = -1;
+
+    /// <summary>"It doesn't matter" is an older setting: shown only where it is set (D-185).</summary>
+    public bool OffersDoesntMatter => PolicyIndex == (int)FailurePolicy.Ignore;
 
     /// <summary>"Always" then the type's conditions; empty when the type has none.</summary>
     public IReadOnlyList<string> OnlyOptions { get; }
@@ -239,7 +243,7 @@ public sealed partial class StepDefaultRow : ObservableObject
     {
         FailurePolicy.Stop => "Stop the flow",
         FailurePolicy.Skip => "Skip what follows",
-        _ => "Run the next steps anyway",
+        _ => "It doesn't matter",
     };
 
     /// <summary>"Give up after 30 s · Try again 2 times · Skip what follows".</summary>

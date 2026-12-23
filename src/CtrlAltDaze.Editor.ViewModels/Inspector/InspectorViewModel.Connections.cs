@@ -42,7 +42,7 @@ public sealed partial class InspectorViewModel
         }
         var self = FlowGraph.TopLevel(flow, id);
         ConnectionViewModel Connection(CanvasEdgeViewModel edge, string text) => new(edge.From, edge.To, text, edge.When, _canvas.AnswersOf(edge),
-            _canvas.AnswerChoices(edge.From), StepAnswers.Branches(flow, edge.From), OnConnectionChanged);
+            _canvas.AnswerChoices(edge.From), StepAnswers.Branches(flow, edge.From), _canvas.EvenIfItFails(edge), OnConnectionChanged);
         string Title(string node) => _canvas.Find(node)?.Title ?? node;
         foreach (var edge in _canvas.Edges.Where(e => e.To == self))
             Connections.Add(Connection(edge, $"Runs after {Title(edge.From)}"));

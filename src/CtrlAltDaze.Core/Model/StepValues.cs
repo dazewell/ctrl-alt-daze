@@ -489,7 +489,8 @@ public static class StepValues
         Known Via(Edge edge)
         {
             if (edge.When == EdgeWhen.Always)
-                return Known.Nothing; // fires from skipped and failed steps too (FEATURES F1)
+                // Fires from skipped and failed steps too (FEATURES F1); a first step is never skipped, so it ran.
+                return edge.From == producerId && !only && producer.After.Count == 0 ? Known.Ran : Known.Nothing;
             if (edge.From == producerId)
                 return edge.When == EdgeWhen.Failure ? Known.Failed : only ? Known.Nothing : policy == FailurePolicy.Ignore ? Known.Ran : Known.Succeeded;
             if (card is not null && edge.From == card.Id)
@@ -511,7 +512,7 @@ public static class StepValues
         if (only)
             return $"{name} may be skipped (Only if), so {value.Title} can be empty";
         if (policy == FailurePolicy.Ignore || cardIgnores)
-            return $"{name} may not give it (Run the next steps anyway), so {value.Title} can be empty";
+            return $"{name} may not give it (its failure doesn't matter), so {value.Title} can be empty";
         return $"{name} may fail or be skipped on the way to this step, so {value.Title} can be empty";
     }
 

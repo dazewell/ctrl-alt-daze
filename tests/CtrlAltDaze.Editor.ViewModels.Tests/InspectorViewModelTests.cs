@@ -681,7 +681,7 @@ public sealed class InspectorViewModelTests : IDisposable
         Assert.NotNull(id);
         Assert.Equal(EdgeWhen.Failure, Step(id!).After.Single(e => e.From == "vol").When);
         Assert.Equal([id!], _canvas.SelectedIds);
-        Assert.Equal("If it fails", _canvas.Edges.Single(e => e.To == id).Chip);
+        Assert.Equal("Only if it fails", _canvas.Edges.Single(e => e.To == id).Chip);
         _canvas.Undo(); // one gesture, one undo step
         Assert.Null(_canvas.Flow!.FindNode(id!));
     }
@@ -717,7 +717,7 @@ public sealed class InspectorViewModelTests : IDisposable
         var fallback = _inspector.Connections[1];
         Assert.Equal(1, fallback.WhenIndex);
 
-        fallback.WhenIndex = 2; // "Whatever happens"
+        fallback.WhenIndex = 2; // "Always"
         Assert.Equal(EdgeWhen.Always, Step("note").After.Single().When);
 
         _inspector.Connections[0].WhenIndex = 1;

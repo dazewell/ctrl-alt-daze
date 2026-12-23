@@ -206,7 +206,7 @@ Status: accepted
 - Revisit if: YamlDotNet gains per-property error recovery.
 
 ## D-024 · 2026-10-31 · An outgoing `when: failure` edge handles the failure
-Status: accepted; its last sentence (a handled failure → PartiallySucceeded) superseded by D-065
+Status: accepted; its last sentence (a handled failure → PartiallySucceeded) superseded by D-065; an `always` edge is ready for the failure too (D-185)
 - Decision: a failed node with at least one outgoing `when: failure` edge doesn't apply its `stop`/`skip`
   policy: the fallback runs and the flow carries on. Its `success` edges still don't fire, so dependents that
   needed success are skipped. A node with no failure edge keeps its policy. A handled failure makes the flow
@@ -718,7 +718,7 @@ Status: accepted (supersedes the "edges between members refused" part of UX §5.
 - Revisit if: users expect the dragged step's dependents to be re-linked to its old predecessors (as Delete does).
 
 ## D-059 · 2026-11-03 · A new fallback switches its source from "Stop the flow" to "Skip what depends on it"
-Status: accepted
+Status: accepted; `ignore` no longer stays when a line is set (D-185)
 - Decision: when an edge from a step or card becomes `when: failure` (inspector "If it fails, run…", Connections,
   edge menu) and the source's policy is `stop`, the editor sets `skip` in the same undo step and says so (§5.7 #46).
   `skip`/`ignore` chosen by the user stay; removing the last fallback doesn't switch back.
@@ -1482,7 +1482,7 @@ Status: accepted (user's bug: `show message` after `check` (success) and `restor
 - Only checked by building: run `scripts/dev-run.ps1` to see the wheel, the menu position and the hamburger row.
 
 ## D-114 · 2026-11-09 · Failure options renamed: "Skip what follows", "Run the next steps anyway"
-Status: accepted (wording only; supersedes the names in D-024/D-025/D-059; YAML `stop`/`skip`/`ignore` and runtime unchanged)
+Status: accepted; "Run the next steps anyway" superseded by D-185 (wording only; supersedes the names in D-024/D-025/D-059; YAML `stop`/`skip`/`ignore` and runtime unchanged)
 - Decision: the per-step "If it fails" options read "Stop the flow" · "Skip what follows" (was "Skip what depends on it") ·
   "Run the next steps anyway" (was "Keep going"); the canvas chip "May fail" is now "Failure ignored". Each description says what
   happens to "When it works" and "Only if it fails" links: Skip drops only the first, Run anyway runs both (D-025).
@@ -2356,3 +2356,16 @@ wrap them, or ellipsis or something else" (their "Any other answer" and "Turn of
 - **Step search:** `StepSearch` (the canvas's "Add a step" box) also opens from "A new step…" in the "If it fails, run…" and answer menus, and from Settings › "Add a step type…", in place of menus inside menus. Its list is inside the flyout: an AutoSuggestBox's own list ran off the bottom of the screen and Esc closed only that list (seen on ZenBoo).
 - The words are part of the line: pointing at or clicking them is pointing at the line.
 - Rejected: wrapping the words on two lines (labels of three answers would touch in Compact spacing) and ellipsis alone (at a 64 gap about six letters are left).
+
+## D-185 · 2026-12-23 · When a line runs is set on the line, not by a step's "Run the next steps anyway"
+User (2026-12-23), choosing "the bigger option": drop "Run the next steps anyway" from the step and set each line to when it works, only if it fails or always. Refines D-024, D-025, D-059, D-114.
+**Decision:** three words everywhere (canvas, line menu, Connections): "When it works", "Only if it fails", "Always". The step keeps Stop and Skip.
+- **Why:** their headphones flow ran both ways: `ignore` on the step fired its plain line beside its "if it fails" one, and nothing on the canvas said so.
+- **"Always" is ready for a failure**, as an "only if it fails" line is: no stop, and the run is "Done" (`FlowShape.ReadyForFailure`). Else a line that reads "Always" would do nothing after a failure under "Stop the flow". Unlike a
+  failure line it makes no alternatives: a join that waits for the step to work is still skipped (`WithFallback` alone decides that).
+- **Old `onFailure: ignore` runs exactly as before.** Its lines read "Even if it fails". Setting any of them, or giving such a step its first line, writes "Always" on its plain lines and `skip` on the step, one undo step, with a note
+  (`FlowLines`). Not converted on load: "Always" also fires after a skipped step (D-025), `ignore` doesn't, so it can differ. `cad validate` and the editor warn where both ways would run.
+- **`ignore` is no longer offered anywhere** (user, 2026-12-23: "Remove it everywhere"), also not on last steps and a card's steps, where no line can say it: such a failure now ends "Done, with a problem" at best. Where an older
+  flow or a type's default has it, it shows as "It doesn't matter" until another choice is picked.
+- Rejected by the user: keeping it only where no line leaves the step.
+- Rejected: a fourth kind of line ("works or fails, but not skipped"), which would convert exactly but can't be told from "Always" by its name.
