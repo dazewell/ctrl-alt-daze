@@ -23,6 +23,9 @@ public static partial class Program
     /// <summary><c>--memory-probe &lt;flow id&gt; &lt;log&gt;</c>, only with <c>--config</c>: see ShellWindow.MemoryProbe (F-036).</summary>
     public static (string FlowId, string Log)? MemoryProbe { get; private set; }
 
+    /// <summary><c>--choices-probe &lt;log&gt;</c>, only with <c>--config</c>: see ShellWindow.ChoicesProbe (X-023).</summary>
+    public static string? ChoicesProbe { get; private set; }
+
     /// <summary><c>--about</c>: open on About and look for updates (the tray's "Version 2.0.0 is out…", D-170).</summary>
     public static bool ShowAbout { get; private set; }
 
@@ -55,6 +58,15 @@ public static partial class Program
             if (ConfigPath is null || probe + 2 >= args.Length)
                 return 2;
             MemoryProbe = (args[probe + 1], Path.GetFullPath(args[probe + 2]));
+        }
+
+        var choices = Array.IndexOf(args, "--choices-probe");
+        if (choices >= 0)
+        {
+            // It changes a step: never on the user's real file.
+            if (ConfigPath is null || choices + 1 >= args.Length)
+                return 2;
+            ChoicesProbe = Path.GetFullPath(args[choices + 1]);
         }
 
         // Session-local names: one editor per signed-in user and file, so a --config instance never hands its
@@ -92,7 +104,7 @@ public static partial class Program
                 new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
             _ = new App();
         });
-        return Environment.ExitCode; // 0 unless the memory probe failed
+        return Environment.ExitCode; // 0 unless a probe failed
     }
 
     [LibraryImport("user32.dll", SetLastError = true)]
