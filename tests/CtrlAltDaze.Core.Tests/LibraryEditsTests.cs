@@ -53,6 +53,70 @@ public class LibraryEditsTests
         Assert.Equal(RenameRefusal.Taken, LibraryEdits.Rename(config, LibraryKind.Bluetooth, "buds", "sony").Refusal);
     }
 
+    [Theory]
+    [InlineData("buds", "nope")]
+    [InlineData("nope", "buds")]
+    [InlineData("buds", "buds")]
+    public void ReplaceWithoutBothItemsChangesNothing(string key, string withKey) =>
+        Assert.Same(Config, LibraryEdits.Replace(Config, LibraryKind.Bluetooth, key, withKey));
+
+    [Fact]
+    public void ReplacingAnAndroidDeviceBringsTheSequencesTheOtherOneLacks()
+    {
+        var config = new Configuration
+        {
+            Library = new Library
+            {
+                Android =
+                [
+                    new AndroidDevice("old", "192.168.1.50", new([new("pc", ["home"]), new("tv", ["back"])])),
+                    new AndroidDevice("new", "192.168.1.60", new([new("tv", ["dpad_up"])])),
+                ],
+            },
+        };
+
+        var sequences = LibraryEdits.Replace(config, LibraryKind.Android, "old", "new").Library.Android[1].Sequences;
+
+        Assert.Equal(["tv", "pc"], sequences.Keys);
+        Assert.Equal(["dpad_up"], sequences["tv"]); // its own stays
+    }
+
+    [Theory]
+    [InlineData("", "b")]
+    [InlineData(", { id: other, step: notify.show, with: { message: x }, after: [ { id: p, answer: b } ] }", "a")]
+    public void APicksLinkMovesToTheReplacementUnlessThatHasItsOwn(string more, string expected)
+    {
+        var load = ConfigYaml.Load($$"""
+            version: 1
+            library:
+              audio: { a: { match: A }, b: { match: B } }
+            flows:
+              f:
+                nodes: [ { id: p, step: prompt.pick, with: { kind: audio } }, { id: n, step: notify.show, with: { message: x }, after: [ { id: p, answer: a } ] }{{more}} ]
+            """);
+        Assert.Empty(load.Problems);
+
+        var flow = LibraryEdits.Replace(load.Config!, LibraryKind.Audio, "a", "b").Flows[0];
+
+        Assert.Equal([expected], Assert.Single(flow.FindNode("n")!.After).Answers);
+    }
+
+    [Fact]
+    public void AReplacedScreenChangesEveryLayoutThatHasItExceptOneThatHasBoth()
+    {
+        var config = new Configuration
+        {
+            Library = new Library
+            {
+                Displays = [new("one", ["OLD"], "x"), new("two", ["tv", "old"], "x"), new("both", ["old", "new"], "x"), new("other", ["tv"], "x")],
+            },
+        };
+
+        var layouts = LibraryEdits.ReplaceScreen(config, "old", "new").Library.Displays;
+
+        Assert.Equal(["new", "tv,new", "old,new", "tv"], layouts.Select(d => string.Join(',', d.Monitors)));
+    }
+
     private static string Param(Configuration config, string flow, string node) =>
         Assert.IsType<ScalarParam>(((StepNode)config.Flows.First(f => f.Id == flow).FindNode(node)!).With["device"]).Text;
 }

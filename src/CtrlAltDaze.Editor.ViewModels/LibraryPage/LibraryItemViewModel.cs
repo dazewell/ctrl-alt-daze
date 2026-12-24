@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CtrlAltDaze.Core.Model;
+using CtrlAltDaze.Editor.ViewModels.Inspector;
 
 namespace CtrlAltDaze.Editor.ViewModels.LibraryPage;
 
@@ -27,9 +29,28 @@ public sealed record LibraryChoice(string Key, string Title)
     public override string ToString() => Title;
 }
 
+/// <summary>A plugged-in screen that can take another's place in the saved layouts.</summary>
+/// <param name="From">The screen it replaces: its device path and shown name.</param>
+public sealed record ScreenChoice(string Monitor, string Title, string Caption, string From, string FromName)
+{
+    public override string ToString() => $"{Title}, {Caption}";
+}
+
 /// <summary>One screen of a saved layout, as the Displays details show it.</summary>
 public sealed record ScreenDetail(string Name, string Port, string Resolution, string Position, string Refresh, bool Primary)
 {
+    /// <summary>The monitor's device path, what a replacement goes by.</summary>
+    public string Monitor { get; init; } = "";
+
+    /// <summary>The screens plugged in now that can take this one's place (D-193); a pick replaces it in every layout.</summary>
+    public ValueList<ScreenChoice> Replacements { get; init; } = [];
+
+    public bool HasReplacements => Replacements.Count > 0;
+
+    public bool NoReplacements => !HasReplacements;
+
+    public string ReplaceName => $"Replace {Name} in every layout";
+
     public string PrimaryText => Primary ? "Primary" : "";
 
     /// <summary>"HDMI-1 · 2560 × 1440 · 60 Hz · at 0, 0 · Primary": one line that wraps in a narrow window.</summary>
@@ -69,7 +90,7 @@ public sealed partial class LibraryItemViewModel : ObservableObject
 
     public string RenameName => $"Rename {Title}";
 
-    public string ReplaceName => $"Replace {Title} with the current layout";
+    public string ReplaceName => $"Replace {Title} everywhere";
 
     public string DetailsName => $"Details of {Title}";
 
@@ -202,10 +223,33 @@ public sealed partial class LibraryItemViewModel : ObservableObject
     [ObservableProperty]
     public partial bool CanRename { get; internal set; }
 
-    /// <summary>Displays: the saved layout can be overwritten with how the screens are set up now, keeping its name,
-    /// so flows that use it get the new layout without being edited.</summary>
+    /// <summary>Everything that uses this item can use another one instead, in one go (D-193).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPickReplacement), nameof(CanTypeReplacement))]
     public partial bool CanReplace { get; internal set; }
+
+    /// <summary>Library items: Replace lists <see cref="ReplaceOptions"/>.</summary>
+    public bool CanPickReplacement => CanReplace && !CanOpenLocation;
+
+    /// <summary>Programs: Replace takes another path.</summary>
+    public bool CanTypeReplacement => CanReplace && CanOpenLocation;
+
+    /// <summary>What can take its place: the current screens (a layout), the Library's other items of its kind, then this PC's devices.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoReplaceOptions))]
+    public partial IReadOnlyList<DeviceOption> ReplaceOptions { get; internal set; } = [];
+
+    public bool HasNoReplaceOptions => ReplaceOptions.Count == 0;
+
+    /// <summary>What Replace does, above its list.</summary>
+    public string ReplaceHint { get; internal init; } = "";
+
+    /// <summary>Programs: why the last Replace didn't happen, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReplaceError))]
+    public partial string? ReplaceError { get; internal set; }
+
+    public bool HasReplaceError => ReplaceError is not null;
 
     /// <summary>Why the last rename didn't happen, or null.</summary>
     [ObservableProperty]

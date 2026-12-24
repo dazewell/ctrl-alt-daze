@@ -122,6 +122,13 @@
                         </Button>
                     </StackPanel>
                     <InfoBar Severity="Warning" IsOpen="{x:Bind HasNote, Mode=OneWay}" Visibility="{x:Bind HasNote, Mode=OneWay}" IsClosable="False" Message="{x:Bind Note, Mode=OneWay}" />
+                    <!-- What Replace did, with Undo until something else changes (D-193). -->
+                    <InfoBar Severity="Success" IsOpen="{x:Bind HasReplaced, Mode=OneWay}" Visibility="{x:Bind HasReplaced, Mode=OneWay}" Message="{x:Bind Replaced, Mode=OneWay}"
+                             CloseButtonClick="OnReplacedClosed">
+                        <InfoBar.ActionButton>
+                            <Button Content="Undo" Click="OnUndoReplace" AutomationProperties.Name="Undo replace" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
 
                     <!-- Empty state -->
                     <StackPanel Visibility="{x:Bind IsEmpty, Mode=OneWay}" Spacing="8" Margin="0,40,0,0" HorizontalAlignment="Center">
@@ -180,7 +187,7 @@
                                             </FlyoutBase.AttachedFlyout>
                                         </HyperlinkButton>
                                         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <ToggleButton IsChecked="{x:Bind ShowDetails, Mode=TwoWay}" Visibility="{x:Bind HasDetails, Mode=OneWay}"
+                                            <ToggleButton IsChecked="{x:Bind ShowDetails, Mode=TwoWay}" Click="OnDetailsClick" Visibility="{x:Bind HasDetails, Mode=OneWay}"
                                                           ToolTipService.ToolTip="What the layout saved" AutomationProperties.Name="{x:Bind DetailsName, Mode=OneWay}" Style="{StaticResource IconToggleButton}">
                                                 <FontIcon Glyph="&#xE946;" FontSize="14" />
                                             </ToggleButton>
@@ -234,16 +241,51 @@
                                                     </Flyout>
                                                 </Button.Flyout>
                                             </Button>
-                                            <Button Visibility="{x:Bind CanReplace, Mode=OneWay}" ToolTipService.ToolTip="Replace with current layout"
-                                                    AutomationProperties.Name="{x:Bind ReplaceName, Mode=OneWay}" Style="{StaticResource IconButton}">
-                                                <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                                            <!-- Replace (D-193): everything that uses the item uses the pick instead. -->
+                                            <Button Visibility="{x:Bind CanPickReplacement, Mode=OneWay}" ToolTipService.ToolTip="Replace everywhere"
+                                                    AutomationProperties.Name="{x:Bind ReplaceName, Mode=OneWay}" Style="{StaticResource IconButton}" Click="OnReplaceOpening">
+                                                <FontIcon Glyph="&#xE8AB;" FontSize="14" />
                                                 <Button.Flyout>
                                                     <Flyout Placement="Bottom">
-                                                        <StackPanel Spacing="8" MaxWidth="300">
-                                                            <TextBlock Text="Saves how your screens are set up now in place of this layout. Flows that use it get the new layout."
-                                                                       Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                                                        <StackPanel Spacing="8" Width="320">
+                                                            <TextBlock Text="{x:Bind ReplaceHint}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                                                            <TextBlock Visibility="{x:Bind HasNoReplaceOptions, Mode=OneWay}" TextWrapping="Wrap"
+                                                                       Text="There's nothing to replace it with yet. Turn the other one on, or add it to your Library first." />
+                                                            <ListView ItemsSource="{x:Bind ReplaceOptions, Mode=OneWay}" SelectionMode="None" IsItemClickEnabled="True" MaxHeight="360"
+                                                                      ItemClick="OnReplaceClick" Tag="{x:Bind}" AutomationProperties.Name="{x:Bind ReplaceName, Mode=OneWay}">
+                                                                <ListView.ItemTemplate>
+                                                                    <DataTemplate x:DataType="vmi:DeviceOption">
+                                                                        <Grid ColumnSpacing="10" Padding="0,6" AutomationProperties.Name="{x:Bind AutomationName}"
+                                                                              Loaded="OnDeviceRowLoaded" DataContextChanged="OnDeviceRowDataContextChanged">
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="Auto" />
+                                                                                <ColumnDefinition Width="*" />
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" />
+                                                                            <StackPanel Grid.Column="1">
+                                                                                <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
+                                                                                <TextBlock Text="{x:Bind Caption}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                                                                            </StackPanel>
+                                                                        </Grid>
+                                                                    </DataTemplate>
+                                                                </ListView.ItemTemplate>
+                                                            </ListView>
+                                                        </StackPanel>
+                                                    </Flyout>
+                                                </Button.Flyout>
+                                            </Button>
+                                            <Button Visibility="{x:Bind CanTypeReplacement, Mode=OneWay}" ToolTipService.ToolTip="Replace everywhere"
+                                                    AutomationProperties.Name="{x:Bind ReplaceName, Mode=OneWay}" Style="{StaticResource IconButton}">
+                                                <FontIcon Glyph="&#xE8AB;" FontSize="14" />
+                                                <Button.Flyout>
+                                                    <Flyout Placement="Bottom">
+                                                        <StackPanel Spacing="8" Width="320">
+                                                            <TextBlock Text="{x:Bind ReplaceHint}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                                                            <TextBox Text="{x:Bind Key}" Header="Program" KeyDown="OnReplaceProgramKeyDown" Tag="{x:Bind}" />
+                                                            <TextBlock Text="{x:Bind ReplaceError, Mode=OneWay}" Visibility="{x:Bind HasReplaceError, Mode=OneWay}"
+                                                                       Foreground="{ThemeResource SystemFillColorCriticalBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
                                                             <Button Content="Replace" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"
-                                                                    Click="OnReplace" Tag="{x:Bind}" />
+                                                                    Click="OnReplaceProgramSave" Tag="{x:Bind}" />
                                                         </StackPanel>
                                                     </Flyout>
                                                 </Button.Flyout>
@@ -283,10 +325,41 @@
                                             <ItemsRepeater.ItemTemplate>
                                                 <DataTemplate x:DataType="vml:ScreenDetail">
                                                     <!-- Name over one wrapping line, so a narrow window loses nothing. -->
-                                                    <StackPanel AutomationProperties.Name="{x:Bind}">
-                                                        <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" />
-                                                        <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" Style="{StaticResource SettingsCardDescription}" />
-                                                    </StackPanel>
+                                                    <Grid ColumnSpacing="8" AutomationProperties.Name="{x:Bind}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" />
+                                                            <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" Style="{StaticResource SettingsCardDescription}" />
+                                                        </StackPanel>
+                                                        <!-- A screen that moved to another port is a new one to Windows: swap it in every layout at once (D-193). -->
+                                                        <Button Grid.Column="1" ToolTipService.ToolTip="Replace in every layout" AutomationProperties.Name="{x:Bind ReplaceName}"
+                                                                Style="{StaticResource IconButton}" VerticalAlignment="Center">
+                                                            <FontIcon Glyph="&#xE8AB;" FontSize="14" />
+                                                            <Button.Flyout>
+                                                                <Flyout Placement="Bottom">
+                                                                    <StackPanel Spacing="8" Width="300">
+                                                                        <TextBlock Text="The screen you pick takes its place in every saved layout, with the same position and resolution."
+                                                                                   Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                                                                        <TextBlock Visibility="{x:Bind NoReplacements}" Text="No other screen is connected right now." TextWrapping="Wrap" />
+                                                                        <ListView ItemsSource="{x:Bind Replacements}" SelectionMode="None" IsItemClickEnabled="True" Visibility="{x:Bind HasReplacements}"
+                                                                                  ItemClick="OnReplaceScreenClick" AutomationProperties.Name="{x:Bind ReplaceName}">
+                                                                            <ListView.ItemTemplate>
+                                                                                <DataTemplate x:DataType="vml:ScreenChoice">
+                                                                                    <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind}">
+                                                                                        <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
+                                                                                        <TextBlock Text="{x:Bind Caption}" Style="{StaticResource SettingsCardDescription}" />
+                                                                                    </StackPanel>
+                                                                                </DataTemplate>
+                                                                            </ListView.ItemTemplate>
+                                                                        </ListView>
+                                                                    </StackPanel>
+                                                                </Flyout>
+                                                            </Button.Flyout>
+                                                        </Button>
+                                                    </Grid>
                                                 </DataTemplate>
                                             </ItemsRepeater.ItemTemplate>
                                         </ItemsRepeater>

@@ -64,6 +64,13 @@ public sealed partial class LibrarySectionViewModel : ObservableObject
 
     public bool HasNote => Note is not null;
 
+    /// <summary>What the last Replace did (D-193), with Undo until something else changes; or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReplaced))]
+    public partial string? Replaced { get; internal set; }
+
+    public bool HasReplaced => Replaced is not null;
+
     // ---- Bound devices (D-116): the "Bind devices" form ----
 
     public bool CanBind => Kind == LibraryKind.Bound;
@@ -171,8 +178,6 @@ public sealed partial class LibrarySectionViewModel : ObservableObject
 /// </summary>
 public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
 {
-    private const string ProgramStep = "process.run", ProgramParam = "path";
-
     private readonly ConfigSession _session;
     private readonly IEngineClient _engine;
     private readonly Action<Action> _post;
@@ -272,7 +277,7 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
 
     /// <summary>The flows that run this program (paths compared ignoring case), in file order.</summary>
     public static IReadOnlyList<FlowLink> ProgramUsers(Configuration config, string path) =>
-        [.. config.Flows.Where(f => f.Nodes.OfType<StepNode>().Any(step => string.Equals(ProgramPath(step), path, StringComparison.OrdinalIgnoreCase))).Select(Link)];
+        [.. config.Flows.Where(f => f.Nodes.OfType<StepNode>().Any(step => string.Equals(LibraryEdits.ProgramPath(step), path, StringComparison.OrdinalIgnoreCase))).Select(Link)];
 
     private static FlowLink Link(Flow flow) => new(flow.Id, flow.Name.Length > 0 ? flow.Name : flow.Id);
 
@@ -280,17 +285,11 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
     public static IReadOnlyList<(string Path, int Flows)> Programs(Configuration config) =>
     [
         .. config.Flows
-            .SelectMany(f => f.Nodes.OfType<StepNode>().Select(ProgramPath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+            .SelectMany(f => f.Nodes.OfType<StepNode>().Select(LibraryEdits.ProgramPath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
             .GroupBy(p => p, StringComparer.OrdinalIgnoreCase)
             .Select(g => (g.First(), g.Count()))
             .OrderBy(p => Path.GetFileName(p.Item1), StringComparer.CurrentCultureIgnoreCase),
     ];
-
-    private static string? ProgramPath(StepNode step) =>
-        step.Step == ProgramStep && step.With.TryGetValue(ProgramParam, out var value) && value is ScalarParam { Text: var text }
-            && text.Trim().Trim('"') is { Length: > 0 } path
-            ? path
-            : null;
 
     // ---- Sync from config.yaml and the live lists ----
 
@@ -325,7 +324,7 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
         }
 
         var existing = section.Items.ToDictionary(i => i.Key, StringComparer.Ordinal);
-        section.Items.Clear();
+        var items = new List<LibraryItemViewModel>();
         foreach (var row in rows)
         {
             if (!existing.TryGetValue(row.Key, out var item))
@@ -334,6 +333,7 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
                     CanOpenLocation = kind is null,
                     HasSequences = kind == LibraryKind.Android,
                     SidesChanged = kind == LibraryKind.Bound ? SetSides : null,
+                    ReplaceHint = ReplaceHint(kind),
                 };
             item.Title = row.Title;
             item.Detail = row.Detail;
@@ -343,7 +343,8 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
             item.Problem = row.Problem;
             item.Removable = kind is not null && CanEdit;
             item.CanRename = kind is LibraryKind.Display or LibraryKind.Android or LibraryKind.Bluetooth or LibraryKind.Bound && CanEdit;
-            item.CanReplace = kind is LibraryKind.Display && CanEdit;
+            item.CanReplace = CanEdit;
+            item.ReplaceOptions = kind is { } replaceable ? ReplaceOptions(config.Library, replaceable, row.Key, live) : [];
             item.RenameText = kind is LibraryKind.Bluetooth or LibraryKind.Bound ? row.Title : row.Key;
             item.BoundIn = kind is { } side && config.Library.BoundWith(side, row.Key).FirstOrDefault() is { } binding
                 ? binding.Name ?? binding.Key
@@ -356,7 +357,11 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
                     audio.FirstOrDefault(c => c.Key == bound.Audio), CanEdit);
             }
             if (kind == LibraryKind.Display)
-                item.Screens = ScreenDetails(config.Library.Displays.First(d => d.Key == row.Key), live);
+            {
+                var screens = WithReplacements(config.Library.Displays.First(d => d.Key == row.Key), live);
+                if (!item.Screens.SequenceEqual(screens)) // an open Replace list stays when nothing changed
+                    item.Screens = screens;
+            }
             if (kind == LibraryKind.Android)
             {
                 var device = config.Library.Android.First(d => d.Key == row.Key);
@@ -365,7 +370,14 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
                 item.AdbText = device.Adb ?? "";
                 SyncSequences(item, config, device);
             }
-            section.Items.Add(item);
+            items.Add(item);
+        }
+        // The same cards stay in place: rebuilding the list would take an open flyout (Replace asks Windows again) off its card.
+        if (!section.Items.SequenceEqual(items))
+        {
+            section.Items.Clear();
+            foreach (var item in items)
+                section.Items.Add(item);
         }
         if (kind == LibraryKind.Bound)
         {
@@ -885,19 +897,101 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
         });
     }
 
+    // ---- Replace (D-193): one item for another, everywhere it is used ----
+
+    private static string ReplaceHint(LibraryKind? kind) => kind switch
+    {
+        null => "Every flow that runs this program runs the new one instead.",
+        LibraryKind.Display => "Every flow that uses this layout uses the one you pick instead.",
+        _ => "Every flow that uses this device uses the one you pick instead.",
+    };
+
+    /// <summary>
+    /// What can take an item's place: for a layout the screens as they are now, then the Library's other items of its kind, then
+    /// this PC's devices that aren't in the Library. An audio device only by one of its direction;
+    /// what can't be picked (a paired keyboard, D-052) is left out, as there is nothing to do with it here.
+    /// </summary>
+    public static IReadOnlyList<DeviceOption> ReplaceOptions(Library library, LibraryKind kind, string key, IReadOnlyList<DeviceInfo>? live)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        var own = LibraryDevices.Items(library, kind).Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
+        var flow = kind == LibraryKind.Audio ? library.Audio.FirstOrDefault(d => d.Key == key)?.Flow : null;
+        var options = LibraryDevices.Options(kind, library, live, null, required: true, canCapture: false).Where(o => o.IsEnabled && o.Source switch
+        {
+            // The pickers list bound devices with the devices of their sides; here one is replaced by its own kind.
+            DeviceSource.Library => o.Key != key && own.Contains(o.Key!) && o.Glyph == LibraryDevices.Glyph(kind)
+                && (flow is null || library.Audio.First(d => d.Key == o.Key).Flow == flow),
+            DeviceSource.Windows => flow is null || LibraryDevices.FlowOf(o.Device!) == flow,
+            _ => false,
+        });
+        return kind == LibraryKind.Display
+            ? [new(DeviceSource.Capture, null, "Current layout", "How your screens are set up now", LibraryDevices.Glyph(kind)), .. options]
+            : [.. options];
+    }
+
+    /// <summary>A layout's screens, each with the plugged-in screens it doesn't have yet.</summary>
+    private static IReadOnlyList<ScreenDetail> WithReplacements(DisplayLayout layout, IReadOnlyList<DeviceInfo>? live)
+    {
+        var free = (live ?? []).Where(d => d.Id is { } id && !LibraryEdits.HasScreen(layout, id)).ToList();
+        return
+        [
+            .. ScreenDetails(layout, live).Select((screen, i) => screen with
+            {
+                Monitor = layout.Monitors[i],
+                Replacements = [.. free.Select(d => new ScreenChoice(d.Id!, d.Value ?? d.Name, d.Value is null ? "" : d.Name, layout.Monitors[i], screen.Name))],
+            }),
+        ];
+    }
+
+    /// <summary>
+    /// Everything that used <paramref name="item"/> uses the pick instead. Another Library item: the flows name it, the old item
+    /// stays unused. A device from Windows or the current screens: this item becomes it under its own key, so flows aren't touched.
+    /// </summary>
+    public async Task ReplaceAsync(LibraryItemViewModel item, DeviceOption option)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(option);
+        if (!CanEdit || !option.IsEnabled || Sections.FirstOrDefault(s => s.Items.Contains(item)) is not { Kind: { } kind } section)
+            return;
+        var key = item.Key;
+        switch (option.Source)
+        {
+            case DeviceSource.Library when option.Key is { } withKey:
+                Replace(section, c => LibraryEdits.Replace(c, kind, key, withKey), (before, after) =>
+                {
+                    var flows = before.Flows.Zip(after.Flows).Count(p => p.First != p.Second);
+                    var bound = before.Library.Bound.Zip(after.Library.Bound).Count(p => p.First != p.Second);
+                    return flows + bound == 0 ? null
+                        : $"{Users(flows, bound)} now {(flows + bound == 1 ? "uses" : "use")} {option.Title} instead of {item.Title}.";
+                }, $"Nothing uses {item.Title} yet, so nothing changed.");
+                break;
+            case DeviceSource.Windows when option.Device is { } device:
+                var title = item.Title;
+                Replace(section, c => c with { Library = LibraryDevices.Become(c.Library, kind, key, device) },
+                    (_, _) => $"{title} is now {option.Title}. Flows that use it follow.", $"{title} is already {option.Title}.");
+                break;
+            case DeviceSource.Capture when kind == LibraryKind.Display:
+                await ReplaceWithCurrentAsync(section, key).ConfigureAwait(false);
+                break;
+        }
+    }
+
+    private static string Users(int flows, int bound)
+    {
+        string? Count(int n, string one) => n switch { 0 => null, 1 => $"1 {one}", _ => $"{n} {one}s" };
+        return string.Join(" and ", new[] { Count(flows, "flow"), Count(bound, "bound device") }.OfType<string>());
+    }
+
     /// <summary>
     /// Displays: overwrites a saved layout with how the screens are set up now (reads only, changes nothing). The key
-    /// stays, so every flow that uses the layout gets the new one without being edited.
+    /// stays, so every flow that uses the layout gets the new one without being edited (D-162).
     /// </summary>
-    [RelayCommand]
-    private async Task ReplaceAsync(LibraryItemViewModel item)
+    private async Task ReplaceWithCurrentAsync(LibrarySectionViewModel section, string key)
     {
-        var section = Section(LibraryKind.Display);
-        if (!CanEdit || section.IsCapturing || !section.Items.Contains(item))
+        if (section.IsCapturing)
             return;
         section.IsCapturing = true;
         section.Note = null;
-        var key = item.Key;
         var answer = await _engine.SendAsync(new PipeRequest { Op = Ops.CaptureDisplayLayout, Key = key }).ConfigureAwait(false);
         _post(() =>
         {
@@ -912,14 +1006,112 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
             }
             if (!CanEdit || _session.Current.Library.Displays.All(d => d.Key != key))
                 return; // removed or renamed while capturing
-            _session.Update(c => c with
+            Replace(section, c => c with
             {
                 Library = c.Library with
                 {
                     Displays = [.. c.Library.Displays.Select(d => d.Key == key ? captured with { Key = key } : d)],
                 },
-            });
+            }, (_, _) => $"{key} is now how your screens are set up. Flows that use it follow.", $"{key} is already how your screens are set up.");
         });
+    }
+
+    /// <summary>Displays › a layout's screen: another plugged-in screen takes its place in every layout that has it.</summary>
+    public void ReplaceScreen(ScreenChoice choice)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        if (!CanEdit)
+            return;
+        Replace(Section(LibraryKind.Display), c => LibraryEdits.ReplaceScreen(c, choice.From, choice.Monitor), (before, after) =>
+        {
+            var changed = before.Library.Displays.Zip(after.Library.Displays).Count(p => p.First != p.Second);
+            var kept = after.Library.Displays.Count(d => LibraryEdits.HasScreen(d, choice.From));
+            return $"{choice.Title} takes the place of {choice.FromName} in {(changed == 1 ? "1 layout" : $"{changed} layouts")}."
+                + (kept == 0 ? "" : kept == 1 ? " 1 layout has both, so it stays as it was." : $" {kept} layouts have both, so they stay as they were.");
+        }, "Those layouts changed in the meantime, so nothing was replaced.");
+    }
+
+    /// <summary>
+    /// Programs: every flow that runs it runs <paramref name="newPath"/> instead. False, with
+    /// <see cref="LibraryItemViewModel.ReplaceError"/> saying why, when the path is empty or the same.
+    /// </summary>
+    public bool ReplaceProgram(LibraryItemViewModel item, string newPath)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(newPath);
+        var section = Section(null);
+        if (!CanEdit || !section.Items.Contains(item))
+            return false;
+        var path = newPath.Trim().Trim('"').Trim();
+        item.ReplaceError = path.Length == 0 ? "Type the new program's path."
+            : string.Equals(path, item.Key, StringComparison.Ordinal) ? "That's the program they run now."
+            : null;
+        if (item.HasReplaceError)
+            return false;
+        var old = item.Key;
+        Replace(section, c => LibraryEdits.ReplaceProgram(c, old, path), (before, after) =>
+        {
+            var flows = before.Flows.Zip(after.Flows).Count(p => p.First != p.Second);
+            return $"{Users(flows, 0)} now {(flows == 1 ? "runs" : "run")} {path} instead of {old}.";
+        }, "No flow runs it anymore, so nothing changed.");
+        return true;
+    }
+
+    /// <summary>The last Replace: each version it was applied to (what's shown, and the saved one while drafts are open) and what it became.</summary>
+    private List<(Configuration Before, Configuration After)>? _replaced;
+
+    private bool _replacing;
+
+    /// <param name="done">What happened, for the bar; null counts as nothing.</param>
+    /// <param name="nothing">Said when the edit changed nothing.</param>
+    private void Replace(LibrarySectionViewModel section, Func<Configuration, Configuration> edit, Func<Configuration, Configuration, string?> done, string nothing)
+    {
+        section.Note = null;
+        ForgetReplaced();
+        // Without drafts both are the same. A draft may have moved off the item already while the saved flow still uses it.
+        string? Said(Configuration c) => edit(c) is var next && next != c ? done(c, next) : null;
+        if ((Said(_session.Current) ?? Said(_session.SavedVersion)) is not { } text)
+        {
+            section.Note = nothing;
+            return;
+        }
+        var versions = new List<(Configuration Before, Configuration After)>();
+        _replacing = true;
+        try
+        {
+            _session.Update(c =>
+            {
+                var next = edit(c);
+                if (next == c)
+                    next = c; // the session keeps the version it has, and Undo finds it by reference
+                versions.Add((c, next));
+                return next;
+            });
+        }
+        finally
+        {
+            _replacing = false;
+        }
+        _replaced = versions;
+        section.Replaced = text;
+    }
+
+    /// <summary>Puts back what the last Replace changed. Offered only while nothing else changed since, so it never drops an edit.</summary>
+    [RelayCommand]
+    private void UndoReplace()
+    {
+        if (_replaced is not { } versions || !CanEdit)
+            return;
+        ForgetReplaced();
+        _session.Update(c => versions.FirstOrDefault(v => ReferenceEquals(v.After, c)).Before ?? c);
+    }
+
+    /// <summary>The bar was closed, or something else changed: no Undo anymore.</summary>
+    public void ForgetReplaced()
+    {
+        _replaced = null;
+        foreach (var section in Sections)
+            section.Replaced = null;
     }
 
     /// <summary>Only items no flow uses: removing one in use would break those flows.</summary>
@@ -947,6 +1139,9 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
     {
         if (e.PropertyName is nameof(ConfigSession.Current) or nameof(ConfigSession.Problems) or nameof(ConfigSession.CanEdit))
             Sync();
+        // Another edit, a saved or dropped draft: Undo would take that back too.
+        if (!_replacing && e.PropertyName is nameof(ConfigSession.Current) or nameof(ConfigSession.Drafts))
+            ForgetReplaced();
         if (e.PropertyName == nameof(ConfigSession.CanEdit))
             OnPropertyChanged(nameof(CanEdit));
     }

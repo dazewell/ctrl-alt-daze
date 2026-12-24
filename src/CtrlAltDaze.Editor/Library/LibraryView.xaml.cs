@@ -294,12 +294,59 @@ public sealed partial class LibraryView : UserControl
         }
     }
 
-    private void OnReplace(object sender, RoutedEventArgs e)
+    // ---- Replace (D-193) ----
+
+    /// <summary>Asks Windows again, so a device plugged in since is in the list.</summary>
+    private void OnReplaceOpening(object sender, RoutedEventArgs e) => RefreshShownSection();
+
+    private void OnDetailsClick(object sender, RoutedEventArgs e) => RefreshShownSection();
+
+    private void RefreshShownSection()
+    {
+        if (_viewModel?.Sections[_viewModel.SelectedIndex].Kind is { } kind && kind != Core.Model.LibraryKind.Bound)
+            _ = _viewModel.RefreshAsync(kind);
+    }
+
+    private void OnReplaceClick(object sender, ItemClickEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not LibraryItemViewModel item || e.ClickedItem is not DeviceOption { IsEnabled: true } option)
+            return;
+        CloseFlyouts(sender);
+        _ = _viewModel?.ReplaceAsync(item, option);
+    }
+
+    private void OnReplaceScreenClick(object sender, ItemClickEventArgs e)
     {
         CloseFlyouts(sender);
-        if ((sender as FrameworkElement)?.Tag is LibraryItemViewModel item)
-            _ = _viewModel?.ReplaceCommand.ExecuteAsync(item);
+        if (e.ClickedItem is ScreenChoice choice)
+            _viewModel?.ReplaceScreen(choice);
     }
+
+    private void OnReplaceProgramSave(object sender, RoutedEventArgs e) => ReplaceProgram(sender as FrameworkElement);
+
+    private void OnReplaceProgramKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key != Windows.System.VirtualKey.Enter)
+            return;
+        e.Handled = true;
+        ReplaceProgram(sender as FrameworkElement);
+    }
+
+    private void ReplaceProgram(FrameworkElement? element)
+    {
+        if (element?.Tag is not LibraryItemViewModel item || BoxBeside(element) is not { } box || _viewModel is null)
+            return;
+        var popups = VisualTreeHelperPopups(element).ToList(); // before the edit, which rebuilds the list
+        if (_viewModel.ReplaceProgram(item, box.Text))
+        {
+            foreach (var popup in popups)
+                popup.IsOpen = false;
+        }
+    }
+
+    private void OnUndoReplace(object sender, RoutedEventArgs e) => _viewModel?.UndoReplaceCommand.Execute(null);
+
+    private void OnReplacedClosed(InfoBar sender, object args) => _viewModel?.ForgetReplaced();
 
     private void OnRemove(object sender, RoutedEventArgs e)
     {

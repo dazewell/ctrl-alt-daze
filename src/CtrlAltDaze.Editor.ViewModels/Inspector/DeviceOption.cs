@@ -256,8 +256,7 @@ public static class LibraryDevices
         {
             LibraryKind.Audio => (library with
             {
-                Audio = [.. library.Audio, new AudioDevice(key, device.Name,
-                    (device.Detail ?? "").StartsWith("Input", StringComparison.Ordinal) ? AudioFlow.Input : AudioFlow.Output)],
+                Audio = [.. library.Audio, new AudioDevice(key, device.Name, FlowOf(device))],
             }, key),
             LibraryKind.Bluetooth => (library with
             {
@@ -265,6 +264,38 @@ public static class LibraryDevices
             }, key),
             LibraryKind.Android => (library with { Android = [.. library.Android, new AndroidDevice(key, device.Name, new([]))] }, key),
             _ => (library, key),
+        };
+    }
+
+    /// <summary>A live audio device's direction.</summary>
+    public static AudioFlow FlowOf(DeviceInfo device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        return (device.Detail ?? "").StartsWith("Input", StringComparison.Ordinal) ? AudioFlow.Input : AudioFlow.Output;
+    }
+
+    /// <summary>
+    /// The Library with an item turned into a live device, keeping its key, so whatever names it follows (D-193). An Android
+    /// device keeps its sequences and adb path; a Bluetooth device takes the new one's name.
+    /// </summary>
+    public static Library Become(Library library, LibraryKind kind, string key, DeviceInfo device)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(device);
+        return kind switch
+        {
+            LibraryKind.Audio => library with
+            {
+                Audio = [.. library.Audio.Select(d => d.Key == key ? d with { Match = device.Name, Flow = FlowOf(device) } : d)],
+            },
+            LibraryKind.Bluetooth => library with
+            {
+                Bluetooth = [.. library.Bluetooth.Select(d => d.Key == key
+                    ? d with { Address = device.Name, Name = Title(kind, device) is var title && title != device.Name ? title : d.Name }
+                    : d)],
+            },
+            LibraryKind.Android => library with { Android = [.. library.Android.Select(d => d.Key == key ? d with { Address = device.Name } : d)] },
+            _ => library,
         };
     }
 
