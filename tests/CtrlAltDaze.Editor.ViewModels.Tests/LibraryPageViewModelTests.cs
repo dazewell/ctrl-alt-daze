@@ -176,6 +176,7 @@ public sealed class LibraryPageViewModelTests : IDisposable
         Assert.False(keyboard.IsEnabled);
         Assert.Equal(LibraryDevices.NotConnectable, keyboard.Caption);
         Assert.DoesNotContain(_session.Current.Library.Bluetooth, d => d.Address == "D3:0C:5D:7D:60:20");
+        Assert.Equal(["Sony"], Item(LibraryKind.Bluetooth, "technics").ReplaceOptions.Select(o => o.Title)); // no keyboard to pick
     }
 
     [Fact]

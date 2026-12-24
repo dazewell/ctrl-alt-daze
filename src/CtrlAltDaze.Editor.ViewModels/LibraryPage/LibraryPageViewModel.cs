@@ -908,14 +908,15 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// What can take an item's place: for a layout the screens as they are now, then the Library's other items of its kind, then
-    /// this PC's devices that aren't in the Library. An audio device only by one of its direction.
+    /// this PC's devices that aren't in the Library. An audio device only by one of its direction;
+    /// what can't be picked (a paired keyboard, D-052) is left out, as there is nothing to do with it here.
     /// </summary>
     public static IReadOnlyList<DeviceOption> ReplaceOptions(Library library, LibraryKind kind, string key, IReadOnlyList<DeviceInfo>? live)
     {
         ArgumentNullException.ThrowIfNull(library);
         var own = LibraryDevices.Items(library, kind).Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
         var flow = kind == LibraryKind.Audio ? library.Audio.FirstOrDefault(d => d.Key == key)?.Flow : null;
-        var options = LibraryDevices.Options(kind, library, live, null, required: true, canCapture: false).Where(o => o.Source switch
+        var options = LibraryDevices.Options(kind, library, live, null, required: true, canCapture: false).Where(o => o.IsEnabled && o.Source switch
         {
             // The pickers list bound devices with the devices of their sides; here one is replaced by its own kind.
             DeviceSource.Library => o.Key != key && own.Contains(o.Key!) && o.Glyph == LibraryDevices.Glyph(kind)
