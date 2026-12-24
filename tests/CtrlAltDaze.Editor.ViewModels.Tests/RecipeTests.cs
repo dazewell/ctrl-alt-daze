@@ -1,8 +1,12 @@
 using CtrlAltDaze.Core.Model;
+using CtrlAltDaze.Core.Runs;
 using CtrlAltDaze.Core.Validation;
 using CtrlAltDaze.Core.Yaml;
 using CtrlAltDaze.Editor.ViewModels.Config;
 using CtrlAltDaze.Editor.ViewModels.Recipes;
+using CtrlAltDaze.Runtime;
+using CtrlAltDaze.Runtime.Menus;
+using CtrlAltDaze.Runtime.Providers;
 
 namespace CtrlAltDaze.Editor.ViewModels.Tests;
 
@@ -99,6 +103,60 @@ public sealed class RecipeTests
                 Assert.All(flow.Nodes.OfType<StepNode>(), s => Assert.True(s.Step == "notify" || Core.Catalog.ProviderCatalog.Checks.Contains(s.Step), $"{flow.Id}: {s.Step}"));
             if (flow.Nodes.OfType<StepNode>().Any(s => s.Step == Core.Catalog.ProviderCatalog.PowerControlId))
                 Assert.Equal(Core.Catalog.ProviderCatalog.PromptAskId, ((StepNode)flow.Nodes[0]).Step);
+        }
+    }
+
+    /// <summary>"Cancel" that only travels in a value looks unconnected in the editor, so it gets a line of its own (D-182).</summary>
+    [Fact]
+    public void AnAnswerThatCancelsHasALineOfItsOwn()
+    {
+        var cancels = 0;
+        foreach (var flow in RecipeBook.All.SelectMany(r => r.Load().Flows))
+        {
+            foreach (var ask in flow.Nodes.OfType<StepNode>().Where(n => n.Step == Core.Catalog.ProviderCatalog.PromptAskId))
+            {
+                foreach (var answer in StepAnswers.Written(ask).Where(a => LaterTime.TryRead(a.Value, out var delay, out _) && delay is null))
+                {
+                    cancels++;
+                    Assert.True(StepAnswers.HasOwnLink(flow, ask.Id, answer.Value), $"{flow.Id}: {answer.Text}");
+                }
+            }
+        }
+        Assert.True(cancels > 0);
+    }
+
+    [Theory]
+    [InlineData("1 hour", "1h", null)]
+    [InlineData("Cancel the timer", "cancel", "The sleep timer is off")]
+    public async Task TheSleepTimerSetsOrCancelsOnceForEachAnswer(string answer, string after, string? said)
+    {
+        using var time = new ManualTime();
+        var (timers, messages) = (new List<string?>(), new List<string?>());
+        var runner = new FlowRunner([new PromptProvider(new Picks(answer)),
+            new Records(Core.Catalog.ProviderCatalog.PowerControlId, c => timers.Add(((ScalarParam)c.Node.With[LaterTime.Param]).Text)),
+            new Records("notify", c => messages.Add(((ScalarParam)c.Node.With["text"]).Text))], time);
+
+        var result = await runner.RunAsync(Get("sleep-timer").Load().Flows[0], Library.Empty, [], TestContext.Current.CancellationToken, "Tray");
+
+        Assert.Equal(FlowOutcome.Succeeded, result.Outcome);
+        Assert.Equal([after], timers);
+        Assert.Equal(said is null ? [] : [said], messages);
+    }
+
+    private sealed class Picks(string text) : IMenuPresenter
+    {
+        public Task<MenuOutcome> ShowAsync(MenuRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(new MenuOutcome(request.Items.Single(i => i.Name == text).FlowId, MenuCloseReason.Picked));
+    }
+
+    private sealed class Records(string id, Action<StepContext> run) : IStepProvider
+    {
+        public string Id => id;
+
+        public Task ExecuteAsync(StepContext context, CancellationToken cancellationToken)
+        {
+            run(context);
+            return Task.CompletedTask;
         }
     }
 
