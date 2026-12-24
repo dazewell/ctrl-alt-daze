@@ -83,6 +83,36 @@ public class LibraryReferenceAuditTests
     }
 
     [Theory, MemberData(nameof(Kinds))]
+    public void ReplacingWithAnotherItemMovesEveryStorageSiteAndKeepsTheOldItemUnused(LibraryKind kind, string key, string newKey, string step, string check, string pick, string setting)
+    {
+        var config = Build(kind, key, step, check, pick, setting);
+        var library = config.Library;
+        config = config with
+        {
+            Library = kind switch
+            {
+                LibraryKind.Audio => library with { Audio = [.. library.Audio, new AudioDevice(newKey, "DELL")] },
+                LibraryKind.Bluetooth => library with { Bluetooth = [.. library.Bluetooth, new BluetoothDevice(newKey, "80:99:E7:2A:AB:A1")] },
+                LibraryKind.Bound => library with { Bound = [.. library.Bound, library.Bound[0] with { Key = newKey }] },
+                LibraryKind.Display => library with { Displays = [.. library.Displays, library.Displays[0] with { Key = newKey }] },
+                _ => library with { Android = [.. library.Android, new AndroidDevice(newKey, "192.168.1.60", new([]))] },
+            },
+        };
+
+        var replaced = LibraryEdits.Replace(config, kind, key, newKey);
+
+        Assert.DoesNotContain(ConfigValidator.Validate(replaced), p => p.Severity == Severity.Error);
+        Assert.True(replaced.Library.Contains(kind, key));
+        Assert.Empty(replaced.Library.BoundWith(kind, key)); // a bound device's side follows too
+        foreach (var site in Sites)
+        {
+            var flow = replaced.Flows.First(f => f.Id == site);
+            Assert.False(LibraryEdits.Uses(flow, replaced, kind, key), $"{site} still uses {key}");
+            Assert.True(LibraryEdits.Uses(flow, replaced, kind, newKey), $"{site} lost {newKey}");
+        }
+    }
+
+    [Theory, MemberData(nameof(Kinds))]
     public void ARemovedItemIsNamedByTheValidatorAtEveryStorageSite(LibraryKind kind, string key, string newKey, string step, string check, string pick, string setting)
     {
         _ = newKey;

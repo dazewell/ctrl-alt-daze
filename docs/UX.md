@@ -12,7 +12,7 @@ Builds on OSD `SettingsWindow.xaml` (cards, InfoBar, HotkeyRecorder), `OsdWindow
   Pages: **Flows** (cards: glyph, name, shortcut, last result, On toggle, Run; a click on the card (not the toggle or Run) → flow editor with
   BreadcrumbBar "Flows › Connect Technics"; New flow: Blank / TV only / Audio → Headphones templates) ·
   **Library** (Pivot: Audio, Bluetooth, Bound devices, Displays, Android, Programs; settings cards with Test and "Used by 2
-  flows", which lists the flows and opens one; layouts, Android, Bluetooth and bound devices Rename (layouts and Android: flows follow the new key; Bluetooth and bound: the shown name changes, the key stays); long names end in an ellipsis with the full text in a tooltip; a disabled Remove says why in its accessible name too (audio devices and programs have no Rename; programs have no Add by hand: they come from flows), a layout's
+  flows", which lists the flows and opens one; layouts, Android, Bluetooth and bound devices Rename (layouts and Android: flows follow the new key; Bluetooth and bound: the shown name changes, the key stays); long names end in an ellipsis with the full text in a tooltip; every card has Replace ("Replace everywhere"), a list of what can take its place, and a bar with Undo after (programs: a path; a screen in a layout's Details: the connected screens, for every layout; D-193); a disabled Remove says why in its accessible name too (audio devices and programs have no Rename; programs have no Add by hand: they come from flows), a layout's
   Details list its screens; an Android card's Sequences panel adds, renames (steps follow), removes (off while used)
   sequences and edits each one's keys as chips in send order (× removes, Alt+Up/Down moves; an editable key box + "Add key"),
   and its Edit flyout changes the address and adb.exe path (D-078, D-156); Bound devices (D-116): "Bind devices" flyout (Bluetooth
@@ -368,8 +368,8 @@ problem. Connect headphones didn't work, so it went on without it." · 15 "Skipp
 didn't work." · 16 "Connect Technics didn't finish. Bluetooth didn't connect in 10 s." · 17 "Connect Technics
 is already running, so this press was ignored." · 18 "Another app uses Alt+Z. Try another one." · 19
 "Couldn't save your changes" / "They'll work until you quit the app." · 20 "Capture current layout" / "Saves
-how your screens are set up now." (a card's "Replace with current layout": "Saves how your screens are set up now in
-place of this layout. Flows that use it get the new layout.") · 21 "Shortcuts are paused. Select Pause shortcuts again to turn them back
+how your screens are set up now." (a card's Replace, D-193: "Every flow that uses this device uses the one you pick instead.", then the
+bar "2 flows now use Sony instead of Technics." with Undo) · 21 "Shortcuts are paused. Select Pause shortcuts again to turn them back
 on." · 22 "You can edit again when this run finishes." · 23 "Add to desktop" / "Puts a shortcut on your desktop
 that runs this flow." · 24 "This shortcut's flow isn't there anymore. You can delete the shortcut." · 25 "Start Daze
 Control to add a desktop shortcut." · 26 "Ctrl Alt Daze can connect only headphones and speakers." · 27 "Use the

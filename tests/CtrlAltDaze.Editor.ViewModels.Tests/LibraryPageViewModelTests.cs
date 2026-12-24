@@ -225,7 +225,7 @@ public sealed class LibraryPageViewModelTests : IDisposable
         _engine.Answer = r => r.Op == Ops.CaptureDisplayLayout ? new PipeMessage { Ok = true, Yaml = yaml } : answer(r);
         var flows = _session.Current.Flows;
 
-        await _page.ReplaceCommand.ExecuteAsync(Item(LibraryKind.Display, "desk"));
+        await _page.ReplaceAsync(Item(LibraryKind.Display, "desk"), Item(LibraryKind.Display, "desk").ReplaceOptions[0]);
 
         var after = Assert.Single(_session.Current.Library.Displays);
         Assert.Equal("desk", after.Key);
@@ -239,10 +239,153 @@ public sealed class LibraryPageViewModelTests : IDisposable
         _engine.IsRunning = false;
         var before = _session.Current.Library.Displays[0];
 
-        await _page.ReplaceCommand.ExecuteAsync(Item(LibraryKind.Display, "desk"));
+        await _page.ReplaceAsync(Item(LibraryKind.Display, "desk"), Item(LibraryKind.Display, "desk").ReplaceOptions[0]);
 
         Assert.Equal("Start Ctrl Alt Daze to capture the layout.", _page.Section(LibraryKind.Display).Note);
         Assert.Equal(before, Assert.Single(_session.Current.Library.Displays));
+    }
+
+    [Fact]
+    public async Task ReplacingWithAnotherLibraryItemMovesTheFlowsAndCanBeUndone()
+    {
+        var before = _session.Current;
+        var old = Item(LibraryKind.Bluetooth, "technics");
+        var sony = Assert.Single(old.ReplaceOptions);
+
+        await _page.ReplaceAsync(old, sony);
+
+        Assert.Equal("2 flows now use Sony instead of Technics.", _page.Section(LibraryKind.Bluetooth).Replaced);
+        Assert.Equal(2, Item(LibraryKind.Bluetooth, "sony").UsedBy);
+        Assert.True(Item(LibraryKind.Bluetooth, "technics").CanRemove);
+        Assert.Equal(1, Item(LibraryKind.Audio, "technics").UsedBy); // the audio device of the same key stays
+
+        _page.UndoReplaceCommand.Execute(null);
+
+        Assert.Equal(before, _session.Current);
+        Assert.False(_page.Section(LibraryKind.Bluetooth).HasReplaced);
+    }
+
+    [Fact]
+    public async Task ReplacingWithADeviceFromWindowsKeepsTheKeySoFlowsFollow()
+    {
+        await _page.RefreshAsync();
+        var item = Item(LibraryKind.Bluetooth, "technics");
+        var flows = _session.Current.Flows;
+
+        await _page.ReplaceAsync(item, item.ReplaceOptions.Single(o => o.Source == DeviceSource.Windows));
+
+        Assert.Equal(new BluetoothDevice("technics", "11:22:33:44:55:66", "WH-1000XM4"), _session.Current.Library.Bluetooth[0]);
+        Assert.Equal(flows, _session.Current.Flows);
+        Assert.Equal("Technics is now WH-1000XM4. Flows that use it follow.", _page.Section(LibraryKind.Bluetooth).Replaced);
+    }
+
+    [Fact]
+    public async Task AnAudioDeviceIsReplacedOnlyByOneOfItsDirection()
+    {
+        // The monitor on another port: Windows calls its sound device something new (Dmitriy, 2026-12-24).
+        var answer = _engine.Answer!;
+        _engine.Answer = r => r.Kind != "audio" ? answer(r) : new PipeMessage
+        {
+            Ok = true,
+            Devices = [new DeviceInfo { Name = "2 - DELL (HDMI)", Detail = "Output" }, new DeviceInfo { Name = "Webcam", Detail = "Input" }],
+        };
+        await _page.RefreshAsync();
+        var item = Item(LibraryKind.Audio, "technics");
+        var option = Assert.Single(item.ReplaceOptions); // neither the Library's mic nor the webcam
+
+        await _page.ReplaceAsync(item, option);
+
+        Assert.Equal(new AudioDevice("technics", "2 - DELL (HDMI)"), _session.Current.Library.Audio[0]);
+        Assert.Equal("Webcam", Assert.Single(Item(LibraryKind.Audio, "mic").ReplaceOptions).Title);
+    }
+
+    [Fact]
+    public async Task ReplacingAnUnusedItemSaysNothingChanged()
+    {
+        var before = _session.Current;
+        var sony = Item(LibraryKind.Bluetooth, "sony");
+
+        await _page.ReplaceAsync(sony, Assert.Single(sony.ReplaceOptions));
+
+        Assert.Same(before, _session.Current);
+        Assert.Equal("Nothing uses Sony yet, so nothing changed.", _page.Section(LibraryKind.Bluetooth).Note);
+    }
+
+    [Fact]
+    public async Task UndoOfAReplaceEndsWithTheNextEdit()
+    {
+        var item = Item(LibraryKind.Bluetooth, "technics");
+        await _page.ReplaceAsync(item, item.ReplaceOptions[0]);
+        _page.Rename(Item(LibraryKind.Bluetooth, "sony"), "Sony 2");
+        var after = _session.Current;
+
+        _page.UndoReplaceCommand.Execute(null);
+
+        Assert.Same(after, _session.Current);
+        Assert.False(_page.Section(LibraryKind.Bluetooth).HasReplaced);
+    }
+
+    [Fact]
+    public async Task UndoOfAReplaceKeepsAnOpenFlowsDraftAsADraft()
+    {
+        _session.UpdateDraft("a", f => f with { Name = "Draft" });
+        var (current, saved) = (_session.Current, _session.SavedFlow("a"));
+        var item = Item(LibraryKind.Bluetooth, "technics");
+
+        await _page.ReplaceAsync(item, item.ReplaceOptions[0]);
+        Assert.NotEqual(saved, _session.SavedFlow("a")); // the file's version follows as well
+        Assert.Equal("Connect Technics", _session.SavedFlow("a")!.Name);
+        _page.UndoReplaceCommand.Execute(null);
+
+        Assert.Equal(current, _session.Current);
+        Assert.Equal(saved, _session.SavedFlow("a"));
+        Assert.True(_session.HasDraft("a"));
+    }
+
+    [Fact]
+    public async Task AScreenOnAnotherPortIsReplacedInEveryLayout()
+    {
+        _session.Update(c => c with { Library = c.Library with { Displays = [.. c.Library.Displays, c.Library.Displays[0] with { Key = "desk-2" }] } });
+        const string moved = @"\\?\DISPLAY#DELA1F2#5&9&0&UID99";
+        var answer = _engine.Answer!;
+        _engine.Answer = r => r.Kind != "displays" ? answer(r) : new PipeMessage
+        {
+            Ok = true, Devices = [new DeviceInfo { Name = "HDMI-1", Id = moved, Detail = "DELL, on", Value = "DELL" }],
+        };
+        await _page.RefreshAsync();
+        var choice = Assert.Single(Assert.Single(Item(LibraryKind.Display, "desk").Screens).Replacements);
+
+        _page.ReplaceScreen(choice);
+
+        Assert.All(_session.Current.Library.Displays, d => Assert.Equal([moved], d.Monitors));
+        Assert.Equal("DELL takes the place of DELA1F2 (not connected) in 2 layouts.", _page.Section(LibraryKind.Display).Replaced);
+        Assert.Empty(Item(LibraryKind.Display, "desk").Screens[0].Replacements);
+    }
+
+    [Fact]
+    public void AProgramIsReplacedInEveryFlowThatRunsIt()
+    {
+        var item = _page.Section(null).Items.Single(i => i.Key == @"C:\Tools\tv.exe");
+
+        Assert.False(_page.ReplaceProgram(item, " "));
+        Assert.Equal("Type the new program's path.", item.ReplaceError);
+        Assert.False(_page.ReplaceProgram(item, item.Key));
+        Assert.True(_page.ReplaceProgram(item, @"""D:\New\tv.exe"""));
+
+        Assert.Equal(["notepad.exe", @"D:\New\tv.exe"], _page.Section(null).Items.Select(i => i.Key).Order(StringComparer.Ordinal).Reverse());
+        Assert.Equal(2, _page.Section(null).Items.Single(i => i.Key == @"D:\New\tv.exe").UsedBy);
+        Assert.StartsWith("2 flows now run", _page.Section(null).Replaced, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefreshingKeepsTheCardsInPlace()
+    {
+        var changes = 0;
+        _page.Section(LibraryKind.Bluetooth).Items.CollectionChanged += (_, _) => changes++;
+
+        await _page.RefreshAsync();
+
+        Assert.Equal(0, changes); // an open Replace list stays on its card
     }
 
     [Fact]

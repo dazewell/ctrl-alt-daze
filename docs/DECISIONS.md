@@ -2431,3 +2431,16 @@ Config values and what runs do are unchanged: on = `stop`, off = `skip`.
 ## D-192 · 2026-12-23 · Only "Failure" and "Always" lines are dashed
 User (2026-12-23), on "every line solid except Failure and Always": "yes, otherwise most of the cases would simply be dashed".
 **Decision:** a success line into a step whose own failure is ignored is solid like any other. The step says it itself (dashed border, "Failure ignored"); on the line it read as if the line were special.
+
+## D-193 · 2026-12-24 · Replace: one Library item for another, everywhere it is used
+User (2026-12-24): "I've plugged my monitor differently and it created a new display and audio device and now I need to update all the flows". Extends D-162 (layouts only) to every kind.
+**Decision:** every Library card has Replace with one list: the current screens (layouts), the Library's other items of its kind, then this PC's devices that aren't in the Library.
+- **From Windows or the current screens:** the item becomes that device under its own key. Flows aren't touched, and conditions that compare the key keep working. A Bluetooth item takes the new name; an Android one keeps its sequences.
+- **Another Library item:** `LibraryEdits.Replace` rewrites every place Rename does, and bound devices' sides. The old item stays, unused, so Remove works. An Android device's missing sequences are copied over. A Pick's answer link moves
+  unless the new item has its own.
+- **Programs** (they live only in flows, D-041) take a new path.
+- **One screen in the layouts:** a monitor on another port is a new device path, which breaks every layout that has it. Details › a screen › Replace swaps the path in all of them, keeping places and modes. A layout with both is left alone.
+  `CcdLayout.Apply` now maps adapters per screen, since the new one can be on another graphics card than its neighbours.
+- **Undo** in the bar puts back the exact versions, until anything else changes: merging two items can't be worked out backwards.
+- Not covered: "Use only these screens" stores a port as text when a screen's name is empty or not unique (D-051). Nothing links that text to the old screen, so it can't follow.
+- Rejected: matching a re-plugged monitor by itself (two of the same model look alike, and a wrong guess moves windows), and a "replace" per flow (that is the work this saves).

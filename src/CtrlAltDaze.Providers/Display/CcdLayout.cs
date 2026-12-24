@@ -101,17 +101,16 @@ internal static unsafe class CcdLayout
         var sources = DisplayCheck.AssignSources(requests, CcdDisplays.Offered(all))
             ?? throw new StepFailedException($"The graphics card can't show the screens of \"{layout.Key}\" at once.");
 
-        var adapters = new Dictionary<(uint, int), LUID>();
-        var targets = new Dictionary<(uint, int, uint), uint>();
-        var newSources = new Dictionary<(uint, int, uint), uint>();
+        // Per target and source, not per adapter: a replaced screen (D-193) can be on another graphics card than its old neighbours.
+        var targets = new Dictionary<(uint, int, uint), (LUID Adapter, uint Id)>();
+        var newSources = new Dictionary<(uint, int, uint), (LUID Adapter, uint Id)>();
         var wanted = new List<ScreenWant>(paths.Length);
         for (var i = 0; i < paths.Length; i++)
         {
             var (adapter, target) = now[layout.Monitors[i]];
             ref var path = ref paths[i];
-            adapters[(path.targetInfo.adapterId.LowPart, path.targetInfo.adapterId.HighPart)] = adapter;
-            targets[(path.targetInfo.adapterId.LowPart, path.targetInfo.adapterId.HighPart, path.targetInfo.id)] = target;
-            newSources[(path.sourceInfo.adapterId.LowPart, path.sourceInfo.adapterId.HighPart, path.sourceInfo.id)] = sources[i];
+            targets[(path.targetInfo.adapterId.LowPart, path.targetInfo.adapterId.HighPart, path.targetInfo.id)] = (adapter, target);
+            newSources[(path.sourceInfo.adapterId.LowPart, path.sourceInfo.adapterId.HighPart, path.sourceInfo.id)] = (adapter, sources[i]);
             var place = path.sourceInfo.modeInfoIdx < modes.Length
                 && modes[path.sourceInfo.modeInfoIdx].infoType == DISPLAYCONFIG_MODE_INFO_TYPE.DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE
                 ? modes[path.sourceInfo.modeInfoIdx].Anonymous.sourceMode : default;
@@ -129,12 +128,10 @@ internal static unsafe class CcdLayout
             var old = (mode.adapterId.LowPart, mode.adapterId.HighPart);
             if (mode.infoType == DISPLAYCONFIG_MODE_INFO_TYPE.DISPLAYCONFIG_MODE_INFO_TYPE_TARGET
                 && targets.TryGetValue((old.LowPart, old.HighPart, mode.id), out var target))
-                mode.id = target;
+                (mode.adapterId, mode.id) = target;
             else if (mode.infoType == DISPLAYCONFIG_MODE_INFO_TYPE.DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE
                 && newSources.TryGetValue((old.LowPart, old.HighPart, mode.id), out var source))
-                mode.id = source;
-            if (adapters.TryGetValue(old, out var adapter))
-                mode.adapterId = adapter;
+                (mode.adapterId, mode.id) = source;
         }
 
         // Validate first: from some states (the old duplicate) Windows refuses a full layout with error 87 although it

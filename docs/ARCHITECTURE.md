@@ -513,7 +513,9 @@ selected item, so `ItemInvoked` handles it (`SelectionChanged` doesn't fire). Al
   "Capture current layout" reuse `LibraryDevices`; Remove only when unused. "Used by" lists the flows (`FlowLink`) and
   raises `FlowRequested`, which the shell opens. Rename (layouts, Android) = Core `LibraryEdits.Rename`, which rewrites
   every LibraryRef naming the key; a layout's Details = Core `LayoutScreens.Read`, which reads the capture's CCD bytes by
-  offset (a Providers test pins them to the CsWin32 structs), with name and port from the live list (D-046).
+  offset (a Providers test pins them to the CsWin32 structs), with name and port from the live list (D-046). Replace (every
+  kind, D-193): `LibraryPageViewModel.ReplaceOptions`, then `LibraryEdits.Replace` / `ReplaceScreen` / `ReplaceProgram` (rewrites what names
+  the item) or `LibraryDevices.Become` (the item turns into a live device, same key); Undo holds both versions `ConfigSession.Update` was given.
 - Problems (n) (`FlowCanvasViewModel.Problems`, `ProblemItem`): the flow's problems from `ConfigSession.Problems`,
   errors first, in canvas order; picking one selects its step (the inspector follows) or, for the flow's own
   settings, clears the selection.
