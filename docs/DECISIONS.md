@@ -2333,6 +2333,7 @@ User (2026-12-22): approved the v2 plan (stage 4, recipes). Builds T27.1.
 setting empty, and the flow says what is missing. Ids and names that exist get a number. Added as one undo step, which lasts while its flow opens and until something is edited.
 - A test loads and validates each against the live step catalog with no warning allowed, so a renamed step can't leave a dead recipe behind.
 - **Safe to add blind:** one that starts by itself only shows a message, none takes a hotkey, and one with a power action asks first.
+- **An answer that cancels has its own line** (user, 2026-12-24: the sleep timer's Cancel "is not wired to anything"). It worked through `after: "{ask.answer}"`, but the canvas showed no way out for it and nothing said it was done. A test holds every recipe to it.
 - Rejected: files beside the app or online (a second thing to version), and recipes as steps ("a flow someone else owns" can't be edited).
 
 ## D-183 · 2026-12-22 · The first start of a new major version keeps a copy of the config from before

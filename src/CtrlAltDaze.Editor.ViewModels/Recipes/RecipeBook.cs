@@ -5,7 +5,7 @@ namespace CtrlAltDaze.Editor.ViewModels.Recipes;
 
 /// <summary>
 /// The recipes "New flow › From a recipe" offers (D-182). Each shows blocks working together, and every one is loaded and validated by a test.
-/// Rules: nothing that starts by itself changes the PC (it only shows a message), and power actions ask first.
+/// Rules: nothing that starts by itself changes the PC (it only shows a message), power actions ask first, and an answer that cancels has a line of its own.
 /// </summary>
 public static class RecipeBook
 {
@@ -125,13 +125,15 @@ public static class RecipeBook
                   - { id: started, step: notify, with: { text: "Focus started", sound: false }, after: [quiet] }
             """) { Keywords = "toggle switch flag work" },
         new("sleep-timer", "Sleep timer",
-            "Asks when the PC should sleep. It warns a minute before, and Cancel is in the tray menu.",
+            "Asks when the PC should sleep. It warns a minute before. Run it again to cancel, or use Cancel in the tray menu.",
             """
               sleep-timer:
                 name: Sleep timer
                 nodes:
                   - { id: ask, step: prompt.ask, with: { mode: choose, question: "Sleep after…", choices: ["30 minutes = 30m", "1 hour = 1h", "2 hours = 2h", "Cancel the timer = cancel"] } }
                   - { id: sleep, step: power.control, with: { action: sleep, after: "{ask.answer}" }, after: [ask] }
+                  - { id: cancel, step: power.control, name: Cancel the timer, with: { action: sleep, after: cancel }, after: [{ id: ask, answer: cancel }] }
+                  - { id: off, step: notify, with: { text: "The sleep timer is off", sound: false }, after: [cancel] }
             """) { Keywords = "power off night later delay" },
         new("power-menu", "Power menu",
             "Asks what to do: sleep, restart, shut down or lock. It happens a few seconds later, so you can still cancel it from the tray.",
