@@ -343,6 +343,22 @@ public sealed class LibraryPageViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ReplaceReachesASavedFlowWhoseDraftNoLongerUsesTheItem()
+    {
+        _session.Update(c => LibraryEdits.Replace(c, LibraryKind.Bluetooth, "sony", "technics") with { Flows = [c.Flows[0]] });
+        var saved = _session.SavedFlow("a");
+        _session.UpdateDraft("a", f => LibraryEdits.Replace(_session.Current with { Flows = [f] }, LibraryKind.Bluetooth, "technics", "sony").Flows[0]);
+        var item = Item(LibraryKind.Bluetooth, "technics");
+
+        await _page.ReplaceAsync(item, Assert.Single(item.ReplaceOptions));
+
+        Assert.False(LibraryEdits.Uses(_session.SavedFlow("a")!, _session.Current, LibraryKind.Bluetooth, "technics"));
+        Assert.Equal("1 flow now uses Sony instead of Technics.", _page.Section(LibraryKind.Bluetooth).Replaced);
+        _page.UndoReplaceCommand.Execute(null);
+        Assert.Equal(saved, _session.SavedFlow("a"));
+    }
+
+    [Fact]
     public async Task AScreenOnAnotherPortIsReplacedInEveryLayout()
     {
         _session.Update(c => c with { Library = c.Library with { Displays = [.. c.Library.Displays, c.Library.Displays[0] with { Key = "desk-2" }] } });

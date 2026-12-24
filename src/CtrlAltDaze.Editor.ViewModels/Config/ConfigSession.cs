@@ -86,6 +86,9 @@ public sealed partial class ConfigSession : ObservableObject, IDisposable
 
     public bool HasDraft(string flowId) => _drafts.Contains(flowId);
 
+    /// <summary><see cref="Current"/> without drafts: what the file has, or will have once the pending save runs.</summary>
+    public Configuration SavedVersion => _saved;
+
     /// <summary>The flow as saved (null for a flow that exists only as a draft, or not at all).</summary>
     public Flow? SavedFlow(string flowId) => _saved.Flows.FirstOrDefault(f => f.Id == flowId);
 
@@ -148,9 +151,10 @@ public sealed partial class ConfigSession : ObservableObject, IDisposable
         if (!CanEdit)
             return;
         var next = change(Current);
-        if (next == Current)
-            return;
+        // A draft can already be what the edit makes of it while its saved version, which the engine runs, isn't.
         var saved = _drafts.Count == 0 ? next : change(_saved);
+        if (next == Current && saved == _saved)
+            return;
         var gone = _drafts.Where(id => next.Flows.All(f => f.Id != id)).ToList(); // a removed flow has no draft left
         foreach (var id in gone)
             _drafts.Remove(id);

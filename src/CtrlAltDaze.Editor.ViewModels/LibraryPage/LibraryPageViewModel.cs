@@ -1067,9 +1067,9 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
     {
         section.Note = null;
         ForgetReplaced();
-        var before = _session.Current;
-        var after = edit(before);
-        if (after == before || done(before, after) is not { } text)
+        // Without drafts both are the same. A draft may have moved off the item already while the saved flow still uses it.
+        string? Said(Configuration c) => edit(c) is var next && next != c ? done(c, next) : null;
+        if ((Said(_session.Current) ?? Said(_session.SavedVersion)) is not { } text)
         {
             section.Note = nothing;
             return;
@@ -1080,7 +1080,9 @@ public sealed partial class LibraryPageViewModel : ObservableObject, IDisposable
         {
             _session.Update(c =>
             {
-                var next = ReferenceEquals(c, before) ? after : edit(c);
+                var next = edit(c);
+                if (next == c)
+                    next = c; // the session keeps the version it has, and Undo finds it by reference
                 versions.Add((c, next));
                 return next;
             });
