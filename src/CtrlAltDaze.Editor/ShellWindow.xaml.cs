@@ -128,7 +128,6 @@ public sealed partial class ShellWindow : Window
         HookBackForward(hwnd);
         Closed += (_, _) =>
         {
-            FlowCanvasControl.End();
             _watcher?.Dispose();
             _watchDelay.Stop();
             ViewModel.Session.PropertyChanged -= OnSessionChanged;
@@ -168,7 +167,10 @@ public sealed partial class ShellWindow : Window
     {
         SaveWindowPlacement(); // the store writes it when the app ends (D-098)
         if (_closeAnyway)
+        {
+            HideCanvas();
             return;
+        }
         if (ViewModel.Flows.CanUndoDelete)
         {
             // The deleted flow's desktop shortcut goes with the Undo bar: let the engine remove it before the process ends.
@@ -187,10 +189,10 @@ public sealed partial class ShellWindow : Window
         ViewModel.Session.Flush();
         if (!ViewModel.Session.HasUnsavedChanges)
         {
+            HideCanvas();
             if (hadWindow)
             {
-                _closeAnyway = true;
-                Close();
+                CloseNow();
             }
             return;
         }
@@ -201,9 +203,19 @@ public sealed partial class ShellWindow : Window
             await CloseOpenDialogsAsync();
         if (await ConfirmLosingChangesAsync())
         {
-            _closeAnyway = true;
-            Close();
+            CloseNow();
         }
+    }
+
+    /// <summary>Steps that still slide while the window goes end the process with 0xC000027B (X-024).</summary>
+    private void HideCanvas() => FlowCanvasControl.Visibility = Visibility.Collapsed;
+
+    /// <summary>Everything was asked: closes without another question.</summary>
+    private void CloseNow()
+    {
+        _closeAnyway = true;
+        HideCanvas();
+        Close();
     }
 
     /// <summary>Hides any open ContentDialog (as its Cancel) and waits until it has closed, at most a second each.</summary>
@@ -231,10 +243,10 @@ public sealed partial class ShellWindow : Window
     /// <summary>True when nothing is unsaved, or the user chose to lose it. False while the question is already up.</summary>
     private async Task<bool> ConfirmLosingChangesAsync()
     {
-        if (!await LeaveFlowAsync())
+        if (!await LeaveFlowAsync(closing: true))
             return false;
         ViewModel.Session.Flush();
-        if (!ViewModel.Session.HasUnsavedChanges)
+        if (!ViewModel.Session.HasUnwrittenChanges) // a draft that isn't wanted just goes with the app
             return true;
         if (_asking)
             return false;
@@ -297,9 +309,10 @@ public sealed partial class ShellWindow : Window
 
     /// <summary>
     /// Leaving the open flow with a draft asks Save / Don't save / Cancel (D-047). True when the editor may close:
-    /// nothing was unsaved, or the draft was saved or thrown away.
+    /// nothing was unsaved, or the draft was saved or thrown away. When the app closes, "Don't save" leaves the draft be: it is
+    /// in memory only, and drawing the flow without it while the window goes crashed the editor (X-024).
     /// </summary>
-    private async Task<bool> LeaveFlowAsync()
+    private async Task<bool> LeaveFlowAsync(bool closing = false)
     {
         await InspectorPaneControl.KeepWindowAsync(); // its edits count, and the question below needs the only dialog
         if (_editor is not { HasChanges: true } editor)
@@ -324,7 +337,8 @@ public sealed partial class ShellWindow : Window
                 case ContentDialogResult.Primary:
                     return editor.Save(); // a failed write keeps the draft and says so
                 case ContentDialogResult.Secondary:
-                    editor.Discard();
+                    if (!closing)
+                        editor.Discard();
                     return true;
                 default:
                     return false;
@@ -1786,8 +1800,7 @@ public sealed partial class ShellWindow : Window
     {
         if (!await ConfirmLosingChangesAsync() || !await ViewModel.Updates.RestartAsync())
             return;
-        _closeAnyway = true;
-        Close();
+        CloseNow();
     }
 
     /// <summary>A major update (D-170): asks first, as flows may need setting up again and there is no way back from the app.</summary>
@@ -1796,8 +1809,7 @@ public sealed partial class ShellWindow : Window
         if (ViewModel.Updates.MajorVersion is not { } version || !await ConfirmMajorUpdateAsync(version)
             || !await ConfirmLosingChangesAsync() || !await ViewModel.Updates.InstallMajorAsync(version))
             return;
-        _closeAnyway = true;
-        Close();
+        CloseNow();
     }
 
     private async Task<bool> ConfirmMajorUpdateAsync(string version)

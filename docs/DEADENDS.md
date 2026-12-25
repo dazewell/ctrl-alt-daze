@@ -179,6 +179,7 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 - `scripts/tests/editor-choices.ps1` (CI) opens the real editor and reads the buttons.
 
 ## X-024 · 2026-12-25 · The editor crashed on close after "Don't save" (0xC000027B in CoreMessagingXP.dll)
-- Discarding a change that resizes a step (a badge goes, like Keep trying's) starts the canvas's glide, and the app closed while `CompositionTarget.Rendering` was still subscribed. A change that moves nothing closed cleanly, and so did
-  a close 0.7 s later. Not the cause, though tried first: focus going back to the panel's row, and closing from inside the dialog's own closing.
-- Fix: `FlowCanvas.End()` from the window's `Closed`. Anything else that listens to `CompositionTarget.Rendering` must stop there too. Nothing managed is raised: `editor-choices.ps1` prints Windows' own report.
+- Discarding a change that resizes a step (a badge goes, like Keep trying's) makes the canvas slide its steps, and the app closed at once: crashed 4 of 4 in CI and by hand on ZenBoo. Clean with the canvas collapsed first, without the
+  discard, or closed 0.7 s later (4 of 4 each).
+- Did not help: unsubscribing `CompositionTarget.Rendering` in the window's `Closed`, removing every panel's `ChildrenTransitions`, no focus back to the panel's row, waiting for the dialog to finish closing.
+- Fix: on closing, "Don't save" doesn't discard (a draft is in memory only), and `HideCanvas` runs before every close. Nothing managed is raised: `editor-choices.ps1` prints Windows' own report.

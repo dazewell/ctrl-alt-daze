@@ -94,46 +94,6 @@ public sealed partial class ShellWindow
             const string running = "If it's already running";
             await Settle();
             var panel = await Open("choices");
-            var ending = Environment.GetEnvironmentVariable("CAD_PROBE_END") ?? "";
-            if (ending.Length > 0)
-            {
-                await Pick("stop");
-                if (ending != "nowindow")
-                {
-                    await Click(InspectorPaneControl, "FailRowButton");
-                    if (ending != "nochange")
-                        Switch("StopSwitch").IsOn = false;
-                    if (ending is not ("nochange" or "stoponly"))
-                        Switch("KeepTryingSwitch").IsOn = true;
-                    await Settle();
-                    if (ending.StartsWith("done", StringComparison.Ordinal))
-                        await Click(InspectorPaneControl.OpenWindow, "DoneButton");
-                    else
-                        await InspectorPaneControl.KeepWindowAsync();
-                }
-                if (ending is "settle" or "settleboth")
-                    await Settle();
-                if (ending is "donepane" or "doneall")
-                {
-                    foreach (var p in Under<Panel>(ending == "donepane" ? InspectorPaneControl : Content))
-                        p.ChildrenTransitions = null;
-                }
-                if (ending == "donecollapse")
-                {
-                    Content.Visibility = Visibility.Collapsed;
-                    Content.UpdateLayout();
-                }
-                if (ending == "donenocanvas")
-                    FlowCanvasControl.Visibility = Visibility.Collapsed;
-                if (ending is not ("nodiscard" or "donenodiscard"))
-                    ViewModel.Editor!.Discard();
-                if (ending is "discardsettle" or "settleboth")
-                    await Settle();
-                _closeAnyway = true;
-                log.WriteLine("done");
-                Close();
-                return;
-            }
 
             foreach (var (id, want) in steps)
             {
@@ -201,7 +161,14 @@ public sealed partial class ShellWindow
             await Change();
             await InspectorPaneControl.KeepWindowAsync(); // what closing the app does
             Say($"closing the app kept them: {Holds()}", Changed() && !InspectorPaneControl.HasWindow);
-            ViewModel.Editor!.Discard(); // nothing left to ask about on close
+
+            // "Don't save" as a person presses it; the script checks that the process then ends well (X-024).
+            var leaving = ConfirmLosingChangesAsync();
+            await Settle();
+            var question = VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Select(p => p.Child).OfType<ContentDialog>().FirstOrDefault();
+            await Click(question, "SecondaryButton");
+            Say("Don't save lets the app close", leaving.IsCompletedSuccessfully && leaving.Result);
+            ViewModel.Editor!.Discard(); // and steps still sliding as it goes do no harm
             log.WriteLine(failed ? "failed" : "done");
         }
         catch (Exception ex)
@@ -211,7 +178,7 @@ public sealed partial class ShellWindow
         }
         if (failed)
             Environment.ExitCode = 1;
-        Close();
+        CloseNow();
     }
 
     /// <summary>Laid out, and nothing around it is collapsed: a control that was shown once keeps its ActualHeight after it is hidden.</summary>

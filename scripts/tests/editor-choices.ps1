@@ -12,18 +12,6 @@ try {
     $log = Join-Path $work 'choices.log'
     Copy-Item (Join-Path $repo 'samples\choices.yaml') $config
     $started = Get-Date
-    if (-not $env:CAD_PROBE_END) {
-        foreach ($end in 'done', 'donepane', 'doneall', 'donecollapse', 'donenocanvas', 'donenodiscard') {
-            foreach ($n in 1, 2, 3, 4) {
-                $env:CAD_PROBE_END = $end
-                $q = Start-Process $exe -ArgumentList '--config', "`"$config`"", '--choices-probe', "`"$log.$end$n`"" -PassThru
-                $null = $q.Handle
-                if (-not $q.WaitForExit(40000)) { $q.Kill($true); $q.WaitForExit() }
-                "ending $end $n : exit $($q.ExitCode) $((Get-Content "$log.$end$n" -EA SilentlyContinue | Select-Object -Last 1))"
-            }
-        }
-        $env:CAD_PROBE_END = ''
-    }
     $p = Start-Process $exe -ArgumentList '--config', "`"$config`"", '--choices-probe', "`"$log`"" -PassThru
     $null = $p.Handle # keeps ExitCode readable after it ends
     $ended = $p.WaitForExit(180000)
