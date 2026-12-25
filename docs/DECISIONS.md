@@ -2238,6 +2238,7 @@ sentence that never repeats the value (D-014).
 - **Wait** with no time limit of its own lasts as long as it says (up to 24 h); the 1 h default would cut a longer value short.
 
 ## D-172 · 2026-12-22 · Panels show what people set; the rest is one line that says what it is
+Status: "More" superseded by D-194
 User (2026-12-22): approved the v2 plan. Supersedes D-169's "no Add… menu", T20.8's tick list of events, and D-087's Group box in the Flow panel.
 **Decision:** the step panel is its settings, then one "More" expander whose second line reads "If it fails: stop the flow · no retries · 10 s"; the
 Flow panel is name, "Starts when", "More". One "Add a way to start" menu replaces four links. Group and "Line above it" live in the Flows list,
@@ -2445,3 +2446,12 @@ User (2026-12-24): "I've plugged my monitor differently and it created a new dis
 - **Undo** in the bar puts back the exact versions, until anything else changes: merging two items can't be worked out backwards.
 - Not covered: "Use only these screens" stores a port as text when a screen's name is empty or not unique (D-051). Nothing links that text to the old screen, so it can't follow.
 - Rejected: matching a re-plugged monitor by itself (two of the same model look alike, and a wrong guess moves windows), and a "replace" per flow (that is the work this saves).
+
+## D-194 · 2026-12-25 · The panel says it, a window changes it
+User (2026-12-25): "the side panel is still too complex in some ways. Let's maybe consider modal dialogs, wizards, that are opened from the panel, but not trying to squeeze all the stuff in limited width side panel". Supersedes D-172's "More" expander.
+**Decision:** a setting that is one control stays in the panel; a list, or settings that work together, is a named row with its value in words that opens one shared `ContentDialog` shell. Rows are always there, in one order. Spec: docs/panel-windows/DESIGN.md, tasks M32.
+- **Why not "More":** the one line said what was set, but a feature nobody had set (Keep trying, Inputs, Only if) had no name on screen; the v2 walkthroughs had to spell out where to look.
+- **Done / Cancel, one Undo per window,** where the panel stays live: several related settings are only right together, and one Undo per box can't take them back as one.
+- **Why not** a window for every step (most types have one or two settings; it hides the flow), wizards for all (slow on every later edit; only "Add a way to start" has a second page), a wider panel alone (takes the canvas's room, D-189, and keeps four levels of nesting), or real windows (focus, placement, two edits of one flow).
+- **Cost:** the window covers the flow, so it must repeat what is needed from it: step names, the sentence, the values list.
+- Revisit if: people keep closing a window to look at the flow.
