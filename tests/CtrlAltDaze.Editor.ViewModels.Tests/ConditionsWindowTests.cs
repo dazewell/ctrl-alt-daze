@@ -186,6 +186,41 @@ public sealed class ConditionsWindowTests : IDisposable
         Assert.Equal(3, _engine.Requests.Count(r => r.Op == Ops.TestStep));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatWasFoundInAllGoesWhenOneIsAddedOrChanged(bool add)
+    {
+        var list = OpenStep("power.source", "power.battery");
+        _engine.Answer = r => Says(r, true, "Yes");
+        await list.CheckNowCommand.ExecuteAsync(null);
+        Assert.Equal("All of them are true now.", list.CheckNote);
+
+        if (add)
+            list.Add(Way("network.wifi"));
+        else
+            list.Rows[1].ShownFields.Single(f => f.Name == "percent").Number = 10;
+
+        Assert.True(list.Rows[0].HasNow);
+        Assert.False(list.HasCheckNote);
+    }
+
+    [Fact]
+    public async Task ChangedWhileItAsksSaysNothingOfAll()
+    {
+        var list = OpenStep("power.battery", "power.source");
+        _engine.Answer = r =>
+        {
+            if (r.Op == Ops.TestStep && r.Node == "if2")
+                list.Rows[0].ShownFields.Single(f => f.Name == "percent").Number = 10;
+            return Says(r, true, "Yes");
+        };
+
+        await list.CheckNowCommand.ExecuteAsync(null);
+
+        Assert.False(list.HasCheckNote);
+    }
+
     [Fact]
     public async Task WhatOnlyARunKnowsIsntAsked()
     {

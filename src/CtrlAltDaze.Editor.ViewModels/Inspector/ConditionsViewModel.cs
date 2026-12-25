@@ -54,7 +54,7 @@ public sealed partial class ConditionsViewModel : ObservableObject
 
     /// <summary>"Check now" is asking.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CheckText))]
+    [NotifyPropertyChangedFor(nameof(CheckText), nameof(CanCheckNow))]
     [NotifyCanExecuteChangedFor(nameof(CheckNowCommand))]
     public partial bool IsChecking { get; private set; }
 
@@ -105,9 +105,10 @@ public sealed partial class ConditionsViewModel : ObservableObject
         Problem = place is null ? "" : _owner.ProblemAt(place.Path);
         if (!_owner.EngineRunning)
             CheckNote = HasRows ? EngineOffText : "";
-        else if (CheckNote == EngineOffText || Rows.All(r => !r.HasNow))
-            CheckNote = "";
+        else if (CheckNote == EngineOffText || Rows.Any(r => !r.HasNow))
+            CheckNote = ""; // it was about all of them as they were
         CheckNowCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanCheckNow));
     }
 
     /// <summary>"Add a condition" › what to check. Its settings start as a new step's do, and show.</summary>
@@ -169,7 +170,7 @@ public sealed partial class ConditionsViewModel : ObservableObject
 
     private const string EngineOffText = "The engine isn't running, so nothing can be checked now.";
 
-    private bool CanCheckNow => HasRows && _owner.EngineRunning && !IsChecking && Place is not null;
+    public bool CanCheckNow => HasRows && _owner.EngineRunning && !IsChecking && Place is not null;
 
     /// <summary>Asks each condition once, one after the other. Only on a click: a check may reach a phone or a server (D-009).</summary>
     [RelayCommand(CanExecute = nameof(CanCheckNow))]
@@ -198,7 +199,8 @@ public sealed partial class ConditionsViewModel : ObservableObject
         IsChecking = false;
         if (ReferenceEquals(_asking, cancel))
             _asking = null;
-        if (!cancel.IsCancellationRequested && Rows.Any(r => r.HasNow))
+        // Changed while it asked: there is no answer for all of them.
+        if (!cancel.IsCancellationRequested && Rows.Count == answers.Count && Rows.All(r => r.HasNow))
             CheckNote = answers.Contains(false) ? "Not all of them are true now." : answers.Contains(null) ? "Not all of them can be told now." : "All of them are true now.";
     }
 

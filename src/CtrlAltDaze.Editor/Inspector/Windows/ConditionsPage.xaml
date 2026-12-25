@@ -51,7 +51,7 @@
                     <TextBlock x:Name="CheckNote" Text="{x:Bind List.CheckNote, Mode=OneWay}" Visibility="{x:Bind List.HasCheckNote, Mode=OneWay}"
                                Style="{StaticResource SettingsCardDescription}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-                <Button x:Name="CheckNowButton" Grid.Column="1" Content="{x:Bind List.CheckText, Mode=OneWay}" Command="{x:Bind List.CheckNowCommand}" VerticalAlignment="Top"
+                <Button x:Name="CheckNowButton" Grid.Column="1" Content="{x:Bind List.CheckText, Mode=OneWay}" Click="OnCheckNow" IsEnabled="{x:Bind List.CanCheckNow, Mode=OneWay}" VerticalAlignment="Top"
                         ToolTipService.ToolTip="Asks each of them once, now" AutomationProperties.Name="{x:Bind List.CheckText, Mode=OneWay}" />
             </Grid>
             <ItemsControl x:Name="RowsList" ItemsSource="{x:Bind List.Rows}" IsTabStop="False" AutomationProperties.Name="Conditions" Visibility="{x:Bind List.HasRows, Mode=OneWay}">

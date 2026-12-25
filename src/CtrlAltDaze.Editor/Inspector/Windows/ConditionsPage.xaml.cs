@@ -54,6 +54,13 @@ internal sealed partial class ConditionsPage : UserControl, IPanelPage
             DispatcherQueue.TryEnqueue(() => FrameworkElementAutomationPeer.FromElement(CheckNote)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged));
     }
 
+    // A click takes the focus from a box, whose text arrives after the click: ask once it has.
+    private void OnCheckNow(object sender, RoutedEventArgs e) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+    {
+        if (List.CheckNowCommand.CanExecute(null))
+            List.CheckNowCommand.Execute(null);
+    });
+
     private void OnFieldsLoading(FrameworkElement sender, object args) => ((ItemsControl)sender).ItemTemplate = _field;
 
     private void OnAddOpening(object? sender, object e) => FillSearch(AddFlyout, List, () => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
