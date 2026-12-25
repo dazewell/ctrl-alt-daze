@@ -118,7 +118,7 @@ public sealed partial class FlowCanvas
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary && vm.CanEdit)
+            if (await dialog.ShowThemedAsync() == ContentDialogResult.Primary && vm.CanEdit)
                 vm.DeleteSelection();
         }
         finally

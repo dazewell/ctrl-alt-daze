@@ -22,7 +22,7 @@ public class FileTriggerTests
     }
 
     [Theory]
-    [InlineData("{ on: file.created }", "path needs the folder")]
+    [InlineData("{ on: file.created }", "Say which folder to watch")]
     [InlineData("{ on: file.changed, path: 'Downloads' }", "full folder name")]
     [InlineData("{ on: file.changed, path: 'C:\\Temp\\..\\Windows' }", "can't use ..")]
     [InlineData("{ on: file.changed, path: '%NO_SUCH_VARIABLE_T265%\\x' }", "isn't set")]
@@ -94,7 +94,7 @@ public class FileTriggerTests
 
         Assert.Contains(problems, p => p.Path.EndsWith("triggers[0].path", StringComparison.Ordinal) && p.Message.Contains(@"C:\Gone isn't there", StringComparison.Ordinal) && p.Severity == Severity.Warning);
         Assert.DoesNotContain(problems, p => p.Path.EndsWith("triggers[1].path", StringComparison.Ordinal) || p.Path.EndsWith("triggers[2].path", StringComparison.Ordinal)); // there; a share isn't asked
-        Assert.Contains(problems, p => p.Path.EndsWith("triggers[3]", StringComparison.Ordinal) && p.Message.Contains("path needs", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Path.EndsWith("triggers[3]", StringComparison.Ordinal) && p.Message.Contains("Say which folder", StringComparison.Ordinal));
         Assert.Contains(problems, p => p.Path.EndsWith("triggers[4]", StringComparison.Ordinal) && p.Message.Contains("..", StringComparison.Ordinal));
     }
 

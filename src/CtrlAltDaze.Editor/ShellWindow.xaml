@@ -423,7 +423,7 @@
                                                      slot icons are always laid out and only fade (opacity), so nothing moves on hover. -->
                                                 <Grid Style="{StaticResource SettingsCard}" Tag="{x:Bind Id}" Tapped="OnFlowCardTapped" ColumnSpacing="12" Padding="8,12,16,12"
                                                       BorderBrush="{x:Bind local:RowFormat.SelectBorder(IsSelected), Mode=OneWay}"
-                                                      Loaded="OnFlowRowLoaded" PointerEntered="OnFlowCardPointerEntered" PointerExited="OnFlowCardPointerExited">
+                                                      Loaded="OnFlowRowLoaded" SizeChanged="OnFlowRowSizeChanged" PointerEntered="OnFlowCardPointerEntered" PointerExited="OnFlowCardPointerExited">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="16" />
                                                         <ColumnDefinition Width="Auto" />
@@ -476,7 +476,7 @@
                                                     </StackPanel>
                                                     <!-- Five fixed 28-DIP slots (DESIGN Part D, M20): on a schedule, on an event, not in the tray menu, on the desktop, used by other flows.
                                                          An empty slot stays empty, so the same column always means the same thing. -->
-                                                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <StackPanel x:Name="RowSlots" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
 <Grid Width="28" Height="28" IsHitTestVisible="{x:Bind HasScheduleChip, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind TriggersTip, Mode=OneWay}"
                                                               AutomationProperties.Name="{x:Bind TriggersTip, Mode=OneWay}" AutomationProperties.AccessibilityView="{x:Bind local:RowFormat.View(HasScheduleChip), Mode=OneWay}">
                                                             <FontIcon Glyph="&#xE121;" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -503,7 +503,7 @@
                                                         </Grid>
                                                         </StackPanel>
                                                     </StackPanel>
-                                                    <ToggleSwitch Grid.Column="5" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" IsEnabled="{x:Bind CanEdit, Mode=OneWay}" MinWidth="0" HorizontalAlignment="Left"
+                                                    <ToggleSwitch x:Name="RowSwitch" Grid.Column="5" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" IsEnabled="{x:Bind CanEdit, Mode=OneWay}" MinWidth="0" HorizontalAlignment="Left"
                                                                   OnContent="On" OffContent="Off" AutomationProperties.Name="{x:Bind ToggleName, Mode=OneWay}" />
                                                     <!-- The host carries the tooltip, so the reason shows while Run is off (#62), and keeps a
                                                          click on the off button from opening the flow. -->
@@ -942,7 +942,7 @@
 
                 <!-- Flow editor (UX §5.1): Flows › name, commands, palette, canvas or outline. The inspector comes with M8. -->
                 <!-- Hidden: with Auto, WinUI shows the accelerator's keys as a tooltip of the whole page (X-008). -->
-                <Grid x:Name="FlowEditorPage" Grid.Row="1" Visibility="Collapsed" KeyboardAcceleratorPlacementMode="Hidden">
+                <Grid x:Name="FlowEditorPage" Grid.Row="1" Visibility="Collapsed" KeyboardAcceleratorPlacementMode="Hidden" KeyDown="OnFlowEditorKeyDown">
                     <Grid.KeyboardAccelerators>
                         <!-- Here, not on the Save button: it must also work while Save is still off (a text box not committed yet). -->
                         <KeyboardAccelerator Modifiers="Control" Key="S" Invoked="OnSaveAccelerator" />

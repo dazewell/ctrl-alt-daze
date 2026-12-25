@@ -64,7 +64,7 @@ internal sealed partial class PanelWindow : UserControl
         ViewModel.Finished += _dialog.Hide;
         try
         {
-            await _dialog.ShowAsync();
+            await _dialog.ShowThemedAsync();
         }
         finally
         {

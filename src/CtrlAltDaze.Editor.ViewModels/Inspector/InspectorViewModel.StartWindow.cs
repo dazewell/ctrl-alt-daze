@@ -26,7 +26,7 @@ public sealed partial class InspectorViewModel
             list.Forget();
         var keys = flow.Hotkeys.Count;
         Start = new(this, row is null ? StartPart.Gallery : at < keys ? StartPart.Shortcut : StartPart.Trigger, at < keys ? Math.Max(at, 0) : at - keys);
-        Window = new(_canvas, "", AddStartText, flow.Name, () => true, () => false, _ =>
+        Window = new(_canvas, "", AddStartText, flow.Name, () => !_eventConditions.Any(l => l.HasUnread), () => false, _ =>
         {
             Window = null;
             Start = null;

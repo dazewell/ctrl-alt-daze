@@ -75,6 +75,48 @@ public sealed class ConditionsWindowTests : IDisposable
     // ---- The window ----
 
     [Fact]
+    public void ATimeThatCannotBeReadTurnsDoneOff()
+    {
+        var list = OpenStep("pc.idle");
+        var window = _inspector.Window!;
+        var time = list.Rows[0].ShownFields.First(f => f.IsTime);
+        Assert.True(window.CanFinish);
+        time.Text = "abc";
+        Assert.True(time.HasError);
+        Assert.False(window.CanFinish);
+        time.Text = "7m";
+        Assert.True(window.CanFinish);
+    }
+
+    [Fact]
+    public void ATimeOfAStartsConditionThatCannotBeReadTurnsDoneOff()
+    {
+        _canvas.ClearSelection();
+        Assert.NotNull(_inspector.OpenStart(_inspector.StartRows[0]));
+        var window = _inspector.Window!;
+        var time = _inspector.Start!.Row!.Conditions.Rows[0].ShownFields.First(f => f.IsTime);
+        Assert.True(window.CanFinish);
+        time.Text = "abc";
+        Assert.False(window.CanFinish);
+        time.Text = "7m";
+        Assert.True(window.CanFinish);
+    }
+
+    [Fact]
+    public void WhatIsOnlyMissingLeavesDoneOn()
+    {
+        OpenStep("file.check");
+        Assert.True(_inspector.Window!.CanFinish);
+    }
+
+    [Fact]
+    public void ANumberIsSaidWithWhatItCounts()
+    {
+        OpenStep("file.space");
+        Assert.Contains("10 GB", _inspector.Window!.Sentence);
+    }
+
+    [Fact]
     public void AStepsConditionsAreOneUndoOrNone()
     {
         var before = _canvas.Flow;

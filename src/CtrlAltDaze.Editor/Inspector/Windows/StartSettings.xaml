@@ -47,10 +47,17 @@
                      Header="Event ID" PlaceholderText="Any number" InputScope="Number" AutomationProperties.Name="Event ID" />
 
             <!-- Every so often -->
-            <NumberBox Value="{x:Bind Row.IntervalCount, Mode=TwoWay}" Minimum="1" Maximum="{x:Bind Row.IntervalMax, Mode=OneWay}" SpinButtonPlacementMode="Compact"
-                       Visibility="{x:Bind Row.IsEvery, Mode=OneWay}" Header="Every" AutomationProperties.Name="Interval" />
-            <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.UnitNames}" SelectedIndex="{x:Bind Row.IntervalUnitIndex, Mode=TwoWay}"
-                      Visibility="{x:Bind Row.IsEvery, Mode=OneWay}" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" AutomationProperties.Name="Unit" />
+            <!-- One cell for both, so the unit stays beside its number. -->
+            <Grid ColumnSpacing="8" Visibility="{x:Bind Row.IsEvery, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <NumberBox Value="{x:Bind Row.IntervalCount, Mode=TwoWay}" Minimum="1" Maximum="{x:Bind Row.IntervalMax, Mode=OneWay}" SpinButtonPlacementMode="Compact"
+                           Header="Every" AutomationProperties.Name="Interval" />
+                <ComboBox Grid.Column="1" ItemsSource="{x:Bind vmi:TriggerRowViewModel.UnitNames}" SelectedIndex="{x:Bind Row.IntervalUnitIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Bottom" AutomationProperties.Name="Unit" />
+            </Grid>
 
             <!-- Once, or at a time -->
             <DatePicker Date="{x:Bind Row.OnceDate, Mode=TwoWay}" Visibility="{x:Bind Row.IsOnce, Mode=OneWay}" HorizontalAlignment="Stretch" Header="On" />
@@ -65,7 +72,7 @@
             <TextBlock Text="On" />
             <ItemsRepeater ItemsSource="{x:Bind Row.DayToggles}" AutomationProperties.Name="Days">
                 <ItemsRepeater.Layout>
-                    <UniformGridLayout MinItemWidth="52" MinRowSpacing="4" MinColumnSpacing="4" ItemsStretch="Fill" />
+                    <UniformGridLayout x:Name="DayLayout" MinItemWidth="52" MinRowSpacing="4" MinColumnSpacing="4" ItemsStretch="Fill" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate x:DataType="vmi:DayToggleViewModel">

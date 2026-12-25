@@ -20,7 +20,8 @@ internal sealed partial class AnswersPage : UserControl, IPanelPage
             if (ViewModel.AnswersField is { } field)
                 InspectorPane.FillValueMenu(values, field.ValueGroups, ViewModel.AddAnswersFrom);
         };
-        var list = new DropDownButton { Content = "Use a list from an earlier step", Flyout = values };
+        var list = new DropDownButton { Content = new TextBlock { Text = "Use a list from an earlier step", TextWrapping = TextWrapping.Wrap }, Flyout = values };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(list, "Use a list from an earlier step");
         ToolTipService.SetToolTip(list, "Each line of the value is one answer");
         _table = new AnswerTable(viewModel.Answers, (menu, row) =>
             InspectorPane.FillRunMenu(menu, step => ViewModel.AddAnswerStep(row, step), ViewModel.AnswerTargets(row), target => ViewModel.LinkAnswer(row, target)), list);

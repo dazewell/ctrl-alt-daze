@@ -30,7 +30,7 @@ public sealed partial class InspectorViewModel
         list.Forget();
         _shown = list;
         _libraryNote = "";
-        Window = new(_canvas, row.Glyph, row.Title, NodeId is { } id ? NameOf(id) : flow.Name, () => true, () => false, _ =>
+        Window = new(_canvas, row.Glyph, row.Title, NodeId is { } id ? NameOf(id) : flow.Name, () => !list.HasUnread, () => false, _ =>
         {
             Window = null;
             _shown = null;

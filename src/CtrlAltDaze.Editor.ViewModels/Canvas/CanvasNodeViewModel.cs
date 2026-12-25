@@ -387,6 +387,7 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
                 ParamKind.Boolean when !condition => $"{spec.Title}: {text}", // filled from a value
                 ParamKind.MultilineText => text.Split('\n')[0].Trim(),
                 ParamKind.Choice => condition ? Inspector.ConditionText.Lower(spec.CaptionOf(text)) : spec.CaptionOf(text),
+                ParamKind.WholeNumber when condition => text + Unit(spec),
                 _ => text,
             });
             if (values.Count == 2)
@@ -394,6 +395,10 @@ public sealed partial class CanvasNodeViewModel : ObservableObject
         }
         return values;
     }
+
+    /// <summary>What a number counts, from its title: "Free space (GB)" gives " GB", "Charge (%)" gives "%".</summary>
+    private static string Unit(ParamSpec spec) =>
+        spec.Title.EndsWith(')') && spec.Title.LastIndexOf('(') is >= 0 and var at && spec.Title[(at + 1)..^1] is var unit ? unit == "%" ? unit : " " + unit : "";
 
     /// <summary>
     /// A call's pill (UX §5.4): "Doesn't wait" or its After ("After 1h") in start mode, else the devices it passes ("Sony", a caller's input by

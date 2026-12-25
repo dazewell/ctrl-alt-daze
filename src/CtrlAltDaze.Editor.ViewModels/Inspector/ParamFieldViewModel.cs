@@ -354,6 +354,9 @@ public sealed partial class ParamFieldViewModel : ObservableObject
 
     public bool HasError => Error is not null;
 
+    /// <summary>Something is typed in a time or number box that isn't one.</summary>
+    internal bool IsUnread => HasError && !UsesValue && Kind is (ParamKind.Duration or ParamKind.WholeNumber) && Text.Trim().Length > 0;
+
     /// <summary>The control's accessible name: title, plus the problem.</summary>
     public string AutomationName => (Error is null ? Title : $"{Title}. {Error}") + (IsMixed ? ", mixed" : "");
 

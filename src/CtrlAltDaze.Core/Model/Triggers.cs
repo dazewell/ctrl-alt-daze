@@ -199,7 +199,7 @@ public static class TriggerText
         problem = null;
         if (Trimmed(path) is not { } written)
         {
-            problem = "path needs the folder to watch (like %USERPROFILE%\\Downloads).";
+            problem = "Say which folder to watch, like %USERPROFILE%\\Downloads.";
             return null;
         }
         var expanded = Environment.ExpandEnvironmentVariables(written.Trim('"'));

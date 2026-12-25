@@ -70,6 +70,9 @@ public sealed partial class ConditionsViewModel : ObservableObject
     /// <summary>The conditions that may keep it from ever starting, in one text for the panel's row.</summary>
     internal string Warning => string.Join(" ", Rows.Where(r => r.HasWarning).Select(r => r.Warning).Distinct());
 
+    /// <summary>A time or number typed in a condition can't be read, so its window can't be done. What is only missing may stay so: Save says it.</summary>
+    internal bool HasUnread => Rows.Any(r => r.ShownFields.Any(f => f.IsUnread));
+
     internal ConditionsPlace? Place { get; private set; }
 
     /// <summary>Shows <paramref name="checks"/>; a row whose check is still of the same kind stays, so a box being typed in keeps its focus.</summary>

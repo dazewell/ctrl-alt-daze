@@ -62,7 +62,8 @@ Builds on OSD `SettingsWindow.xaml` (cards, InfoBar, HotkeyRecorder), `OsdWindow
 
 The editor window has a minimum size (640 × 420 DIP). Below 900 DIP wide the Steps pane hides on its own (the Steps
 toggle keeps the user's choice), the Flows page margins shrink to 16 and the command bar wraps to three rows (search; sort and show;
-Make this my order and Select); below 760 the inspector narrows to 260. Card captions trim with an ellipsis. Dragging a Flows row shows
+Make this my order and Select); below 760 the inspector narrows to 240. Card captions trim with an ellipsis. A flow row under 620 DIP drops its marks and the word beside its switch, so the
+name keeps room. Dragging a Flows row shows
 only the drop cues and the dimmed source row: no system ghost or "Move" label.
 
 ### No layout jumps (D-141)
@@ -191,7 +192,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   while it is at its default; a problem or a warning (E7BA) shows on it. Arrow right = opens a window (Answers, Until, Only if, If it fails; the flow's rows but the last), arrow down = opens in place, and stays open or closed from step to step.
 - **A window of the panel (D-194):** one shell: glyph, title, whose settings; the sentence (what these settings do, live, read politely by Narrator); the settings, which scroll; a footer that doesn't. 760 wide at most, always 48 less than
   the app's window; narrow = one column. The flow follows live; **Done** makes it all one Undo, **Cancel** leaves the flow, Undo, Redo and "unsaved" as they were. Enter commits a box, never the window. Esc closes, or with changes asks in the
-  footer: "Discard changes?" · Discard · Keep editing. A value that can't be read says why under its box and turns Done off. While the flow runs, or when it changed outside, it says so and only Close is left. Closing the app keeps the edits, then asks about saving; a default for other steps is only saved by Done.
+  footer: "Discard changes?" · Discard · Keep editing. A value that can't be read says why under its box and turns Done off (one that is only missing doesn't; Save says it). Ctrl+Z and Ctrl+Y work anywhere on the flow's page outside a text box, so also right after Done. While the flow runs, or when it changed outside, it says so and only Close is left. Closing the app keeps the edits, then asks about saving; a default for other steps is only saved by Done.
 - **Starts when** (D-194, D-196): one row per shortcut ("Alt+Z", "Shortcut" or why it is taken), then per schedule and event: its tile's glyph, a plain sentence ("Weekdays at 22:30", "When the PC is unlocked"), under it "Next: tomorrow 22:30" ·
   "Only if on battery", else "Event"; a clash warning shows on it. Under the rows what the file's check ignored, and the button "Add a way to start".
 - **A way to start** window: a new one starts at the gallery, tiles by group (Time · You · This PC · Around it · More; `StartGallery`, an event without a tile lands in More) and a search through each single event by its sentence and what people call it

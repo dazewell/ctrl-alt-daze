@@ -78,6 +78,9 @@
             </StackPanel>
             <ContentControl Content="{x:Bind ViewModel.TimeoutBox}" ContentTemplate="{StaticResource SettingBoxTemplate}" IsTabStop="False"
                             HorizontalContentAlignment="Stretch" x:Name="TimeoutHost" />
+            <!-- What the boxes can't see: against the step's own wait (its row says it too). -->
+            <TextBlock Text="{x:Bind ViewModel.FailRow.Problem, Mode=OneWay}" Visibility="{x:Bind ViewModel.FailRow.HasProblem, Mode=OneWay}"
+                       Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <TextBlock Text="{x:Bind ViewModel.DefaultsCaption, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasDefaultsCaption, Mode=OneWay}"
                        Style="{StaticResource SettingsCardDescription}" />
         </StackPanel>

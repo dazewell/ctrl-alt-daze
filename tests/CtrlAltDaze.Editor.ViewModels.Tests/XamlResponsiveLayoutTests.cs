@@ -51,6 +51,35 @@ public sealed class XamlResponsiveLayoutTests
         Assert.Contains("Text=\"{x:Bind ViewModel.ManyHint, Mode=OneWay}\"", Src("Inspector/InspectorPane.xaml")); // F-032
     }
 
+    /// <summary>In a narrow window the fixed columns of a row left the flow's name no room at all.</summary>
+    [Fact]
+    public void ANarrowFlowRowGivesItsMarksUpForTheName()
+    {
+        var xaml = Src("ShellWindow.xaml");
+        Assert.Contains("SizeChanged=\"OnFlowRowSizeChanged\"", xaml);
+        Assert.Contains("x:Name=\"RowSlots\"", xaml);
+        Assert.Contains("x:Name=\"RowSwitch\"", xaml);
+    }
+
+    /// <summary>X-027: a dialog shown another way keeps colours of the theme the app started in.</summary>
+    [Fact]
+    public void EveryDialogFollowsTheTheme()
+    {
+        var at = AppContext.BaseDirectory;
+        while (at is not null && !Directory.Exists(Path.Combine(at, "src", "CtrlAltDaze.Editor")))
+            at = Path.GetDirectoryName(at);
+        var separator = Path.DirectorySeparatorChar;
+        var plain = Directory.EnumerateFiles(Path.Combine(at!, "src", "CtrlAltDaze.Editor"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{separator}obj{separator}", StringComparison.Ordinal) && !f.Contains($"{separator}bin{separator}", StringComparison.Ordinal))
+            .Where(f => Path.GetFileName(f) != "ThemedDialog.cs" && File.ReadAllText(f).Contains("ialog.ShowAsync()", StringComparison.Ordinal));
+        Assert.Empty(plain);
+    }
+
+    /// <summary>The Undo button says Ctrl+Z, and after a window of the panel the focus is on the panel, not on the canvas.</summary>
+    [Fact]
+    public void TheWholeFlowPageTakesUndo() =>
+        Assert.Contains("x:Name=\"FlowEditorPage\" Grid.Row=\"1\" Visibility=\"Collapsed\" KeyboardAcceleratorPlacementMode=\"Hidden\" KeyDown=\"OnFlowEditorKeyDown\"", Src("ShellWindow.xaml"));
+
     [Fact]
     public void WindowHasAMinimumSizeAndDragGhostIsHidden()
     {
