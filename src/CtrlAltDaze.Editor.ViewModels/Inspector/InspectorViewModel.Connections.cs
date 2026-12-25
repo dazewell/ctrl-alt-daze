@@ -6,10 +6,10 @@ using CtrlAltDaze.Editor.ViewModels.Canvas;
 
 namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 
-/// <summary>A step or card that "If it fails, run…" can link to.</summary>
+/// <summary>A step or card that "Run something else instead" can link to.</summary>
 public sealed record FallbackTarget(string Id, string Title);
 
-// "If it fails, run…" and the Connections list (UX §5.4): the user asked how to run a step when another fails and
+// "Run something else instead" and the Connections list (UX §5.4): the user asked how to run a step when another fails and
 // couldn't find the edge's context menu, so the inspector offers it on the selected step.
 public sealed partial class InspectorViewModel
 {
@@ -19,15 +19,15 @@ public sealed partial class InspectorViewModel
     [ObservableProperty]
     public partial bool HasConnections { get; private set; }
 
-    /// <summary>Steps already in the flow that "If it fails, run…" can pick.</summary>
+    /// <summary>Steps already in the flow that "Run something else instead" can pick.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<FallbackTarget> FallbackTargets { get; private set; } = [];
 
-    /// <summary>"If it fails, run…" › a new step: it runs only if the selected one fails, and becomes the selection.</summary>
+    /// <summary>"Run something else instead" › a new step: it runs only if the selected one fails.</summary>
     public string? AddFallback(string step) =>
         NodeId is { } id && CanEdit ? _canvas.AddFallback(id, step) : null;
 
-    /// <summary>"If it fails, run…" › a step in the flow; a refusal (a loop) changes nothing.</summary>
+    /// <summary>"Run something else instead" › a step in the flow; a refusal (a loop) changes nothing.</summary>
     public ConnectRefusal LinkFallback(string to) =>
         NodeId is { } id && CanEdit ? _canvas.LinkFallback(id, to) : ConnectRefusal.Unknown;
 

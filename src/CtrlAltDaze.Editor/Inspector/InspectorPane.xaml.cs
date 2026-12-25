@@ -71,6 +71,7 @@ public sealed partial class InspectorPane : UserControl
         get => _viewModel;
         set
         {
+            _window?.Abandon(); // its flow was closed underneath
             _viewModel?.PreviewPolicy(null);
             if (_viewModel is not null)
             {
@@ -678,7 +679,61 @@ public sealed partial class InspectorPane : UserControl
 
     private void OnPolicyLeave(object sender, RoutedEventArgs e) => _viewModel?.PreviewPolicy(null);
 
-    /// <summary>"If it fails, run…": a new step by area, or a step already in the flow (built when it opens).</summary>
+    // ---- Windows of the panel (D-194) ----
+
+    private PanelWindow? _window;
+    private Task _windowShown = Task.CompletedTask; // until it is gone and forgotten
+
+    // A box of the panel the click took the focus from hands over its text after the click: open once it has, or it would count as an edit of the window.
+    private void OnOpenIfItFails(object sender, RoutedEventArgs e) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (_window is null && _viewModel is { } vm && vm.OpenIfItFails() is { } window)
+            _windowShown = ShowWindowAsync(new PanelWindow(window, new IfItFailsPage(vm), XamlRoot), FailRowButton);
+    });
+
+    private async Task ShowWindowAsync(PanelWindow window, Control row)
+    {
+        _window = window;
+        try
+        {
+            await window.ShowAsync();
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // Another dialog is open: WinUI shows one at a time. The window has ended as cancelled.
+        }
+        finally
+        {
+            _window = null;
+        }
+        row.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// The app is closing or the flow is being left: an open window ends as Done, so nothing set in it is lost and the question
+    /// about saving can show (WinUI has one dialog at a time).
+    /// </summary>
+    public async Task KeepWindowAsync()
+    {
+        if (_window is not { } window)
+            return;
+        window.Keep();
+        await Task.WhenAny(_windowShown, Task.Delay(TimeSpan.FromSeconds(1)));
+        // This runs inside the dialog's own closing: let that finish before the caller closes the app or asks something.
+        var settled = new TaskCompletionSource();
+        if (DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => settled.TrySetResult()))
+            await settled.Task;
+    }
+
+    public bool HasWindow => _window is not null;
+
+    internal PanelWindow? OpenWindow => _window;
+
+    /// <summary>A row at its default steps back (secondary text).</summary>
+    public static double DimDefault(bool isDefault) => isDefault ? 0.7 : 1;
+
+    public static Visibility HasText(string? text) => string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+
     public static Visibility ShowDefault(bool isStep, bool isSet) => isStep && !isSet ? Visibility.Visible : Visibility.Collapsed;
 
     public static Visibility ShowSet(bool isStep, bool isSet) => isStep && isSet ? Visibility.Visible : Visibility.Collapsed;
@@ -690,22 +745,15 @@ public sealed partial class InspectorPane : UserControl
 
     public static double DimRow(BulkRowView view) => view.IsDim ? 0.6 : 1;
 
-    private void OnUseForAllClosed(object sender, RoutedEventArgs e) => UseForAllFlyout.Hide();
-
-    private void OnFallbackMenuOpening(object? sender, object e)
-    {
-        if (_viewModel is { } vm)
-            FillRunMenu(FallbackMenu, step => vm.AddFallback(step), vm.FallbackTargets, target => vm.LinkFallback(target));
-    }
-
-    /// <summary>"When the answer is …, run…" (D-173): the same menu as "If it fails, run…".</summary>
+    /// <summary>"When the answer is …, run…" (D-173): the same menu as "Run something else instead".</summary>
     private void OnAnswerMenuOpening(object? sender, object e)
     {
         if (_viewModel is { } vm && sender is MenuFlyout { Target: Button { Tag: AnswerRowViewModel row } } menu)
             FillRunMenu(menu, step => vm.AddAnswerStep(row, step), vm.AnswerTargets(row), target => vm.LinkAnswer(row, target));
     }
 
-    private static void FillRunMenu(MenuFlyout menu, Action<string> addNew, IReadOnlyList<FallbackTarget> targets, Action<string> link)
+    /// <summary>A new step by search, or a step already in the flow (built when it opens).</summary>
+    internal static void FillRunMenu(MenuFlyout menu, Action<string> addNew, IReadOnlyList<FallbackTarget> targets, Action<string> link)
     {
         menu.Items.Clear();
         // Too many step types for menus inside menus: the same search as the canvas's "Add a step" (D-184).

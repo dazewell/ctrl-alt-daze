@@ -177,3 +177,10 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
   unchecked. X-018's `StackLayout` made it worse: it lets go of buttons outside the visible area. The view model and the file were right all along, so no view-model test can see this.
 - Fix: every `RadioButtons` in the pane goes through `OnRadioButtonsLoaded`: `StackedLayout` (never lets go of an item) and the button at `SelectedIndex` checked when it is made. A new one needs the same `Loaded`.
 - `scripts/tests/editor-choices.ps1` (CI) opens the real editor and reads the buttons.
+
+## X-024 · 2026-12-25 · The editor crashed on close after "Don't save" (0xC000027B in CoreMessagingXP.dll)
+- Discarding a change that resizes a step (a badge goes, like Keep trying's) makes the canvas slide its steps, and the app closed at once: crashed 4 of 4 in CI and by hand on ZenBoo. Clean with the canvas collapsed first, without the
+  discard, or closed 0.7 s later (4 of 4 each).
+- Did not help: unsubscribing `CompositionTarget.Rendering` in the window's `Closed`, collapsing the canvas after the discard, removing every panel's `ChildrenTransitions`, no focus back to the panel's row, waiting for the dialog to close.
+- Fix: when the app closes, "Don't save" doesn't discard: a draft is in memory only. `editor-choices.ps1` presses it and prints Windows' own report if the process ends badly (nothing managed is raised).
+- Still open: the same crash is likely when the app closes within about 0.5 s of an Undo that resizes a step. What in the canvas causes it isn't known; `%LOCALAPPDATA%\CrashDumps` on ZenBoo has dumps.

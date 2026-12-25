@@ -6,9 +6,9 @@ using Microsoft.UI.Xaml.Media;
 namespace CtrlAltDaze.Editor;
 
 /// <summary>
-/// <c>--choices-probe &lt;log&gt;</c> (with <c>--config samples/choices.yaml</c>, X-023): selects steps with More open and
-/// closed and logs whether the panel's choices show what the file says. Only a real window can tell: the view
-/// model had the right value while no button was checked. <c>scripts/tests/editor-choices.ps1</c> runs it in CI.
+/// <c>--choices-probe &lt;log&gt;</c> (with <c>--config samples/choices.yaml</c>, X-023): selects steps, opens their "If it fails"
+/// window (D-194) and logs whether the choices show what the file says, and what Done, Cancel and Undo do. Only a real window can
+/// tell: the view model had the right value while no button was checked. <c>scripts/tests/editor-choices.ps1</c> runs it in CI.
 /// </summary>
 public sealed partial class ShellWindow
 {
@@ -16,6 +16,8 @@ public sealed partial class ShellWindow
     {
         using var log = new StreamWriter(logPath, append: false) { AutoFlush = true };
         var failed = false;
+        // The log is closed by the time the window goes, and that can fail too.
+        Application.Current.UnhandledException += (_, e) => File.AppendAllText(logPath + ".crash", $"crashed: {e.Message}{Environment.NewLine}{e.Exception}{Environment.NewLine}");
         static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(700));
 
         void Check(string what, string group, int want)
@@ -38,11 +40,28 @@ public sealed partial class ShellWindow
                 : string.Join(",", Enumerable.Range(0, 3).Where(i => choices[i] is { IsChecked: true, ActualHeight: > 0 }));
         }
 
-        // "If it fails" (D-191): the switch in view, and on or off; else the link of a step that ignores its failure.
-        void CheckFails(string what, string want)
+        void Say(string what, bool ok)
         {
-            var switches = Under<ToggleSwitch>(InspectorPaneControl).Where(t => t.Name == "StopSwitch" && InView(t)).ToList();
-            var links = Under<HyperlinkButton>(InspectorPaneControl).Count(l => l.Name == "CountAsFailureLink" && InView(l));
+            failed |= !ok;
+            log.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}");
+        }
+
+        async Task Click(DependencyObject? inside, string name)
+        {
+            var button = Under<Button>(inside ?? throw new InvalidOperationException("No window is open: " + name)).First(b => b.Name == name && InView(b));
+            new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(button).Invoke();
+            await Settle();
+        }
+
+        ToggleSwitch Switch(string name) => Under<ToggleSwitch>(InspectorPaneControl.OpenWindow!).First(t => t.Name == name && InView(t));
+
+        // "If it fails" (D-191, D-194) in its window: the switch in view, and on or off; else the link of a step that ignores its failure.
+        async Task CheckFails(string what, string want)
+        {
+            await Click(InspectorPaneControl, "FailRowButton");
+            var window = InspectorPaneControl.OpenWindow ?? throw new InvalidOperationException("The window didn't open: " + what);
+            var switches = Under<ToggleSwitch>(window).Where(t => t.Name == "StopSwitch" && InView(t)).ToList();
+            var links = Under<HyperlinkButton>(window).Count(l => l.Name == "CountAsFailureLink" && InView(l));
             var shown = (switches.Count, links) switch
             {
                 (1, 0) => switches[0].IsOn ? "on" : "off",
@@ -50,9 +69,9 @@ public sealed partial class ShellWindow
                 (0, 0) => "nothing",
                 _ => $"{switches.Count} switches and {links} links",
             };
-            var ok = shown == want;
-            failed |= !ok;
-            log.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}: shows [{shown}], wanted [{want}]");
+            Say($"{what}: shows [{shown}], wanted [{want}]", shown == want);
+            await Click(window, "CancelButton");
+            Say($"{what}: closed", !InspectorPaneControl.HasWindow);
         }
 
         async Task<InspectorViewModel> Open(string flow)
@@ -76,27 +95,11 @@ public sealed partial class ShellWindow
             await Settle();
             var panel = await Open("choices");
 
-            // Each step seen for the first time behind a closed More, which is then opened (Dmitriy's case).
             foreach (var (id, want) in steps)
             {
-                panel.StepMoreOpen = false;
                 await Pick(id);
-                panel.StepMoreOpen = true;
-                await Settle();
-                CheckFails($"{id}, More opened after", want);
+                await CheckFails(id, want);
             }
-            foreach (var (id, want) in steps.Reverse())
-            {
-                await Pick(id);
-                CheckFails($"{id}, More already open", want);
-            }
-            // Scrolled away and back: a list that lets go of what is off screen loses the choice.
-            var scroller = Under<ScrollViewer>(InspectorPaneControl).First();
-            scroller.ChangeView(null, scroller.ScrollableHeight, null, true);
-            await Settle();
-            scroller.ChangeView(null, 0, null, true);
-            await Settle();
-            CheckFails("anyway, scrolled away and back", "ignored");
 
             ViewModel.Editor!.ClearSelection();
             await Settle();
@@ -108,14 +111,10 @@ public sealed partial class ShellWindow
             await Settle();
             Check("another flow", running, 1);
             await Pick("only");
-            panel.StepMoreOpen = true;
-            await Settle();
-            CheckFails("another flow's step", "off");
+            await CheckFails("another flow's step", "off");
             panel = await Open("choices");
             await Pick("anyway");
-            panel.StepMoreOpen = true;
-            await Settle();
-            CheckFails("back in the first flow", "ignored");
+            await CheckFails("back in the first flow", "ignored");
 
             // Several steps: mixed shows none, the same setting shows it.
             ViewModel.Editor!.SelectOnly(["anyway", "long"]);
@@ -131,13 +130,44 @@ public sealed partial class ShellWindow
             failed |= !untouched;
             log.WriteLine($"{(untouched ? "ok  " : "FAIL")} looking changed nothing");
             await Pick("stop");
-            Under<ToggleSwitch>(InspectorPaneControl).First(t => t.Name == "StopSwitch" && InView(t)).IsOn = false;
+            var before = ViewModel.Editor!.Flow;
+            async Task Change()
+            {
+                await Click(InspectorPaneControl, "FailRowButton");
+                Switch("StopSwitch").IsOn = false;
+                Switch("KeepTryingSwitch").IsOn = true;
+                await Settle();
+            }
+            bool Changed() => ViewModel.Editor!.Flow?.FindNode("stop") is Core.Model.StepNode { OnFailure: Core.Model.FailurePolicy.Skip, RetryFor.TotalSeconds: 60 };
+
+            string Holds() => ViewModel.Editor!.Flow?.FindNode("stop") is Core.Model.StepNode s ? $"[{s.OnFailure}, for {s.RetryFor}]" : "[no step]";
+
+            await Change();
+            Say($"a window's edits show at once: {Holds()}", Changed());
+            var root = Content.XamlRoot;
+            var done = Under<Button>(InspectorPaneControl.OpenWindow!).First(b => b.Name == "DoneButton");
+            var at = done.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, done.ActualWidth, done.ActualHeight));
+            Say($"Done is in view: {at} in {root.Size}", at.Bottom < root.Size.Height && at.Right < root.Size.Width && at.Top > 0);
+            await Click(InspectorPaneControl.OpenWindow, "CancelButton");
+            Say("Cancel took them back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.HasChanges && !ViewModel.Editor!.CanUndo);
+
+            await Change();
+            await Click(InspectorPaneControl.OpenWindow, "DoneButton");
+            Say($"Done kept them: {Holds()}", Changed() && ViewModel.Editor!.HasChanges && !InspectorPaneControl.HasWindow);
+            ViewModel.Editor!.Undo();
             await Settle();
-            CheckFails("stop, after turning it off", "off");
-            var wrote = ViewModel.Editor!.HasChanges && ViewModel.Editor!.Flow?.FindNode("stop")?.OnFailure == Core.Model.FailurePolicy.Skip;
-            failed |= !wrote;
-            log.WriteLine($"{(wrote ? "ok  " : "FAIL")} the choice reached the step");
-            ViewModel.Editor!.Discard(); // nothing left to ask about on close
+            Say("one Undo took them back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+
+            await Change();
+            await InspectorPaneControl.KeepWindowAsync(); // what closing the app does
+            Say($"closing the app kept them: {Holds()}", Changed() && !InspectorPaneControl.HasWindow);
+
+            // "Don't save" as a person presses it; the script checks that the process then ends well (X-024).
+            var leaving = ConfirmLosingChangesAsync();
+            await Settle();
+            var question = VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Select(p => p.Child).OfType<ContentDialog>().FirstOrDefault();
+            await Click(question, "SecondaryButton");
+            Say("Don't save lets the app close", leaving.IsCompletedSuccessfully && leaving.Result);
             log.WriteLine(failed ? "failed" : "done");
         }
         catch (Exception ex)
@@ -147,7 +177,7 @@ public sealed partial class ShellWindow
         }
         if (failed)
             Environment.ExitCode = 1;
-        Close();
+        CloseNow();
     }
 
     /// <summary>Laid out, and nothing around it is collapsed: a control that was shown once keeps its ActualHeight after it is hidden.</summary>

@@ -123,16 +123,21 @@ public sealed partial class InspectorViewModel
             : "Nothing runs beside it. The run can end as \"Done, with a problem\" instead of failed.";
     }
 
-    /// <summary>"If it fails: runs Set default device (SONY)", for the closed "More".</summary>
-    private string FailSummary()
-    {
-        if (_failure is not { } effect)
-            return "";
-        return PolicySectionTitle + ": " + (effect.Ignored ? "counts as done"
-            : effect.Runs.Count > 0 ? "runs " + NameOf(effect.Runs[0]) + (effect.Runs.Count > 1 ? $" and {effect.Runs.Count - 1} more" : "")
-            : effect.Stops ? "stop the flow"
-            : "don't stop the flow");
-    }
+    /// <summary>"stop the flow", "run Set default device (SONY)": what is left when it failed for good, as an instruction.</summary>
+    private string FailAction() => _failure is not { } effect ? ""
+        : effect.Ignored ? "count it as done"
+        : effect.Runs.Count > 0 ? "run " + FirstRun(effect)
+        : effect.Stops ? "stop the flow"
+        : "don't stop the flow";
+
+    /// <summary>The same in a sentence: "the flow stops", "Set default device (SONY) runs".</summary>
+    private string FailResult() => _failure is not { } effect ? ""
+        : effect.Ignored ? "it counts as done"
+        : effect.Runs.Count > 0 ? FirstRun(effect) + (effect.Runs.Count > 1 ? " run" : " runs")
+        : effect.Stops ? "the flow stops"
+        : "the flow doesn't stop";
+
+    private string FirstRun(FailureEffect effect) => NameOf(effect.Runs[0]) + (effect.Runs.Count > 1 ? $" and {effect.Runs.Count - 1} more" : "");
 
     private string Names(IReadOnlyList<string> ids) => ids.Count <= MaxNames
         ? string.Join(", ", ids.Select(NameOf))

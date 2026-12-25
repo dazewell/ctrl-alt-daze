@@ -61,6 +61,15 @@
                 <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
                 <Setter Property="Padding" Value="0,4" />
             </Style>
+            <!-- A row of the step panel that opens a window (D-194): looks like the expanders between which it stands. -->
+            <Style x:Key="PanelRowButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="MinHeight" Value="48" />
+                <Setter Property="Padding" Value="16,0,18,0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            </Style>
             <!-- Icon-only: a square the size of every other button. Needs AutomationProperties.Name and a tooltip. -->
             <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="Width" Value="{StaticResource ControlHeight}" />

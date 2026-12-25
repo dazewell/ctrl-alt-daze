@@ -10,7 +10,7 @@ using CtrlAltDaze.Ipc;
 
 namespace CtrlAltDaze.Editor.ViewModels.Tests;
 
-/// <summary>D-172: the line that stands for the folded settings says everything they are set to.</summary>
+/// <summary>D-172, D-194: the rows of a step and the line of a flow say everything behind them.</summary>
 public sealed class PanelSummaryTests : IDisposable
 {
     private const string Yaml = """
@@ -58,40 +58,69 @@ public sealed class PanelSummaryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("plain", "If it fails: stop the flow · no retries · 10 s")]
-    [InlineData("set", "If it fails: counts as done · tries again 3 times · 5 s")]
-    [InlineData("note", "If it fails: stop the flow · tries again 1 time · 10 s")] // from the type's default
-    [InlineData("long", "If it fails: stop the flow · no retries")] // a Wait lasts as long as it says
-    [InlineData("both", "If it fails: stop the flow")]
-    public void AStepsLineSaysWhatIsFolded(string id, string line)
+    [InlineData("plain", "Stop the flow", true)]
+    [InlineData("set", "Up to 4 tries, then count it as done · 5s per try", false)]
+    [InlineData("note", "Up to 2 tries, then stop the flow", false)] // from the type's default
+    [InlineData("long", "Stop the flow", true)] // a Wait lasts as long as it says
+    [InlineData("both", "Stop the flow", true)]
+    public void TheRowSaysWhatHappensWhenItFails(string id, string value, bool isDefault)
     {
         _canvas.Select(id);
 
-        Assert.Equal(line, _inspector.StepMoreText);
+        Assert.Equal((value, isDefault), (_inspector.FailRow.Value, _inspector.FailRow.IsDefault));
+        Assert.Equal("If it fails: " + value, _inspector.FailRow.AutomationName);
     }
 
     [Fact]
-    public void ACheckSaysIfItIsntAndTheLineFollowsEdits()
+    public void ACheckSaysIfItIsntAndTheRowFollowsEdits()
     {
         _canvas.Select("check");
-        Assert.StartsWith("If it isn't: don't stop the flow", _inspector.StepMoreText);
+        Assert.Equal(("If it isn't", "Don't stop the flow"), (_inspector.FailRow.Title, _inspector.FailRow.Value));
 
         _inspector.PolicyIndex = 0;
 
-        Assert.StartsWith("If it isn't: stop the flow", _inspector.StepMoreText);
+        Assert.Equal("Stop the flow", _inspector.FailRow.Value);
+        _canvas.Select("plain");
+        Assert.Equal("If it fails", _inspector.FailRow.Title);
     }
 
     [Fact]
-    public void TheLineStaysOpenFromStepToStep()
+    public void ARowStaysOpenFromStepToStep()
     {
         _canvas.Select("plain");
-        Assert.False(_inspector.StepMoreOpen);
-        _inspector.StepMoreOpen = true;
+        Assert.False(_inspector.ConnectionsRow.IsOpen);
+        _inspector.ConnectionsRow.IsOpen = true;
 
         _canvas.Select("set");
 
-        Assert.True(_inspector.StepMoreOpen);
-        Assert.False(_inspector.FlowMoreOpen);
+        Assert.True(_inspector.ConnectionsRow.IsOpen);
+        Assert.False(_inspector.OnlyIfRow.IsOpen);
+    }
+
+    [Fact]
+    public void RowsWithNothingSetStayAndStepBack()
+    {
+        _canvas.Select("plain");
+
+        Assert.Equal(("Always", true), (_inspector.OnlyIfRow.Value, _inspector.OnlyIfRow.IsDefault));
+        Assert.Equal(("None", true), (_inspector.ConnectionsRow.Value, _inspector.ConnectionsRow.IsDefault));
+
+        _canvas.AddFallback("plain", "notify");
+        _canvas.Select("plain");
+
+        Assert.Equal(("First step · 1 step after it", false), (_inspector.ConnectionsRow.Value, _inspector.ConnectionsRow.IsDefault));
+        Assert.StartsWith("Run Show", _inspector.FailRow.Value);
+    }
+
+    [Fact]
+    public void AProblemShowsOnTheRowItIsBehind()
+    {
+        _canvas.Select("plain");
+        _canvas.Edit(f => f with { Nodes = [.. f.Nodes.Select(n => n is StepNode { Id: "plain" } s ? s with { RetryFor = TimeSpan.FromHours(25) } : n)] });
+
+        Assert.Equal("Keep trying for 0 s to 24h.", _inspector.FailRow.Problem);
+        Assert.False(_inspector.OnlyIfRow.HasProblem);
+        Assert.Contains("Problem: Keep trying", _inspector.FailRow.AutomationName);
     }
 
     [Fact]

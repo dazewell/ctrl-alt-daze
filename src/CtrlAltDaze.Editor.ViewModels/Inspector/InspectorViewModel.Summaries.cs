@@ -1,23 +1,26 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CtrlAltDaze.Core.Catalog;
+using CtrlAltDaze.Core.Layout;
 using CtrlAltDaze.Core.Model;
+using CtrlAltDaze.Core.Validation;
 using CtrlAltDaze.Editor.ViewModels.Canvas;
+using CtrlAltDaze.Editor.ViewModels.Runs;
 
 namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 
 /// <summary>
-/// The one line that stands for the settings most steps and flows leave alone (D-172): it says what they are now, and opens
-/// them. Nothing is hidden silently: whatever is set reads on the line.
+/// The settings most steps and flows leave alone, in words: a named row each on a step (D-194), one line on a flow (D-172).
+/// Nothing is hidden silently: whatever is set reads on the row.
 /// </summary>
 public sealed partial class InspectorViewModel
 {
-    /// <summary>"If it fails: stop the flow · no retries · 10 s".</summary>
-    [ObservableProperty]
-    public partial string StepMoreText { get; private set; } = "";
+    public PanelRowViewModel OnlyIfRow { get; } = new("\uE71C", "Only if");
 
-    /// <summary>The step's line is open. It stays as the user left it from step to step, so comparing steps takes no extra clicks.</summary>
-    [ObservableProperty]
-    public partial bool StepMoreOpen { get; set; }
+    public PanelRowViewModel FailRow { get; } = new("\uE8EE", "If it fails");
+
+    public PanelRowViewModel ConnectionsRow { get; } = new("\uE8AB", "Connections");
+
+    public PanelRowViewModel ValuesRow { get; } = new("\uE943", "Values it gives");
 
     /// <summary>"Ignored while it runs · shows the pop-up · 2 inputs".</summary>
     [ObservableProperty]
@@ -28,30 +31,70 @@ public sealed partial class InspectorViewModel
 
     private void LoadSummaries()
     {
-        StepMoreText = Node switch
-        {
-            StepNode step => Describe(step, StepSettings.Resolve(step, ProviderCatalog.Find(step.Step), TypeDefault(step.Step))),
-            GroupNode => FailSummary(),
-            _ => "",
-        };
         FlowMoreText = Flow is { } flow ? Describe(flow) : "";
+        if (Node is not { } node || !IsNode)
+            return;
+        var step = node as StepNode;
+        var settings = step is null ? null : _settings;
+        if (step is not null && settings is not null)
+            OnlyIfRow.Show(DescribeOnlyIf(step, settings), settings.Only is null or StepNode.OnlyAlways && step.OnlyIf.Count == 0, ProblemUnder(node, "onlyIf", "only"));
+        FailRow.Show(DescribeFail(settings), _failure is { Stops: true } && settings?.TriesAgain != true && !SaysTimeout(settings),
+            ProblemUnder(node, "timeout", "retry", "onFailure"), PolicySectionTitle);
+        ConnectionsRow.Show(DescribeConnections(), !HasConnections, ProblemUnder(node, "after"));
+        ValuesRow.Show(HasGivenValues ? string.Join(", ", GivenValues.Select(v => v.Title)) : "None", !HasGivenValues);
+        SayTries();
     }
 
-    private string Describe(StepNode step, StepSettings settings)
+    /// <summary>"Always", "It isn't connected and Wi-Fi: Home, connected".</summary>
+    private string DescribeOnlyIf(StepNode step, StepSettings settings)
     {
         List<string> parts = [];
         if (HasOnlyIf && settings.Only is { } only && only != StepNode.OnlyAlways)
-            parts.Add("Only if " + CanvasNodeViewModel.OnlyLabel(step.Step, only));
+            parts.Add(CanvasNodeViewModel.OnlyLabel(step.Step, only));
         if (step.OnlyIf.Count > 0)
-            parts.Add((parts.Count > 0 ? "and " : "Only if ") + ConditionsText(step.OnlyIf));
-        parts.Add(FailSummary());
-        parts.Add(settings.RetryFor is { } all ? $"keeps trying for {Seconds(all)}" + (settings.RetryCount > 0 ? $", at most {Times(settings.RetryCount + 1)}" : "")
-            : settings.RetryCount == 0 ? "no retries" : "tries again " + Times(settings.RetryCount));
-        // A Wait takes as long as it says: a limit is only worth a mention when it has its own (D-171).
-        if (step.Step != ProviderCatalog.WaitId || step.Timeout is not null)
-            parts.Add(Seconds(settings.Timeout));
-        return string.Join(" · ", parts);
+            parts.Add(ConditionsText(step.OnlyIf));
+        return parts.Count == 0 ? "Always" : Upper(string.Join(" and ", parts));
     }
+
+    /// <summary>"Stop the flow", "Keep trying for 2 minutes, then stop the flow", "Stop the flow · 5s per try".</summary>
+    private string DescribeFail(StepSettings? settings)
+    {
+        var action = FailAction();
+        var text = settings switch
+        {
+            { RetryFor: { } all } => $"Keep trying for {RunWords.InFull(all)}" + (settings.RetryCount > 0 ? $", at most {settings.RetryCount + 1} tries" : "") + $", then {action}",
+            { RetryCount: > 0 } => $"Up to {settings.RetryCount + 1} tries, then {action}",
+            _ => Upper(action),
+        };
+        return SaysTimeout(settings) ? $"{text} · {Duration.Format(settings!.Timeout)} per try" : text;
+    }
+
+    /// <summary>The limit of one try is worth a mention when it isn't the step type's built-in one.</summary>
+    private bool SaysTimeout(StepSettings? settings) =>
+        settings is not null && Node is StepNode step && (TimeoutIsSet || TypeDefault(step.Step)?.Timeout is not null);
+
+    /// <summary>"After Connect · 2 steps after it".</summary>
+    private string DescribeConnections()
+    {
+        if (NodeId is not { } id || Flow is not { } flow || !HasConnections)
+            return "None";
+        var self = FlowGraph.TopLevel(flow, id);
+        var before = Connections.Where(c => c.To == self).Select(c => _canvas.Find(c.From)?.Title ?? c.From).ToList();
+        var after = Connections.Count - before.Count;
+        return Captions.Join(
+            before.Count == 0 ? "First step" : "After " + string.Join(", ", before),
+            after == 0 ? null : after == 1 ? "1 step after it" : $"{after} steps after it");
+    }
+
+    /// <summary>What the file's check says about these settings of the step or card.</summary>
+    private string ProblemUnder(Node node, params string[] settings)
+    {
+        var start = $"flows.{FlowId}.nodes.{node.Id}.";
+        return string.Join(" ", _session.Problems.Where(p => p.Severity == Severity.Error && p.Path.StartsWith(start, StringComparison.Ordinal)
+            && p.Path[start.Length..].Split('.', '[')[0] is var setting && settings.Contains(setting)).Select(p => p.Message).Distinct());
+    }
+
+    private static string Upper(string text) => text.Length == 0 ? text : char.ToUpper(text[0], System.Globalization.CultureInfo.CurrentCulture) + text[1..];
 
     private string Describe(Flow flow)
     {

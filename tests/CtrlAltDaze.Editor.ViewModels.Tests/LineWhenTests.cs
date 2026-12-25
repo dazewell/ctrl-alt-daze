@@ -188,8 +188,6 @@ public sealed class LineWhenTests : IDisposable
     public void AFailureThatDoesntMatterIsNotSavedForEveryStepOfTheType()
     {
         _canvas.Select("last");
-        Assert.DoesNotContain("It doesn't matter", _inspector.UseForAllValues);
-
         _inspector.ApplyUseForAllCommand.Execute(null);
 
         Assert.Null(_session.Current.Settings.StepDefaults["wait"].OnFailure);

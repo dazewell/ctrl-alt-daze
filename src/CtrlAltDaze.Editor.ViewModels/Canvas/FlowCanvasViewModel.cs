@@ -113,7 +113,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     public partial string? FocusedId { get; private set; }
 
     /// <summary>False while the file can't be written, and while a run is on the canvas (UX §5.5, §5.7 #22).</summary>
-    public bool CanEdit => _session.CanEdit && !IsRunLocked;
+    public bool CanEdit => _session.CanEdit && !IsRunLocked && !IsWindowStale;
 
     /// <summary>A live run of this flow is on the canvas: editing waits until it finishes.</summary>
     [ObservableProperty]
@@ -175,6 +175,8 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     /// <summary>False when the write failed: the draft and its undo history stay for another try.</summary>
     public bool Save()
     {
+        if (_window is not null)
+            return false; // half of a window's edits
         if (!HasChanges)
             return true;
         if (!_session.SaveDraft(FlowId))
@@ -186,7 +188,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     /// <summary>Cancel / Discard: back to the saved flow.</summary>
     public void Discard()
     {
-        if (!HasChanges)
+        if (!HasChanges || _window is not null)
             return;
         _session.DiscardDraft(FlowId);
         ClearHistory();
@@ -688,7 +690,13 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     /// <summary>A canvas note (not a refusal) to show beside <see cref="CanvasNote.At"/>: the edit is done.</summary>
     public event EventHandler<CanvasNote>? Noted;
 
-    private void Note(string text, string at) => Noted?.Invoke(this, new CanvasNote(text, at));
+    private void Note(string text, string at)
+    {
+        if (_window is not null)
+            _windowNote = new CanvasNote(text, at);
+        else
+            Noted?.Invoke(this, new CanvasNote(text, at));
+    }
 
     public const string OntoLinesNote =
         "This step's failure didn't matter. Its lines say that now: the ones set to \"Always\" run even if it fails.";
@@ -718,7 +726,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
             Note(OntoLinesNote, FlowGraph.TopLevel(after, source));
     }
 
-    // ---- "If it fails, run…" (UX §5.4): fallbacks without hunting for an edge's menu ----
+    // ---- "Run something else instead" (UX §5.4): fallbacks without hunting for an edge's menu ----
 
     /// <summary>A new step that runs only if <paramref name="from"/> (its card for a member) fails; selected. One undo step.</summary>
     public string? AddFallback(string from, string step)
@@ -734,7 +742,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
                 Nodes = [.. next.Nodes.Select(n => n.Id == id ? n with { After = [.. n.After.Select(e => e with { When = EdgeWhen.Failure })] } : n)],
             };
         });
-        SelectOnly(id is null ? [] : [id]);
+        SelectAdded(id);
         return id;
     }
 
@@ -796,7 +804,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
             (var next, id) = FlowCommands.Add(flow, step, [from]);
             return FlowGraph.SetAnswers(next, from, id, [answer]);
         });
-        SelectOnly(id is null ? [] : [id]);
+        SelectAdded(id);
         return id;
     }
 
@@ -1160,7 +1168,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
     public void Edit(Func<Flow, Flow> change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        if (Flow is not { } before || IsRunLocked)
+        if (Flow is not { } before || IsRunLocked || IsWindowStale)
             return;
         // A step whose failure didn't matter gets its first line: the line says so from now on (D-185).
         IReadOnlyList<string> lined = [];
@@ -1175,6 +1183,8 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
             return;
         if (lined.Count > 0)
             Note(OntoLinesNote, lined[0]);
+        if (_window is not null)
+            return; // one undo step for all of them when it closes
         Push(_undo, new UndoEntry(before, null));
         _redo.Clear();
         UpdateHistory();
@@ -1188,7 +1198,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
 
     private void Step(List<UndoEntry> from, List<UndoEntry> to)
     {
-        if (from.Count == 0 || Flow is not { } current || !CanEdit)
+        if (from.Count == 0 || Flow is not { } current || !CanEdit || _window is not null)
             return;
         var target = from[^1];
         from.RemoveAt(from.Count - 1);
@@ -1224,6 +1234,8 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
             _editing = false;
         }
         _known = Flow;
+        if (_window is not null)
+            _windowFlow = Flow;
     }
 
     private static void Push(List<UndoEntry> stack, UndoEntry entry)
@@ -1235,8 +1247,8 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
 
     private void UpdateHistory()
     {
-        CanUndo = _undo.Count > 0;
-        CanRedo = _redo.Count > 0;
+        CanUndo = _undo.Count > 0 && _window is null;
+        CanRedo = _redo.Count > 0 && _window is null;
     }
 
     // ---- Add, delete, copy, paste (UX §5.2) ----
@@ -1586,6 +1598,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
 
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
     {
+        CheckWindow(); // before _known follows
         if (e.PropertyName == nameof(ConfigSession.Current) && !_editing && !Equals(Flow, _known))
         {
             // Reloaded from disk or changed on another page: undo would bring back a version made outside this canvas.

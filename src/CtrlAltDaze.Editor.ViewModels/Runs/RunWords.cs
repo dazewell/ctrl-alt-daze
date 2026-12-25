@@ -12,6 +12,23 @@ public static class RunWords
     public static string Seconds(TimeSpan time) =>
         string.Create(CultureInfo.CurrentCulture, $"{Math.Round(time.TotalSeconds, time.TotalSeconds < 10 ? 1 : 0)} s");
 
+    /// <summary>"10 seconds", "2 minutes", "1 hour 30 minutes", "500 ms": a time in a sentence.</summary>
+    public static string InFull(TimeSpan time)
+    {
+        if (time < TimeSpan.FromSeconds(1))
+            return time <= TimeSpan.Zero ? "0 seconds" : string.Create(CultureInfo.CurrentCulture, $"{Math.Max(1, Math.Round(time.TotalMilliseconds))} ms");
+        List<string> parts = [];
+        void Add(double amount, string unit)
+        {
+            if (amount > 0)
+                parts.Add(string.Create(CultureInfo.CurrentCulture, $"{amount} {unit}{(amount == 1 ? "" : "s")}"));
+        }
+        Add(Math.Floor(time.TotalHours), "hour");
+        Add(time.Minutes, "minute");
+        Add(Math.Round(time.Seconds + time.Milliseconds / 1000.0, 1), "second");
+        return string.Join(" ", parts);
+    }
+
     public static string FirstLine(string text) => text.ReplaceLineEndings("\n").Split('\n')[0].Trim();
 
     /// <summary>The result chip: "Done", "Done, with a problem", "Didn't finish", "Stopped".</summary>
