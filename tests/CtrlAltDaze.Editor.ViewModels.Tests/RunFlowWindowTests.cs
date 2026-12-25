@@ -261,6 +261,10 @@ public sealed class RunFlowWindowTests : IDisposable
         window.Keep();
 
         Assert.Equal(before, _canvas.Flow);
+        window = Open("each");
+        Field("forEach").Text = ""; // the same choice, emptied
+        window.Keep();
+        Assert.Equal(before, _canvas.Flow);
         window = Open("later");
         _inspector.ChooseOften(OftenKind.Repeat);
         window.Keep();

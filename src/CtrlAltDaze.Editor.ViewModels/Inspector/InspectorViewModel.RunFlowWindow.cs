@@ -13,7 +13,7 @@ public sealed partial class InspectorViewModel
     private readonly Dictionary<OftenKind, StepNode> _oftenLeft = []; // the step as each choice was left, until the window closes
     private readonly HashSet<string> _oftenErrors = []; // what was wrong already when the window opened
     private bool _runFlowShown; // the open window is this one
-    private OftenKind _oftenReady; // the last choice that had what it needs
+    private (OftenKind Kind, StepNode Step)? _oftenReady; // the last choice that had what it needs, and the step then
 
     public PanelRowViewModel OftenRow { get; } = new("\uE895", "How often");
 
@@ -65,13 +65,14 @@ public sealed partial class InspectorViewModel
             OftenFields.Clear();
             OftenOthers.Clear();
             _oftenErrors.Clear();
+            _oftenReady = null;
         })
         {
             // "For each item" without a list is no choice yet: saved like that, the flow would run once and what was set would be gone.
             Keeping = () =>
             {
-                if (Window is { IsReady: false })
-                    ChooseOften(_oftenReady);
+                if (Window is { IsReady: false } && CanEdit && _oftenReady is var (last, then))
+                    EditStep(s => FlowOften.Switch(s, last, new Dictionary<OftenKind, StepNode> { [last] = then }, _session.Current));
             },
         };
         _oftenErrors.UnionWith(OftenErrors());
@@ -133,7 +134,7 @@ public sealed partial class InspectorViewModel
         var ready = Often == OftenKind.Once || set.Contains(Often);
         window.IsReady = ready;
         if (ready)
-            _oftenReady = Often;
+            _oftenReady = (Often, step);
         var (sentence, note) = ready ? SayOften(step, Often) : Often switch
         {
             OftenKind.Each => ("Doesn't know what to run it for yet.", "Write the list, one item per line, or use a value that has one."),
