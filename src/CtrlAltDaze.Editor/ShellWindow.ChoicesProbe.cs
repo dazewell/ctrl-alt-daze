@@ -163,7 +163,7 @@ public sealed partial class ShellWindow
             time.Text = "7m";
             var took = InspectorPaneControl.TakeTyped();
             await Settle();
-            var idle = ViewModel.Editor!.Flow?.OnlyIf.FirstOrDefault()?.With.GetValueOrDefault("for") as Core.Model.ScalarParam;
+            var idle = ViewModel.Editor!.Flow is { OnlyIf: [var first, ..] } ? first.With.GetValueOrDefault("for") as Core.Model.ScalarParam : null;
             Say($"Enter took what was typed: [{idle?.Text}]", took && idle?.Text == "7m" && InspectorPaneControl.HasWindow);
             await Click(InspectorPaneControl.OpenWindow, "CancelButton");
             await Pick("stop");
