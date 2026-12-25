@@ -164,8 +164,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   metered, VPN) E701, Power E83F, This PC (idle, locked) E7F8, Time E787, Free space EDA2 (D-118).
 - One entry per job (D-174): Ask, Check, Set volume, Mute or unmute and Control media each stand for several step types; the panel's first box picks the
   way ("Answers from", "What to check", "On") and keeps what still fits. Search also finds each way ("battery" → Check battery).
-- One "Only if" list (D-175) on a step (More), on each row of Starts when, and as "Only run if" on the flow (More): the What to check picker, that check's settings,
-  Remove, then "Add a condition". A step's "Otherwise this step is skipped and the flow carries on." The line of More and a row's sentence say them: "Only if on battery and Wi-Fi: Home, connected".
+- One "Only if" list (D-175): a step's **Only if**, the flow's **Only run if** and a Wait's **Until** are panel rows that open one window (D-195, §5.4); an event's is still in its own row of Starts when. Rows and
+  sentences say them: "On battery and Wi-Fi: Home, connected".
 - Palette groups, in order: Audio, Bluetooth, Displays, Android, Programs, Services, Files, Web, Network, This PC
   (power, idle, locked, time), Flow; checks last in each group. Check settings read as plain choices ("Is: Plugged in /
   On battery"); the result line shows the check's own sentence ("On Wi-Fi Home", "The battery is at 35%").
@@ -187,8 +187,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 
 ## 5.4 Inspector
 - Header: glyph, editable title, Caption "Bluetooth › Connect", "Test this step". Settings come first, then named rows, always there
-  and in this order (D-194): **Only if** · **If it fails** · **Connections** · **Values it gives**. A row = glyph, name, value in words ("Keep trying for 2 minutes, then stop the flow"), at most 2 lines; secondary
-  while it is at its default; a problem shows on it. Arrow right = opens a window (If it fails), arrow down = opens in place, and stays open or closed from step to step.
+  and in this order (D-194): a Wait's **Until** · **Only if** · **If it fails** · **Connections** · **Values it gives**. A row = glyph, name, value in words ("Keep trying for 2 minutes, then stop the flow"), at most 2 lines; secondary
+  while it is at its default; a problem or a warning (E7BA) shows on it. Arrow right = opens a window (Until, Only if, If it fails; the flow's Only run if, between Starts when and More), arrow down = opens in place, and stays open or closed from step to step.
 - **A window of the panel (D-194):** one shell: glyph, title, whose settings; the sentence (what these settings do, live, read politely by Narrator); the settings, which scroll; a footer that doesn't. 760 wide at most, always 48 less than
   the app's window; narrow = one column. The flow follows live; **Done** makes it all one Undo, **Cancel** leaves the flow, Undo, Redo and "unsaved" as they were. Enter commits a box, never the window. Esc closes, or with changes asks in the
   footer: "Discard changes?" · Discard · Keep editing. A value that can't be read says why under its box and turns Done off. While the flow runs, or when it changed outside, it says so and only Close is left. Closing the app keeps the edits, then asks about saving; a default for other steps is only saved by Done.
@@ -207,6 +207,11 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   number-pad shortcut alone shows the H8 tip under its row. File: TextBox + Browse, inline "Can't find this file."
   Time: a text box that reads "2 hours", "90 s" or a bare number of minutes and shows `2h` (D-171). Key/value rows + "Add header". Script: monospace 8 lines
   + "Open in editor".
+- **Only if** window (D-195; also Only run if and Until): the sentence ("Runs only if on battery." + "Otherwise this step is skipped and the flow carries on."); the step type's own choices as "Run this step", where it has any; the
+  conditions, each a sentence with × beside it, whose settings (What to check, then the check's) open under it, one at a time; "Add a condition" = the step search with checks only, the new one opens; the flow's "Also when I start it myself".
+  **Check now** asks each once, only on a click: "Now: yes / no / can't tell" + the check's own sentence, "Known when the flow runs." where it uses an earlier step's or the event's value; an answer goes when its condition changes. Off without the engine, with the reason.
+  **Clash warnings** (`FlowClashes`; never an error) under the condition, with the fix as a link ("Use 3 minutes", "Remove this condition"), and on the panel's row: "This may never start the flow. Windows usually says you stepped away after about 4 minutes without input; this condition asks for 5m."
+  A device picked "From Windows" is in the Library at once; the window says Cancel doesn't take that back.
 - **If it fails** window (D-194), from the top: **Keep trying** (off = one try; on fills "for up to 1 min"): For up to · Wait between tries · At most (all tries, the first too; empty = any number); "It stops at the time or the number of tries, whichever comes first." when both are set, and D-188's
   note on steps that may do it twice. The tries to scale, 8 at most, then "…" (not for Narrator). One try can take up to (empty = "No limit" or the default). Times read "10 s", "2 min", "1h30m"; a bare number is minutes. Each box is *Default* (60 % opacity, caption)
   or *Set* ("Reset" link E777). Canvas chips show effective values, tertiary text when all inherited, only if different from the built-in. Then what happens (D-191): a read-only sentence with the flow's own steps, headed "If Connect (Technics) fails" (a check: "… says no"): "Runs: Set default device (SONY)" · "Doesn't run: Set default device (Technics)",
@@ -222,7 +227,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   one per line of a value; Yes/No, devices and flows only get their paths. Connections and the line's menu offer the same answers.
 - Connections: one row per edge at the step ("Runs after Connect", "Show message runs after this") with a
   ComboBox "Success" / "Failure" / "Always".
-- **Wait (D-186):** the picker "Wait" on top: "For a time" (How long) or "Until something is true". Until shows the "Only if" list under "Until" ("Goes on as soon as all of these are true."), then
+- **Wait (D-186):** the picker "Wait" on top: "For a time" (How long) or "Until something is true". Until has the row "Until" ("Goes on as soon as all of these are true."), and
   "Wait at most" (1m, "The step fails if it still isn't true by then."). An empty list says "Add a condition to wait for." The pill reads "Until the internet: connected". A Check's "Is" help points here:
   "Fails when it isn't. To wait until it is, use a Wait step."
   Left of Done: the check box "Also use this for all Connect steps" (tip "Applies to n other steps in m flows that don't set their own."), applied with Done → InfoBar under the row "Saved as the default for Connect steps" + Undo.

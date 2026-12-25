@@ -128,6 +128,8 @@ public sealed partial class InspectorViewModel
             : new($"flows.{FlowId}.onlyIf", (ConditionValues(flow, flow.OnlyIf, flow.Triggers), ""), change => EditFlow(f => change(f.OnlyIf) is var next && next.Count == 0
                 ? f with { OnlyIf = next, OnlyIfByHand = false }
                 : f with { OnlyIf = next })));
+        if (flow is not null)
+            Warn(FlowConditions, flow, null);
         FlowOnlyIfByHand = flow?.OnlyIfByHand ?? false;
         if (flow is null)
             _eventConditions.Clear();
@@ -145,6 +147,7 @@ public sealed partial class InspectorViewModel
         _eventConditions[index].Load(flow.Triggers[index].OnlyIf, new($"flows.{FlowId}.triggers[{index}].onlyIf",
             (ConditionValues(flow, flow.Triggers[index].OnlyIf, [flow.Triggers[index]]), ""),
             change => EditTrigger(index, t => t with { OnlyIf = change(t.OnlyIf) })));
+        Warn(_eventConditions[index], flow, index);
         return _eventConditions[index];
     }
 
@@ -153,6 +156,7 @@ public sealed partial class InspectorViewModel
     {
         var path = $"{place.Path}.{row.Check.Id}";
         LoadFields(row.Fields, row.Check, path + ".with", place.Values);
+        row.Sentence = Upper(ConditionsText([row.Check]));
         // What no setting on screen says itself.
         var shown = row.ShownFields.Where(f => f.HasError).Select(f => f.Name).ToHashSet();
         row.Problem = string.Join(Environment.NewLine, _session.Problems

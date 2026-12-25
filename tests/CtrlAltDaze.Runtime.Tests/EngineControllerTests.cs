@@ -610,6 +610,36 @@ public sealed class EngineControllerTests : IDisposable
         Assert.Empty(_history.Recent);
     }
 
+    /// <summary>D-195: "Check now" must tell a "no" from a check that couldn't tell.</summary>
+    [Theory]
+    [InlineData("yes", true)]
+    [InlineData("no", false)]
+    [InlineData("broken", null)]
+    public async Task TestStepOfACheckSaysYesNoOrThatItCouldntTell(string answers, bool? state)
+    {
+        var controller = new EngineController(ReadConfig, _launcher, _history, EngineController.CreateDryRunner(_time),
+            new Autostart(_root + @"\Run", _root + @"\Approved"), new EngineInfo("1.2.3", 42, @"C:\x\CtrlAltDaze.exe", "c.yaml"),
+            _ => { }, stepRunner: new FlowRunner([new AnsweringCheck(answers), _provider], _time));
+
+        var answer = await controller.HandleAsync(Test("c", config: "flows: { tv: { nodes: [ { id: c, step: power.source } ] } }"), CancellationToken.None);
+
+        Assert.True(answer.Ok, answer.Error);
+        Assert.Equal(state, answer.State);
+        Assert.Null((await controller.HandleAsync(Test("a"), CancellationToken.None)).State); // not a check
+    }
+
+    private sealed class AnsweringCheck(string answers) : IStepProvider
+    {
+        public string Id => "power.source";
+
+        public Task ExecuteAsync(StepContext context, CancellationToken cancellationToken) => answers switch
+        {
+            "yes" => Task.CompletedTask,
+            "no" => Task.FromException(new CheckNotMetException("It isn't plugged in")),
+            _ => Task.FromException(new StepFailedException("Windows didn't say")),
+        };
+    }
+
     [Fact]
     public async Task TestStepKeepsTheFlowsInputs()
     {

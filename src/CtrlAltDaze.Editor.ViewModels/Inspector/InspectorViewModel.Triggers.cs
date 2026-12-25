@@ -195,6 +195,11 @@ public sealed partial class TriggerRowViewModel : ObservableObject
 
     public static IReadOnlyList<string> KindNames => WhenThisRuns.Kinds;
 
+    /// <summary>Why its conditions may keep it from ever starting the flow, or "".</summary>
+    public string Warning => Conditions.Warning;
+
+    public bool HasWarning => Warning.Length > 0;
+
     /// <summary>"Only if": what must hold for this event to start the flow (D-175).</summary>
     public ConditionsViewModel Conditions { get; }
 

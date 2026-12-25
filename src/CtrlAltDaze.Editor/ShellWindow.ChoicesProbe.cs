@@ -131,6 +131,43 @@ public sealed partial class ShellWindow
             log.WriteLine($"{(untouched ? "ok  " : "FAIL")} looking changed nothing");
             await Pick("stop");
             var before = ViewModel.Editor!.Flow;
+
+            // The "Only if" window (D-195): a condition's settings show in it, though their template is the panel's.
+            async Task AddCondition()
+            {
+                await Click(InspectorPaneControl, "OnlyIfRowButton");
+                panel.StepConditions.Add(ConditionsViewModel.Search("plugged in")[0]);
+                await Settle();
+            }
+            await AddCondition();
+            var pickers = Under<ComboBox>(InspectorPaneControl.OpenWindow!).Where(InView).Select(b => $"{Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b)}={b.SelectedIndex}").ToList();
+            Say($"a condition opens with its settings: [{string.Join(", ", pickers)}]", pickers.Count == 2 && pickers[1].EndsWith("=0", StringComparison.Ordinal));
+            await Click(InspectorPaneControl.OpenWindow, "CancelButton");
+            Say("Cancel took the condition back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo && !InspectorPaneControl.HasWindow);
+            await AddCondition();
+            await Click(InspectorPaneControl.OpenWindow, "DoneButton");
+            Say("Done kept the condition", ViewModel.Editor!.Flow?.FindNode("stop") is Core.Model.StepNode { OnlyIf.Count: 1 } && !InspectorPaneControl.HasWindow);
+            ViewModel.Editor!.Undo();
+            await Settle();
+            Say("one Undo took the condition back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+            ViewModel.Editor!.ClearSelection();
+            await Settle();
+            await Click(InspectorPaneControl, "FlowOnlyIfRowButton");
+            Say("the flow's conditions open", InspectorPaneControl.OpenWindow?.ViewModel.Title == "Only run if");
+
+            // Enter in a time box takes what is typed (X-025).
+            panel.FlowConditions.Add(ConditionsViewModel.Search("nobody used").First(i => i.Step == "pc.idle"));
+            await Settle();
+            var time = Under<TextBox>(InspectorPaneControl.OpenWindow!).First(b => InView(b) && b.DataContext is ParamFieldViewModel { ShowsTimeBox: true });
+            time.Focus(FocusState.Programmatic);
+            time.Text = "7m";
+            var took = InspectorPaneControl.TakeTyped();
+            await Settle();
+            var idle = ViewModel.Editor!.Flow is { OnlyIf: [var first, ..] } ? first.With.GetValueOrDefault("for") as Core.Model.ScalarParam : null;
+            Say($"Enter took what was typed: [{idle?.Text}]", took && idle?.Text == "7m" && InspectorPaneControl.HasWindow);
+            await Click(InspectorPaneControl.OpenWindow, "CancelButton");
+            await Pick("stop");
+
             async Task Change()
             {
                 await Click(InspectorPaneControl, "FailRowButton");

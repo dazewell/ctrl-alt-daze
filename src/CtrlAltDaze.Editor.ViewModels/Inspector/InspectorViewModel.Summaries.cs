@@ -22,6 +22,9 @@ public sealed partial class InspectorViewModel
 
     public PanelRowViewModel ValuesRow { get; } = new("\uE943", "Values it gives");
 
+    /// <summary>A list of conditions with nothing in it.</summary>
+    private const string AlwaysWord = "Always";
+
     /// <summary>"Ignored while it runs · shows the pop-up · 2 inputs".</summary>
     [ObservableProperty]
     public partial string FlowMoreText { get; private set; } = "";
@@ -32,12 +35,18 @@ public sealed partial class InspectorViewModel
     private void LoadSummaries()
     {
         FlowMoreText = Flow is { } flow ? Describe(flow) : "";
+        if (Flow is { } own && Mode == InspectorMode.Flow)
+            FlowOnlyIfRow.Show(own.OnlyIf.Count == 0 ? AlwaysWord : Upper(ConditionsText(own.OnlyIf)) + (own.OnlyIfByHand ? " · also when you start it yourself" : ""),
+                own.OnlyIf.Count == 0, ProblemsFrom($"flows.{FlowId}.", "onlyIf"), warning: FlowConditions.Warning);
+        SayConditions();
         if (Node is not { } node || !IsNode)
             return;
         var step = node as StepNode;
         var settings = step is null ? null : _settings;
         if (step is not null && settings is not null)
             OnlyIfRow.Show(DescribeOnlyIf(step, settings), settings.Only is null or StepNode.OnlyAlways && step.OnlyIf.Count == 0, ProblemUnder(node, "onlyIf", "only"));
+        if (step is not null && HasUntil)
+            UntilRow.Show(step.Until.Count == 0 ? "Nothing yet" : Upper(ConditionsText(step.Until)), step.Until.Count == 0, ProblemUnder(node, "until"));
         FailRow.Show(DescribeFail(settings), _failure is { Stops: true } && settings?.TriesAgain != true && !SaysTimeout(settings),
             ProblemUnder(node, "timeout", "retry", "onFailure"), PolicySectionTitle);
         ConnectionsRow.Show(DescribeConnections(), !HasConnections, ProblemUnder(node, "after"));
@@ -53,7 +62,7 @@ public sealed partial class InspectorViewModel
             parts.Add(CanvasNodeViewModel.OnlyLabel(step.Step, only));
         if (step.OnlyIf.Count > 0)
             parts.Add(ConditionsText(step.OnlyIf));
-        return parts.Count == 0 ? "Always" : Upper(string.Join(" and ", parts));
+        return parts.Count == 0 ? AlwaysWord : Upper(string.Join(" and ", parts));
     }
 
     /// <summary>"Stop the flow", "Keep trying for 2 minutes, then stop the flow", "Stop the flow · 5s per try".</summary>
@@ -87,16 +96,17 @@ public sealed partial class InspectorViewModel
     }
 
     /// <summary>What the file's check says about these settings of the step or card.</summary>
-    private string ProblemUnder(Node node, params string[] settings)
+    private string ProblemUnder(Node node, params string[] settings) => ProblemsFrom($"flows.{FlowId}.nodes.{node.Id}.", settings);
+
+    private string ProblemsFrom(string start, params string[] settings)
     {
-        var start = $"flows.{FlowId}.nodes.{node.Id}.";
         return string.Join(" ", _session.Problems.Where(p => p.Severity == Severity.Error && p.Path.StartsWith(start, StringComparison.Ordinal)
             && p.Path[start.Length..].Split('.', '[')[0] is var setting && settings.Contains(setting)).Select(p => p.Message).Distinct());
     }
 
     private static string Upper(string text) => text.Length == 0 ? text : char.ToUpper(text[0], System.Globalization.CultureInfo.CurrentCulture) + text[1..];
 
-    private string Describe(Flow flow)
+    private static string Describe(Flow flow)
     {
         List<string> parts =
         [
@@ -108,8 +118,6 @@ public sealed partial class InspectorViewModel
             },
             flow.Popup ? "shows the pop-up" : "no pop-up",
         ];
-        if (flow.OnlyIf.Count > 0)
-            parts.Insert(0, "Only if " + ConditionsText(flow.OnlyIf));
         if (flow.Inputs.Count > 0)
             parts.Add(flow.Inputs.Count == 1 ? "1 input" : $"{flow.Inputs.Count} inputs");
         if (flow.Outputs.Count > 0)

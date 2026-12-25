@@ -893,6 +893,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             return;
         var (library, key) = LibraryDevices.Add(_session.Current.Library, kind, device);
         _session.Update(c => c with { Library = library });
+        NoteLibrary(LibraryDevices.NameOf(library, kind, key));
         field.Write(new ScalarParam(key));
     }
 
@@ -913,6 +914,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
                 return;
             }
             _session.Update(c => c with { Library = c.Library with { Displays = [.. c.Library.Displays, captured] } });
+            NoteLibrary(captured.Key);
             field.Write(new ScalarParam(captured.Key));
         });
     }
@@ -1246,6 +1248,8 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _test?.Cancel();
+        foreach (var list in ConditionLists())
+            list.Forget();
         _canvas.Preview(null);
         _session.PropertyChanged -= OnSessionChanged;
         _canvas.PropertyChanged -= OnCanvasChanged;

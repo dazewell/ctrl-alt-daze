@@ -202,7 +202,7 @@ public sealed class ConditionsEditorTests : IDisposable
         _inspector.FlowConditions.Add(Way("power.source"));
         _inspector.FlowOnlyIfByHand = true;
         Assert.True(_canvas.Flow!.OnlyIfByHand);
-        Assert.StartsWith("Only if plugged in", _inspector.FlowMoreText);
+        Assert.StartsWith("Plugged in", _inspector.FlowOnlyIfRow.Value);
 
         _inspector.FlowConditions.Remove(0);
         Assert.False(_canvas.Flow.OnlyIfByHand); // nothing left to ask
