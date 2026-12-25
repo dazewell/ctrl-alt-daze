@@ -371,7 +371,7 @@ public sealed partial class ShellWindow
             await Press(InspectorPaneControl.OpenWindow!, "Answer");
             var stored = (ViewModel.Editor!.Flow?.FindNode("text") as Core.Model.StepNode)?.With.GetValueOrDefault("text") as Core.Model.ScalarParam;
             Say($"a value goes in at the caret: [{stored?.Text.ReplaceLineEndings("|")}], then [{large.SelectionStart}]", stored?.Text == "First line\nSecond {ask.answer}" && large.SelectionStart == large.Text.Length
-                && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot) == large);
+                && ReferenceEquals(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot), large));
             await Picture("text");
             await Click(InspectorPaneControl.OpenWindow, "DoneButton");
             ViewModel.Editor!.Undo();

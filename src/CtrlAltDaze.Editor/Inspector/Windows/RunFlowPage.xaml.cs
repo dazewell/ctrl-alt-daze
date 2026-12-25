@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
-using Windows.System;
+using VirtualKey = Windows.System.VirtualKey;
 
 namespace CtrlAltDaze.Editor.Inspector; // not ".Windows": that name would hide Windows.* from everything here
 
