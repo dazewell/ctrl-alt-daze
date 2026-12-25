@@ -271,6 +271,83 @@ public sealed class PanelWindowTests : IDisposable
     }
 
     [Fact]
+    public void AWindowThatTookBackTheUnsavedEditsNeverHidesANewerFile()
+    {
+        _canvas.Select("vol");
+        _inspector.Timeout = 7;
+        var window = Open("vol");
+        _inspector.TimeoutBox.ResetCommand.Execute(null); // as saved again: nothing is unsaved now
+        File.WriteAllText(_path, Yaml.Replace("percent: 30", "percent: 55", StringComparison.Ordinal));
+        _session.CheckOutsideChange();
+        window.Cancel();
+
+        Assert.Equal("55", ((ScalarParam)Step("vol").With["percent"]).Text);
+        Assert.False(_canvas.HasChanges);
+    }
+
+    [Fact]
+    public void ClosingTheAppSavesNoDefaultForOtherSteps()
+    {
+        var window = Open("vol");
+        _inspector.TimeoutBox.Text = "5s";
+        _inspector.AlsoForAll = true;
+
+        window.Keep();
+
+        Assert.Empty(_session.Current.Settings.StepDefaults);
+        Assert.Equal(TimeSpan.FromSeconds(5), Step("vol").Timeout);
+    }
+
+    [Fact]
+    public void ATimeTooShortToStoreIsRefused()
+    {
+        Open("vol");
+        _inspector.KeepsTryingOn = true;
+        _inspector.TimeoutBox.Text = "0.0001s";
+        _inspector.ForBox.Text = "0.0001s";
+
+        Assert.True(_inspector.TimeoutBox.HasError);
+        Assert.True(_inspector.ForBox.HasError);
+        Assert.Null(Step("vol").Timeout);
+        Assert.Equal(TimeSpan.FromMinutes(1), Step("vol").RetryFor);
+    }
+
+    [Fact]
+    public void ResettingOneLimitClearsWhatTheOtherMissed()
+    {
+        new StepDefaultsEditor(_session).Set("audio.setVolume", new StepDefault { RetryFor = TimeSpan.FromMinutes(1) });
+        _canvas.Edit(f => f with { Nodes = [.. f.Nodes.Select(n => n is StepNode { Id: "vol" } v ? v with { RetryFor = TimeSpan.Zero, RetryCount = 2 } : n)] });
+        var window = Open("vol");
+        _inspector.TriesBox.Text = "";
+        Assert.True(_inspector.TriesBox.HasError);
+
+        _inspector.ForBox.ResetCommand.Execute(null);
+
+        Assert.False(_inspector.TriesBox.HasError);
+        Assert.True(window.CanFinish);
+    }
+
+    [Fact]
+    public void AStepWithAbsurdTimesStillOpens()
+    {
+        _canvas.Edit(f => f with { Nodes = [.. f.Nodes.Select(n => n is StepNode { Id: "vol" } v ? v with { Timeout = TimeSpan.FromHours(200_000_000), RetryCount = int.MaxValue } : n)] });
+        _canvas.Select("vol");
+
+        Assert.Null(_inspector.Tries);
+    }
+
+    [Fact]
+    public void TakingAwayTheTypesTimeCountsTheStepsThatFollowIt()
+    {
+        new StepDefaultsEditor(_session).Set("wait", new StepDefault { RetryFor = TimeSpan.FromMinutes(1) });
+        _canvas.Edit(f => f with { Nodes = [.. f.Nodes.Select(n => n is StepNode { Step: "wait" } v
+            ? v with { Timeout = TimeSpan.FromHours(3), RetryCount = 1, RetryDelay = TimeSpan.Zero, OnFailure = FailurePolicy.Stop, RetryFor = v.Id == "m1" ? null : TimeSpan.Zero } : n)] });
+        _canvas.Select("long");
+
+        Assert.StartsWith("Applies to 1 other step in 1 flow", _inspector.UseForAllApplies);
+    }
+
+    [Fact]
     public void AnotherPartOfTheFileMayChangeUnderAWindow()
     {
         var window = Open("vol");

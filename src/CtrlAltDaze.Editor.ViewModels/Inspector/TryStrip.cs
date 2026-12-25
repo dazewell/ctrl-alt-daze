@@ -17,6 +17,10 @@ public sealed record TryStrip(IReadOnlyList<TryBlock> Blocks, bool More, int Tri
 {
     public const int MaxTries = 8;
 
+    private const int MostRetries = 100_000;
+
+    private static readonly TimeSpan LongestTime = TimeSpan.FromDays(7);
+
     /// <summary>Null when there is nothing to draw: one try, or a try without a limit.</summary>
     public static TryStrip? Of(StepSettings settings, bool hasLimit = true)
     {
@@ -24,6 +28,9 @@ public sealed record TryStrip(IReadOnlyList<TryBlock> Blocks, bool More, int Tri
         if (!settings.TriesAgain || !hasLimit || settings.Timeout <= TimeSpan.Zero)
             return null;
         var pause = PauseOf(settings);
+        // A file can say anything, and the step still has to open so it can be put right.
+        if (settings.Timeout > LongestTime || pause < TimeSpan.Zero || pause > LongestTime || settings.RetryFor > LongestTime || settings.RetryCount > MostRetries)
+            return null;
         var round = settings.Timeout + pause;
         var tries = settings.RetryCount > 0 ? settings.RetryCount + 1 : int.MaxValue;
         if (settings.RetryFor is { } all)

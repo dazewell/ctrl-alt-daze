@@ -191,7 +191,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   while it is at its default; a problem shows on it. Arrow right = opens a window (If it fails), arrow down = opens in place, and stays open or closed from step to step.
 - **A window of the panel (D-194):** one shell: glyph, title, whose settings; the sentence (what these settings do, live, read politely by Narrator); the settings, which scroll; a footer that doesn't. 760 wide at most, always 48 less than
   the app's window; narrow = one column. The flow follows live; **Done** makes it all one Undo, **Cancel** leaves the flow, Undo, Redo and "unsaved" as they were. Enter commits a box, never the window. Esc closes, or with changes asks in the
-  footer: "Discard changes?" · Discard · Keep editing. A value that can't be read says why under its box and turns Done off. While the flow runs, or when it changed outside, it says so and only Close is left. Closing the app keeps the edits, then asks about saving.
+  footer: "Discard changes?" · Discard · Keep editing. A value that can't be read says why under its box and turns Done off. While the flow runs, or when it changed outside, it says so and only Close is left. Closing the app keeps the edits, then asks about saving; a default for other steps is only saved by Done.
 - Starts when (M20 T20.6, D-107, D-172): the flow settings' section lists the Shortcut recorders, then one expander row per
   schedule or event: clock/bolt, a plain sentence ("Weekdays at 22:30", "When the PC is unlocked, only on battery"),
   "Next: tomorrow 22:30". Open: Starts (At a time / Every so often / Once / When something happens), its pickers, the

@@ -106,8 +106,13 @@ public sealed partial class SettingBoxViewModel(string title, string help, Func<
     }
 
     /// <summary>A time within what a step takes: "2 min", "90 s", "1h30m", a bare number as minutes (D-171).</summary>
-    internal static bool ReadTime(string text, out TimeSpan time) =>
-        Duration.TryReadLoose(text, out time) && time <= TimeSpan.FromHours(24);
+    internal static bool ReadTime(string text, out TimeSpan time)
+    {
+        if (!Duration.TryReadLoose(text, out time) || time > TimeSpan.FromHours(24))
+            return false;
+        time = TimeSpan.FromMilliseconds(Math.Round(time.TotalMilliseconds)); // as it is stored: 0.0001 s is none
+        return true;
+    }
 
     internal static bool ReadCount(string text, out int count) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out count);
 }

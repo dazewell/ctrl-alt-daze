@@ -11,6 +11,7 @@ public sealed partial class FlowCanvasViewModel
     private sealed record EditSession(Flow Start, Flow? Saved, bool HadDraft);
 
     private EditSession? _window;
+    private Flow? _windowFlow; // what the window's last edit left: anything else shown since came from outside
     private CanvasNote? _windowNote; // said once the window is gone: it would show behind it
 
     public bool IsWindowOpen => _window is not null;
@@ -29,6 +30,7 @@ public sealed partial class FlowCanvasViewModel
         if (_window is not null || !CanEdit || Flow is not { } flow)
             return false;
         _window = new EditSession(flow, SavedFlow, HasChanges);
+        _windowFlow = null;
         UpdateHistory();
         OnPropertyChanged(nameof(IsWindowOpen));
         return true;
@@ -51,7 +53,7 @@ public sealed partial class FlowCanvasViewModel
             // What the window made of the older version goes: the new version shows, or the unsaved edits from before the window.
             if (!window.HadDraft && HasChanges)
                 _session.DiscardDraft(FlowId);
-            else if (window.HadDraft && changed && Equals(Flow, _known))
+            else if (window.HadDraft && changed && Equals(Flow, _windowFlow))
                 Replace(_ => window.Start);
         }
         else if (changed && (keep || !CanEdit))

@@ -56,7 +56,11 @@ public sealed partial class InspectorViewModel
             KeepTryingFor = time.TotalSeconds;
         _triesBox?.Retry();
         return null;
-    }, () => ResetKeepTryingFor());
+    }, () =>
+    {
+        ResetKeepTryingFor();
+        _triesBox?.Retry();
+    });
 
     /// <summary>"Wait between tries" (<c>retry.delay</c>).</summary>
     public SettingBoxViewModel PauseBox => _pauseBox ??= new("Wait between tries", TimeHelp, text =>
@@ -85,7 +89,11 @@ public sealed partial class InspectorViewModel
             Retries = count - 1;
         _forBox?.Retry();
         return null;
-    }, () => ResetRetries());
+    }, () =>
+    {
+        ResetRetries();
+        _forBox?.Retry();
+    });
 
     /// <summary>"One try can take up to" (<c>timeout</c>).</summary>
     public SettingBoxViewModel TimeoutBox => _timeoutBox ??= new("One try can take up to", TimeHelp, text =>
@@ -131,7 +139,7 @@ public sealed partial class InspectorViewModel
             box.Clear();
             box.IsActive = true;
         }
-        Window = new(_canvas, FailRow.Glyph, PolicySectionTitle, NameOf(id), () => !boxes.Any(b => b.HasError), () => AlsoForAll, kept =>
+        Window = new(_canvas, FailRow.Glyph, PolicySectionTitle, NameOf(id), () => !boxes.Any(b => b.HasError), () => AlsoForAll, done =>
         {
             Window = null;
             foreach (var box in boxes)
@@ -140,7 +148,7 @@ public sealed partial class InspectorViewModel
                 box.PropertyChanged -= OnBoxChanged;
                 box.Clear();
             }
-            if (kept && AlsoForAll)
+            if (done && AlsoForAll)
                 ApplyUseForAll();
             AlsoForAll = false;
         });

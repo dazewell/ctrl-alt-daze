@@ -113,12 +113,12 @@ public sealed partial class InspectorViewModel
     private string Applies(StepNode self)
     {
         var steps = 0;
-        var keepsTrying = KeepsTrying(self);
+        var setsTime = KeepsTrying(self) || TypeDefault(self.Step)?.RetryFor is not null; // set, or taken away
         var flows = 0;
         foreach (var flow in _session.Current.Flows)
         {
             var n = flow.Nodes.OfType<StepNode>().Count(s => s.Step == self.Step && !(flow.Id == FlowId && s.Id == self.Id)
-                && (s.Timeout is null || s.RetryCount is null || s.RetryDelay is null || s.OnFailure is null || keepsTrying && s.RetryFor is null));
+                && (s.Timeout is null || s.RetryCount is null || s.RetryDelay is null || s.OnFailure is null || setsTime && s.RetryFor is null));
             steps += n;
             flows += n > 0 ? 1 : 0;
         }

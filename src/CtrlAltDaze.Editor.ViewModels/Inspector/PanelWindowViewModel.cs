@@ -21,7 +21,7 @@ public sealed partial class PanelWindowViewModel : ObservableObject
 
     /// <param name="isValid">Nothing typed is refused.</param>
     /// <param name="changesMore">Done would do something outside the flow.</param>
-    /// <param name="closed">The window ended; true = its edits were kept.</param>
+    /// <param name="closed">The window ended; true = by Done, with its edits kept.</param>
     internal PanelWindowViewModel(FlowCanvasViewModel canvas, string glyph, string title, string subject, Func<bool> isValid, Func<bool> changesMore, Action<bool> closed)
     {
         (_canvas, Glyph, Title, Subject, _isValid, _changesMore, _closed) = (canvas, glyph, title, subject, isValid, changesMore, closed);
@@ -82,14 +82,14 @@ public sealed partial class PanelWindowViewModel : ObservableObject
     {
         if (!CanFinish)
             return false;
-        End(keep: true);
+        End(keep: true, done: true);
         return true;
     }
 
     /// <summary>The Cancel button: it doesn't ask.</summary>
     public void Cancel() => End(keep: false);
 
-    /// <summary>The app is closing: the edits stay in the flow, and the usual question about saving follows.</summary>
+    /// <summary>The app is closing: the edits stay in the flow, and the usual question about saving follows. What Done does outside the flow is saved at once, so it waits for Done.</summary>
     public void Keep() => End(keep: true);
 
     /// <summary>Esc: closes when nothing changed, else asks. A second Esc is "Keep editing". True when it closed.</summary>
@@ -106,7 +106,7 @@ public sealed partial class PanelWindowViewModel : ObservableObject
 
     public void KeepEditing() => IsAsking = false;
 
-    private void End(bool keep)
+    private void End(bool keep, bool done = false)
     {
         if (!IsOpen)
             return;
@@ -114,7 +114,7 @@ public sealed partial class PanelWindowViewModel : ObservableObject
         _canvas.PropertyChanged -= OnCanvasChanged;
         var stale = _canvas.IsWindowStale;
         _canvas.EndWindow(keep);
-        _closed(keep && !stale);
+        _closed(done && !stale);
     }
 
     private void OnCanvasChanged(object? sender, PropertyChangedEventArgs e)

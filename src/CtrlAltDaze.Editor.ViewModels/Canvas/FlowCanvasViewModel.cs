@@ -1234,6 +1234,8 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
             _editing = false;
         }
         _known = Flow;
+        if (_window is not null)
+            _windowFlow = Flow;
     }
 
     private static void Push(List<UndoEntry> stack, UndoEntry entry)
