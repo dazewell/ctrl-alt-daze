@@ -184,3 +184,7 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 - Did not help: unsubscribing `CompositionTarget.Rendering` in the window's `Closed`, collapsing the canvas after the discard, removing every panel's `ChildrenTransitions`, no focus back to the panel's row, waiting for the dialog to close.
 - Fix: when the app closes, "Don't save" doesn't discard: a draft is in memory only. `editor-choices.ps1` presses it and prints Windows' own report if the process ends badly (nothing managed is raised).
 - Still open: the same crash is likely when the app closes within about 0.5 s of an Undo that resizes a step. What in the canvas causes it isn't known; `%LOCALAPPDATA%\CrashDumps` on ZenBoo has dumps.
+
+## X-025 · 2026-12-25 · Enter in a box of a panel window crashed the editor (0xC000027B, 80070057 in Microsoft.UI.Xaml.dll)
+- `FocusManager.FindNextElement(Next)` with a control inside the `ContentDialog` as `SearchRoot`, in place of `XamlRoot.Content`: crashed 2 of 2 by hand on ZenBoo. The app's root would look behind the dialog.
+- Fix: in a window, Enter takes the text through the page's `Commit` and the focus stays (`InspectorPane.TakeTyped`); `editor-choices.ps1` calls it.

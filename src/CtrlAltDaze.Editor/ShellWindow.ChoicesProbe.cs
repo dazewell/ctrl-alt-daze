@@ -154,6 +154,17 @@ public sealed partial class ShellWindow
             await Settle();
             await Click(InspectorPaneControl, "FlowOnlyIfRowButton");
             Say("the flow's conditions open", InspectorPaneControl.OpenWindow?.ViewModel.Title == "Only run if");
+
+            // Enter in a time box takes what is typed (X-025).
+            panel.FlowConditions.Add(ConditionsViewModel.Search("nobody used").First(i => i.Step == "pc.idle"));
+            await Settle();
+            var time = Under<TextBox>(InspectorPaneControl.OpenWindow!).First(b => InView(b) && b.DataContext is ParamFieldViewModel { ShowsTimeBox: true });
+            time.Focus(FocusState.Programmatic);
+            time.Text = "7m";
+            var took = InspectorPaneControl.TakeTyped();
+            await Settle();
+            var idle = ViewModel.Editor!.Flow is { OnlyIf: [var first, ..] } ? first.With.GetValueOrDefault("for") as Core.Model.ScalarParam : null;
+            Say($"Enter took what was typed: [{idle?.Text}]", took && idle?.Text == "7m" && InspectorPaneControl.HasWindow);
             await Click(InspectorPaneControl.OpenWindow, "CancelButton");
 
             // "A way to start" (D-194): the tiles, what one picks, a box with the focus as Done is pressed, the row, Remove.

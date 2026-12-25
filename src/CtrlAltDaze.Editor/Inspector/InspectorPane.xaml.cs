@@ -179,12 +179,21 @@ public sealed partial class InspectorPane : UserControl
     /// <summary>Enter commits a one-line box at once instead of on leaving it.</summary>
     private void OnCommitOnEnter(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Enter && sender is TextBox && FocusManager.FindNextElement(FocusNavigationDirection.Next, new FindNextElementOptions { SearchRoot = _window ?? XamlRoot.Content }) is Control next)
+        if (e.Key == VirtualKey.Enter && sender is TextBox)
+            e.Handled = TakeTyped();
+    }
+
+    /// <summary>Takes what is typed in the box that has the focus; false = there was no way to.</summary>
+    internal bool TakeTyped()
+    {
+        // In a window the focus stays: FindNextElement throws there, which ends the app (X-025).
+        if (_window is { } window)
         {
-            // x:Bind TwoWay commits on LostFocus: moving focus is the reliable commit.
-            next.Focus(FocusState.Keyboard);
-            e.Handled = true;
+            window.TakeTyped();
+            return true;
         }
+        // x:Bind TwoWay commits on LostFocus: moving focus is the reliable commit.
+        return FocusManager.FindNextElement(FocusNavigationDirection.Next, new FindNextElementOptions { SearchRoot = XamlRoot.Content }) is Control next && next.Focus(FocusState.Keyboard);
     }
 
     private async void OnBrowse(object sender, RoutedEventArgs e)
