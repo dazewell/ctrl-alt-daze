@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="CtrlAltDaze.Editor.Inspector.InputSettings"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:CtrlAltDaze.Editor.Inspector"
+    xmlns:vmi="using:CtrlAltDaze.Editor.ViewModels.Inspector">
+
+    <UserControl.Resources>
+        <!-- Value controls never take the mouse wheel; it scrolls the window (as in InspectorPane). -->
+        <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
+            <Setter Property="local:WheelGuard.IsEnabled" Value="True" />
+        </Style>
+        <Style TargetType="NumberBox">
+            <Setter Property="local:WheelGuard.IsEnabled" Value="True" />
+        </Style>
+        <Style TargetType="ToggleSwitch" BasedOn="{StaticResource DefaultToggleSwitchStyle}">
+            <Setter Property="local:WheelGuard.IsEnabled" Value="True" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="16">
+        <local:ColumnsPanel Least="180">
+            <TextBox x:Name="NameBox" Header="Name" Text="{x:Bind Row.Label, Mode=TwoWay}" KeyDown="OnBoxKeyDown" AutomationProperties.Name="Input name" />
+            <ComboBox x:Name="KindBox" Header="Kind" ItemsSource="{x:Bind vmi:FlowInputViewModel.KindNames}" SelectedIndex="{x:Bind Row.KindIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="Kind" />
+        </local:ColumnsPanel>
+
+        <!-- What steps get when nothing else gives it. -->
+        <StackPanel Spacing="4">
+            <ComboBox x:Name="DeviceBox" Header="Default" Visibility="{x:Bind Row.IsDevice, Mode=OneWay}" ItemsSource="{x:Bind Row.Devices}" SelectedItem="{x:Bind Row.Device, Mode=TwoWay}"
+                      PlaceholderText="{x:Bind Row.DefaultPlaceholder, Mode=OneWay}" HorizontalAlignment="Stretch" DropDownOpened="OnDevicesOpened" Loaded="OnDeviceBoxLoaded" SelectionChanged="OnDeviceSelectionChanged"
+                      AutomationProperties.Name="{x:Bind Row.DefaultName, Mode=OneWay}" />
+            <TextBox x:Name="DefaultBox" Header="Default" Visibility="{x:Bind Row.TypesDefault, Mode=OneWay}" Text="{x:Bind Row.TextDefault, Mode=TwoWay}" PlaceholderText="Nothing"
+                     KeyDown="OnBoxKeyDown" AutomationProperties.Name="{x:Bind Row.DefaultTextName, Mode=OneWay}" />
+            <ComboBox x:Name="DefaultAnswerBox" Header="Default" Visibility="{x:Bind Row.PicksDefault, Mode=OneWay}" ItemsSource="{x:Bind Row.DefaultOptions, Mode=OneWay}" SelectedIndex="{x:Bind Row.DefaultIndex, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Bind Row.DefaultTextName, Mode=OneWay}" />
+            <StackPanel Visibility="{x:Bind Row.NoBoundDevices, Mode=OneWay}">
+                <TextBlock Text="{x:Bind vmi:FlowInputViewModel.NoBoundDevicesHint}" Style="{StaticResource SettingsCardDescription}" />
+                <HyperlinkButton Content="Bind devices in Library › Bound devices" Click="OnBindDevices" AutomationProperties.Name="Bind devices in Library, Bound devices"
+                                 ToolTipService.ToolTip="Closes this window and keeps what you changed" />
+            </StackPanel>
+        </StackPanel>
+
+        <ToggleSwitch x:Name="AskSwitch" Header="Ask me when it runs" IsOn="{x:Bind Row.Ask, Mode=TwoWay}" OnContent="Yes" OffContent="No" AutomationProperties.Name="{x:Bind Row.AskName, Mode=OneWay}" />
+        <ContentControl x:Name="AnswersHost" Visibility="{x:Bind Row.ShowsAnswers, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+        <local:ColumnsPanel Least="180" Visibility="{x:Bind Row.Ask, Mode=OneWay}">
+            <ComboBox x:Name="NoAnswerBox" Header="If nobody answers" ItemsSource="{x:Bind vmi:FlowInputViewModel.OnTimeoutNames}" SelectedIndex="{x:Bind Row.OnTimeoutIndex, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="If nobody answers" />
+            <NumberBox x:Name="SecondsBox" Header="Seconds to wait" Value="{x:Bind Row.TimeoutSeconds, Mode=TwoWay}" Minimum="5" Maximum="600" SpinButtonPlacementMode="Compact"
+                       ValidationMode="InvalidInputOverwritten" AutomationProperties.Name="Seconds to wait for an answer" />
+        </local:ColumnsPanel>
+        <TextBlock Text="{x:Bind Row.Error, Mode=OneWay}" Visibility="{x:Bind Row.HasError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                   Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" />
+        <HyperlinkButton x:Name="RemoveInputButton" Content="Remove this input" Click="OnRemove" AutomationProperties.Name="{x:Bind Row.RemoveName, Mode=OneWay}" />
+    </StackPanel>
+</UserControl>

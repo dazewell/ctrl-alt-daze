@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="CtrlAltDaze.Editor.Inspector.AnswersPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:CtrlAltDaze.Editor.Inspector"
+    xmlns:vmi="using:CtrlAltDaze.Editor.ViewModels.Inspector">
+
+    <StackPanel Spacing="16">
+        <ContentControl x:Name="TableHost" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+
+        <!-- A picture of the question: nothing in it can be pressed, and the rows above say the same to a screen reader. -->
+        <StackPanel Visibility="{x:Bind local:InspectorPane.Any(ViewModel.AnswersLook.Count), Mode=OneWay}" Spacing="8" AutomationProperties.AccessibilityView="Raw">
+            <TextBlock Text="How it will look" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.AccessibilityView="Raw" />
+            <Border Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                    CornerRadius="{ThemeResource OverlayCornerRadius}" Padding="16" MaxWidth="400" HorizontalAlignment="Left">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{x:Bind ViewModel.AnswersQuestion, Mode=OneWay}" Visibility="{x:Bind local:InspectorPane.HasText(ViewModel.AnswersQuestion), Mode=OneWay}"
+                               Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.AnswersLook, Mode=OneWay}" IsTabStop="False" MinWidth="280" AutomationProperties.AccessibilityView="Raw">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vmi:AnswerLook">
+                                <Grid>
+                                    <Border Visibility="{x:Bind IsFirst}" Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="12,8">
+                                        <TextBlock Text="{x:Bind Text}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                    </Border>
+                                    <Border Visibility="{x:Bind IsOther}" Padding="12,8">
+                                        <TextBlock Text="{x:Bind Text}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

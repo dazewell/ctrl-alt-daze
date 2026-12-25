@@ -211,8 +211,8 @@ Menu window (T12.7): `Shell/AcrylicSurface` is the abstract window both `RunPopu
 `FlowRefs.Callers/Rename` also read list items); A v0.40.0 `gamepad:` key is read into `FlowDocument` only to give one warning (D-086). `CheckMenus`: own flow
 #38 error, unknown/duplicate items warnings, 0 or >12 items and `closeAfter` outside 5 s..10 min errors, explicit
 `timeout` must exceed `closeAfter`; `CallEdges` adds `wait: true` menu items to the call graph (#39 = the loop error).
-Editor for calls and inputs (T13.10, `Editor.ViewModels/Inspector`): flow settings list `Flow.Inputs` as
-`FlowInputViewModel` rows (label, kind, default picker); the key is made once from the kind (`FlowInputs.NewName`) and
+Editor for calls and inputs (T13.10, `Editor.ViewModels/Inspector`): the Inputs window lists `Flow.Inputs` as
+`FlowInputViewModel` rows (label, kind, default picker, answers); the key is made once from the kind (`FlowInputs.NewName`) and
 never changes, so renaming can't break a `$name`. Removing an input, or changing its kind, writes its default into the
 steps first (`FlowInputs.Detach`, one undo step, tip #61). Device pickers get a "This flow's inputs" group
 (`DeviceSource.Input` rows store `$name`; `DeviceSource.Header` rows are never picked). A `flow.run` step's `inputs`
@@ -509,6 +509,7 @@ selected item, so `ItemInvoked` handles it (`SelectionChanged` doesn't fire). Al
 - Windows of the panel (D-194): `PanelWindowViewModel` + `Inspector/Windows/PanelWindow` (a `ContentDialog` with its own footer) hold any `IPanelPage`. `FlowCanvasViewModel.EditSession`: between `BeginWindow` and `EndWindow` edits go through
   `Edit` as always but push no undo, select nothing and hold back notes; Save, Discard, Undo and Redo do nothing. A flow changed underneath (`IsWindowStale`) stops editing and is never overwritten. Leaving the flow or closing the app calls
   `InspectorPane.KeepWindowAsync` first: anything new that closes dialogs must too. A window takes no second dialog: use flyouts. "Only if", "Only run if" and "Until" = `InspectorViewModel.ConditionsWindow` + `ConditionsViewModel`; `ConditionsPage` borrows the panel's `ParamFieldTemplate`, whose handlers live in `InspectorPane`. Clash warnings = `Core/Model/FlowClashes` (pure). "A way to start" = `InspectorViewModel.StartWindow` + `StartViewModel` (gallery or settings) + `StartGallery` (tiles and search, pure); a pick is in the flow at once, Back takes it out. A `TriggerRowViewModel` is filled again in place, never replaced, so the boxes of `StartSettings` stay. "If it fails" = `InspectorViewModel.FailWindow`, `SettingBoxViewModel` (text to time or number), `TryStrip` (pure).
+  Answers (D-197) = `AnswerTableViewModel` + `AnswerTable`, the one table for a step's answers (`InspectorViewModel.Answers`) and an input's (`.InputsWindow`, `InputSettings`); its owner writes them, rows are filled again in place. `RowPanel` shares a row's width out by `Share`; a hidden cell takes none.
 - Library page (`LibraryPage/LibraryPageViewModel`, view `Library/LibraryView`, a Pivot): Audio, Bluetooth, Displays,
   Android from `library:` plus Programs (the `process.run` paths the flows use). Cards show live state (pipe
   `devices`, refreshed when the page opens or the engine starts), "Used by n flows" (flows with a step whose

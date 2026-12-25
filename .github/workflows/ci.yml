@@ -27,7 +27,15 @@ jobs:
       # Only a real window shows whether a saved choice is drawn as chosen (X-023).
       - name: Editor choices
         shell: pwsh
-        run: ./scripts/tests/editor-choices.ps1
+        run: ./scripts/tests/editor-choices.ps1 -Pictures pictures
+      - name: Pictures of the editor
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-pictures
+          path: pictures
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Test
         run: dotnet test --solution CtrlAltDaze.slnx -c Release --no-build
       # Publishes the engine and cad with Native AOT (the only check that catches AOT/trim warnings, errors here,

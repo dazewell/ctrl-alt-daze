@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="CtrlAltDaze.Editor.Inspector.AnswerTable"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:CtrlAltDaze.Editor.Inspector"
+    xmlns:vmi="using:CtrlAltDaze.Editor.ViewModels.Inspector">
+
+    <StackPanel Spacing="8">
+        <!-- The boxes say the same to a screen reader. -->
+        <local:RowPanel Visibility="{x:Bind local:InspectorPane.Any(Table.Rows.Count), Mode=OneWay}">
+            <Border Width="{StaticResource ControlHeight}" Visibility="{x:Bind Table.CanWrite, Mode=OneWay}" />
+            <TextBlock local:RowPanel.Share="3" Text="What you see" Style="{StaticResource SettingsCardDescription}" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock local:RowPanel.Share="2" Text="What later steps get" Style="{StaticResource SettingsCardDescription}" Visibility="{x:Bind Table.CanWrite, Mode=OneWay}"
+                       AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock local:RowPanel.Share="3" Text="What it runs" Style="{StaticResource SettingsCardDescription}" Visibility="{x:Bind Table.ShowsRuns}"
+                       AutomationProperties.AccessibilityView="Raw" />
+            <Border Width="{StaticResource ControlHeight}" Visibility="{x:Bind Table.CanWrite, Mode=OneWay}" />
+        </local:RowPanel>
+
+        <!-- No row transitions: rows are filled again in place, so a moved one would slide for nothing. -->
+        <ItemsControl x:Name="RowsList" ItemsSource="{x:Bind Table.Rows}" IsTabStop="False" AutomationProperties.Name="Answers"
+                      Visibility="{x:Bind local:InspectorPane.Any(Table.Rows.Count), Mode=OneWay}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vmi:AnswerRowViewModel">
+                    <Grid PreviewKeyDown="OnRowKeyDown" Tag="{x:Bind}">
+                        <Border Visibility="{x:Bind IsMoving, Mode=OneWay}" Margin="-4" CornerRadius="{ThemeResource ControlCornerRadius}" Background="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                        <local:RowPanel>
+                            <Button x:Name="MoveButton" Style="{StaticResource SubtleIconButton}" Tag="{x:Bind}" Visibility="{x:Bind CanEdit, Mode=OneWay}" Loaded="OnHandleLoaded" Click="OnHandleClick" ManipulationMode="None"
+                                    AutomationProperties.Name="{x:Bind MoveName, Mode=OneWay}" AutomationProperties.HelpText="Alt+Up or Alt+Down moves it" ToolTipService.ToolTip="Drag it, or press Alt+Up or Alt+Down">
+                                <FontIcon Glyph="&#xE76F;" FontSize="14" />
+                            </Button>
+                            <TextBox x:Name="WordsBox" local:RowPanel.Share="3" Text="{x:Bind Text, Mode=TwoWay}" Tag="{x:Bind}" Visibility="{x:Bind CanEdit, Mode=OneWay}" PlaceholderText="Answer"
+                                     KeyDown="OnBoxKeyDown" AutomationProperties.Name="{x:Bind TextName}" />
+                            <TextBox x:Name="GivesBox" local:RowPanel.Share="2" Text="{x:Bind Gives, Mode=TwoWay}" Tag="{x:Bind}" Visibility="{x:Bind CanEdit, Mode=OneWay}" PlaceholderText="The same"
+                                     KeyDown="OnBoxKeyDown" AutomationProperties.Name="{x:Bind GivesName}" />
+                            <TextBlock local:RowPanel.Share="3" Text="{x:Bind Text, Mode=OneWay}" Visibility="{x:Bind IsGiven, Mode=OneWay}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <DropDownButton x:Name="RunsButton" local:RowPanel.Share="3" Tag="{x:Bind}" Visibility="{x:Bind OffersRun, Mode=OneWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                            AutomationProperties.Name="{x:Bind RunName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Does, Mode=OneWay}">
+                                <TextBlock Text="{x:Bind Runs, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnRunsOpening" />
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                            <TextBlock local:RowPanel.Share="3" Text="{x:Bind Does, Mode=OneWay}" Visibility="{x:Bind ExplainsRun, Mode=OneWay}" VerticalAlignment="Center" Style="{StaticResource SettingsCardDescription}" />
+                            <Button x:Name="RemoveButton" Style="{StaticResource SubtleIconButton}" Tag="{x:Bind}" Visibility="{x:Bind CanEdit, Mode=OneWay}" Click="OnRemove"
+                                    AutomationProperties.Name="{x:Bind RemoveName, Mode=OneWay}" ToolTipService.ToolTip="Remove">
+                                <FontIcon Glyph="&#xE711;" FontSize="14" />
+                            </Button>
+                        </local:RowPanel>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{x:Bind Table.Problem, Mode=OneWay}" Visibility="{x:Bind Table.HasProblem, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                   Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind Table.CanWrite, Mode=OneWay}">
+            <Button x:Name="AddAnswerButton" Command="{x:Bind Table.AddCommand}" AutomationProperties.Name="Add an answer">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                    <TextBlock Text="Add an answer" />
+                </StackPanel>
+            </Button>
+            <ContentControl x:Name="MoreHost" IsTabStop="False" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

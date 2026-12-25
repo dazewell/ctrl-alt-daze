@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="CtrlAltDaze.Editor.Inspector.OutputsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:CtrlAltDaze.Editor.Inspector"
+    xmlns:vmi="using:CtrlAltDaze.Editor.ViewModels.Inspector">
+
+    <StackPanel Spacing="8">
+        <!-- The boxes say the same to a screen reader. -->
+        <local:RowPanel Visibility="{x:Bind ViewModel.HasOutputs, Mode=OneWay}">
+            <TextBlock local:RowPanel.Share="2" Text="Name" Style="{StaticResource SettingsCardDescription}" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock local:RowPanel.Share="3" Text="What it gives" Style="{StaticResource SettingsCardDescription}" AutomationProperties.AccessibilityView="Raw" />
+            <Border Width="{StaticResource ControlHeight}" />
+            <Border Width="{StaticResource ControlHeight}" />
+        </local:RowPanel>
+        <ItemsControl x:Name="OutputsList" ItemsSource="{x:Bind ViewModel.Outputs}" IsTabStop="False" AutomationProperties.Name="Values it gives back" Visibility="{x:Bind ViewModel.HasOutputs, Mode=OneWay}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vmi:FlowOutputViewModel">
+                    <StackPanel Spacing="4">
+                        <local:RowPanel>
+                            <TextBox x:Name="OutputNameBox" local:RowPanel.Share="2" Text="{x:Bind EditName, Mode=TwoWay}" Tag="{x:Bind}" PlaceholderText="Name" KeyDown="OnBoxKeyDown" AutomationProperties.Name="{x:Bind NameBoxName, Mode=OneWay}" />
+                            <TextBox x:Name="GivesBox" local:RowPanel.Share="3" Text="{x:Bind Text, Mode=TwoWay}" Tag="{x:Bind}" PlaceholderText="Text, or a value of a step" KeyDown="OnBoxKeyDown"
+                                     AutomationProperties.Name="{x:Bind TextBoxName, Mode=OneWay}" />
+                            <Button Style="{StaticResource SubtleIconButton}" Tag="{x:Bind}" AutomationProperties.Name="{x:Bind InsertValueName, Mode=OneWay}" ToolTipService.ToolTip="Insert a value from a step">
+                                <FontIcon Glyph="&#xE943;" FontSize="14" />
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnValuesOpening" />
+                                </Button.Flyout>
+                            </Button>
+                            <Button Style="{StaticResource SubtleIconButton}" Tag="{x:Bind}" Click="OnRemove" AutomationProperties.Name="{x:Bind RemoveName, Mode=OneWay}" ToolTipService.ToolTip="Remove">
+                                <FontIcon Glyph="&#xE711;" FontSize="14" />
+                            </Button>
+                        </local:RowPanel>
+                        <TextBlock Text="{x:Bind Error, Mode=OneWay}" Visibility="{x:Bind HasError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{x:Bind ViewModel.OutputTip, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasOutputTip, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" />
+        <Button x:Name="AddOutputButton" Command="{x:Bind ViewModel.AddOutputCommand}" IsEnabled="{x:Bind ViewModel.CanAddOutput, Mode=OneWay}" AutomationProperties.Name="Add a value">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon Glyph="&#xE710;" FontSize="14" />
+                <TextBlock Text="Add a value" />
+            </StackPanel>
+        </Button>
+    </StackPanel>
+</UserControl>

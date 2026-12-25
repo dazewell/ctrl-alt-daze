@@ -7,28 +7,17 @@ sketches: use the app's own styles and existing strings where they differ. No co
 that only make sense together, is one row (name + its value in words) that opens a window.
 
 ## Panel (`panels.png`)
-- "More" goes from the flow panel too. Rows in a fixed order, always there, so nothing jumps (D-141) and every feature has a visible name:
-  - Step (built, except its own rows): its settings · [Answers / How often + What it needs] · Until · Only if · If it fails · Connections · Values it gives.
-  - Flow: **Starts when** (built) · **Only run if** (built) · **Inputs** · **Values it gives back** · **Other options** (desktop shortcut, already running, pop-up).
-- Rows are `PanelRowViewModel` + `PanelRowTemplate`. E76C right = opens a window; E70D down = opens in place (Other options: single controls).
+- Built but for "Run a flow", whose own rows How often and What it needs come after its settings.
 - Several steps selected (D-084) keep today's inline controls.
 
 ## The window
-Built (T32.1 to T32.3): the shell, one Undo, Esc, closing the app, "If it fails", "Only if", "A way to start". See UX §5.4 and ARCHITECTURE (Editor, "Windows of the panel"). For the next windows:
-- Two columns that become one: `ColumnsPanel`. A page that leads to another, or a Done of its own: `PanelWindowViewModel.Show`, `HasDone`, `IsReady`, `Finish`.
-- Implement `IPanelPage`; open it like `InspectorPane.OnOpenIfItFails`. Extra actions (Remove, Test, Open that flow) go in `Extra`, left of the footer.
+Built (T32.1 to T32.4): the shell, one Undo, Esc, closing the app, "If it fails", "Only if", "A way to start", "Answers", "Inputs", "Values it gives back". See UX §5.4 and ARCHITECTURE (Editor, "Windows of the panel"). For the next windows:
+- Two columns that become one: `ColumnsPanel`. Rows with columns: `RowPanel`. A page that leads to another, or a Done of its own: `PanelWindowViewModel.Show`, `HasDone`, `IsReady`, `Finish`.
+- Implement `IPanelPage`; open it with `InspectorPane.OpenLater`. Extra actions (Remove, Test, Open that flow) go in `Extra`, left of the footer.
 - When a step is added, the window's own step stays selected.
 - What a window changes outside the flow ("From Windows" adding to the Library) happens on Done or is said not to be undone by Cancel.
 
 ## Windows
-### Answers (`answers.png`)
-- Table: drag handle (and Alt+Up/Down) · What you see · What later steps get (empty = the words) · What it runs · remove. D-173 unchanged. Yes/No, devices and flows show only "What it runs". "Use a list from an earlier step".
-- "How it will look": a plain picture of the pop-up's buttons; no focus stop.
-
-### Inputs, Values it gives back (`inputs.png`)
-- List left, details right (stacked when narrow). A text input's answers use the same table control as Answers without "What it runs"; the free-text "1 hour = 1h" box goes. The file format stays (D-176).
-- Removing a used input or changing its kind keeps #61.
-
 ### Run flow (`run-flow.png`)
 - Panel: Flow picker, "Wait for it to finish", then rows **How often** and **What it needs**; both open this window at that part.
 - **How often:** Once · For each item · Again and again · Later, derived from the config, not stored. A choice shows only its settings; switching keeps the others' values until Done, then clears what doesn't apply. A config that combines them (e.g. later + for each) opens on the main one and shows the rest: never drop a setting that the person didn't touch.

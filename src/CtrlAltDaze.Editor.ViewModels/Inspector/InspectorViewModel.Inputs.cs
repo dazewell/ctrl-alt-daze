@@ -59,13 +59,7 @@ public sealed partial class InspectorViewModel
 
     private void LoadInputs(Flow flow)
     {
-        var names = flow.Inputs.Keys.ToList();
-        if (!Inputs.Select(i => i.Name).SequenceEqual(names))
-        {
-            Inputs.Clear();
-            foreach (var name in names)
-                Inputs.Add(new FlowInputViewModel(this, name));
-        }
+        Match(Inputs, [.. flow.Inputs.Keys], i => i.Name, name => new FlowInputViewModel(this, name));
         var library = _session.Current.Library;
         foreach (var row in Inputs)
         {
@@ -82,6 +76,25 @@ public sealed partial class InspectorViewModel
                 && (p.Path == path || p.Path.StartsWith(path + ".", StringComparison.Ordinal)))?.Message;
         }
         HasInputs = Inputs.Count > 0;
+        LoadInputRows(flow);
+    }
+
+    /// <summary>Rows by name, in the flow's order. One that is there already stays, and so does the box being typed in.</summary>
+    private static void Match<T>(ObservableCollection<T> rows, IReadOnlyList<string> names, Func<T, string> nameOf, Func<string, T> create)
+    {
+        for (var i = rows.Count - 1; i >= 0; i--)
+        {
+            if (!names.Contains(nameOf(rows[i])))
+                rows.RemoveAt(i);
+        }
+        for (var i = 0; i < names.Count; i++)
+        {
+            var at = rows.ToList().FindIndex(r => nameOf(r) == names[i]);
+            if (at < 0)
+                rows.Insert(i, create(names[i]));
+            else if (at != i)
+                rows.Move(at, i);
+        }
     }
 
     /// <summary>"Add an input": an audio device with the Library's first one as its default.</summary>
@@ -97,6 +110,7 @@ public sealed partial class InspectorViewModel
         InputTip = null;
         EditFlow(f => f with { Inputs = new([.. f.Inputs, KeyValuePair.Create(name, new FlowInput(kind, label, first))]) });
         _ = RefreshDevicesAsync(kind);
+        SelectedInput = Inputs.FirstOrDefault(i => i.Name == name) ?? SelectedInput;
         InputAdded?.Invoke(name);
     }
 
@@ -149,12 +163,32 @@ public sealed partial class InspectorViewModel
     internal void SetInputText(string name, string text) =>
         EditInput(name, (f, input) => !input.IsText || input.Default == text ? f : WithInput(f, name, input with { Default = text }));
 
-    /// <summary>The answers a text input offers when it asks, one per line.</summary>
-    internal void SetInputChoices(string name, string lines)
+    // ---- The answers a text input offers when it asks (D-176), in the table's hands ----
+
+    internal void EditInputAnswer(string name, AnswerRowViewModel row) => EditInput(name, (f, input) =>
     {
-        ValueList<string> choices = [.. lines.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)];
-        EditInput(name, (f, input) => !input.IsText || input.Choices.Equals(choices) ? f : WithInput(f, name, input with { Choices = choices }));
-    }
+        if (!input.IsText || row.Index >= input.Choices.Count)
+            return f;
+        var old = input.Choices[row.Index];
+        var written = AnswerRow.Written(row.Text.Trim(), row.Gives.Trim());
+        var (was, now) = (StepAnswers.Parse(old), StepAnswers.Parse(written));
+        var shared = input.Choices.Where((_, i) => i != row.Index).Any(c => StepAnswers.Same(StepAnswers.Parse(c).Value, was.Value));
+        // An input's default is always the value steps get, never the words.
+        return written == old ? f : WithInput(f, name, input with
+        {
+            Choices = [.. input.Choices.Select((c, i) => i == row.Index ? written : c)],
+            Default = !shared && now.Value.Length > 0 && StepAnswers.Same(input.Default, was.Value) ? now.Value : input.Default,
+        });
+    });
+
+    internal void ArrangeInputAnswers(string name, IReadOnlyList<int> places) =>
+        EditInput(name, (f, input) => WithInput(f, name, input with { Choices = [.. places.Select(i => input.Choices[i])] }));
+
+    internal void AddInputAnswer(string name, string text) => EditInput(name, (f, input) => WithInput(f, name, input with { Choices = [.. input.Choices, text] }));
+
+    /// <summary>Past the last answer = none.</summary>
+    internal void SetInputDefaultAnswer(string name, int index) => EditInput(name, (f, input) =>
+        WithInput(f, name, input with { Default = index < input.Choices.Count ? StepAnswers.Parse(input.Choices[index]).Value : "" }));
 
     internal void SetInputAsk(string name, bool ask) =>
         EditInput(name, (f, input) => input.Ask == ask ? f : WithInput(f, name, input with { Ask = ask }));
@@ -186,6 +220,7 @@ public sealed partial class InspectorViewModel
             case DeviceSource.Windows when option.Device is { } device:
                 (var library, key) = LibraryDevices.Add(_session.Current.Library, kind, device);
                 _session.Update(c => c with { Library = library });
+                NoteLibrary(LibraryDevices.NameOf(library, kind, key));
                 break;
             default:
                 return;

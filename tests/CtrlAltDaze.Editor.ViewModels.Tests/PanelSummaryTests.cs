@@ -124,15 +124,17 @@ public sealed class PanelSummaryTests : IDisposable
     }
 
     [Fact]
-    public void TheFlowsLineSaysWhatIsFolded()
+    public void TheFlowsRowsSayWhatIsSet()
     {
-        Assert.Equal("If it's already running: ignore it · shows the pop-up", _inspector.FlowMoreText);
+        Assert.Equal(("If it's already running: ignore it · shows the pop-up", true), (_inspector.OptionsRow.Value, _inspector.OptionsRow.IsDefault));
+        Assert.Equal(("None", true), (_inspector.InputsRow.Value, _inspector.InputsRow.IsDefault));
+        Assert.Equal(("None", true), (_inspector.OutputsRow.Value, _inspector.OutputsRow.IsDefault));
 
         _inspector.WhenRunningIndex = 1;
         _inspector.ShowPopup = false;
-        _inspector.AddInputCommand.Execute(null);
         _inspector.AddOutputCommand.Execute(null);
 
-        Assert.Equal("If it's already running: run it after · no pop-up · 1 input · gives back 1 value", _inspector.FlowMoreText);
+        Assert.Equal(("If it's already running: run it after · no pop-up", false), (_inspector.OptionsRow.Value, _inspector.OptionsRow.IsDefault));
+        Assert.Equal(("value", false), (_inspector.OutputsRow.Value, _inspector.OutputsRow.IsDefault));
     }
 }
