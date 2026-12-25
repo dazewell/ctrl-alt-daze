@@ -68,6 +68,7 @@ internal sealed partial class OutputsPage : UserControl, IPanelPage
     });
 
     /// <summary>Every step's values, since all have run when it is filled.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "XAML wires it on the instance")]
     private void OnValuesOpening(object? sender, object e)
     {
         if (sender is not MenuFlyout { Target: Button { Tag: FlowOutputViewModel row, Parent: RowPanel cells } } menu || cells.Children.OfType<TextBox>().LastOrDefault() is not { } box)
