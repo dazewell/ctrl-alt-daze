@@ -11,11 +11,18 @@ try {
     $config = Join-Path $work 'config.yaml'
     $log = Join-Path $work 'choices.log'
     Copy-Item (Join-Path $repo 'samples\choices.yaml') $config
+    $started = Get-Date
     $p = Start-Process $exe -ArgumentList '--config', "`"$config`"", '--choices-probe', "`"$log`"" -PassThru
     $null = $p.Handle # keeps ExitCode readable after it ends
     $ended = $p.WaitForExit(180000)
     if (-not $ended) { $p.Kill($true) }
     Get-Content $log -ErrorAction SilentlyContinue
+    Get-Content "$log.crash" -ErrorAction SilentlyContinue
+    if ($ended -and $p.ExitCode -notin 0, 1) {
+        Start-Sleep 3 # Windows writes its report a little later
+        Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $started; Id = 1000, 1001, 1026 } -ErrorAction SilentlyContinue |
+            Where-Object Message -Match 'CtrlAltDaze' | ForEach-Object { $_.Message }
+    }
     if (-not $ended) { throw 'the editor did not finish in 3 minutes' }
     if ($p.ExitCode -ne 0 -or -not (Select-String -Path $log -Pattern '^done$' -Quiet -ErrorAction SilentlyContinue)) {
         throw "a choice is not shown as saved (exit $($p.ExitCode)); see above"

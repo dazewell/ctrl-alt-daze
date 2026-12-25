@@ -16,6 +16,8 @@ public sealed partial class ShellWindow
     {
         using var log = new StreamWriter(logPath, append: false) { AutoFlush = true };
         var failed = false;
+        // The log is closed by the time the window goes, and that can fail too.
+        Application.Current.UnhandledException += (_, e) => File.AppendAllText(logPath + ".crash", $"crashed: {e.Message}{Environment.NewLine}{e.Exception}{Environment.NewLine}");
         static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(700));
 
         void Check(string what, string group, int want)
