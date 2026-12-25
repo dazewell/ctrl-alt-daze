@@ -66,7 +66,7 @@ public class WindowsEventTriggerTests
         var problem = Assert.Single(ConfigValidator.Validate(load.Config), p => p.Path == "flows.wake.triggers[0]");
         Assert.Equal(Severity.Warning, problem.Severity);
         Assert.Contains(expected, problem.Message, StringComparison.Ordinal);
-        Assert.Contains("This trigger is ignored.", problem.Message, StringComparison.Ordinal);
+        Assert.Contains("This way to start is ignored.", problem.Message, StringComparison.Ordinal);
     }
 
     [Fact]

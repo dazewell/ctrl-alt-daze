@@ -19,11 +19,11 @@ internal static class TriggerMapper
             string? why;
             Trigger? trigger;
             if (documents![i] is null)
-                (trigger, why) = (null, "Empty trigger.");
+                (trigger, why) = (null, "It is empty.");
             else
                 (trigger, why) = ReadOne(documents[i]);
             if (trigger is null)
-                problems.Add(new Problem(Severity.Warning, itemPath, why + " This trigger is ignored.", flowId));
+                problems.Add(new Problem(Severity.Warning, itemPath, why + " This way to start is ignored.", flowId));
             else
                 triggers.Add(trigger with { OnlyIf = onlyIf(documents[i].OnlyIf, itemPath + ".onlyIf") });
         }
@@ -34,7 +34,7 @@ internal static class TriggerMapper
     {
         var kinds = new[] { d.At is not null, d.Every is not null, d.Once is not null, d.On is not null }.Count(k => k);
         if (kinds != 1)
-            return (null, kinds == 0 ? "Say when: at, every, once or on." : "Use one of at, every, once or on per trigger.");
+            return (null, kinds == 0 ? "Say when: at, every, once or on." : "Use one of at, every, once or on for each way to start.");
         if (d.Only is not null)
             return (null, "only is now onlyIf, which takes any check, like onlyIf: [{ step: power.source, with: { is: onBattery } }].");
         var isSchedule = d.On is null;

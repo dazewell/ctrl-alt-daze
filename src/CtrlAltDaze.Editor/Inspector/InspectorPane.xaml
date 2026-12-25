@@ -749,10 +749,14 @@
                 <TextBlock Text="{x:Bind ViewModel.TriggerNotes, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasTriggerNotes, Mode=OneWay}"
                            TextWrapping="Wrap" Style="{StaticResource FieldError}" />
                 <Button x:Name="AddStartButton" Click="OnOpenStart" AutomationProperties.Name="{x:Bind vmi:InspectorViewModel.AddStartText}" AutomationProperties.HelpText="Opens a window">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE710;" FontSize="14" />
-                        <TextBlock Text="{x:Bind vmi:InspectorViewModel.AddStartText}" />
-                    </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{x:Bind vmi:InspectorViewModel.AddStartText}" TextWrapping="Wrap" />
+                    </Grid>
                 </Button>
               </StackPanel>
 

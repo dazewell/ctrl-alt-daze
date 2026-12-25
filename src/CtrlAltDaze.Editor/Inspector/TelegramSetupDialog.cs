@@ -43,7 +43,7 @@ internal sealed class TelegramSetupDialog : IDisposable
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(40) };
         using var setup = new TelegramSetupDialog(new TelegramApi(http));
         var dialog = setup.Build(root);
-        return await dialog.ShowAsync() == ContentDialogResult.Primary && setup._botName is { } bot && setup._chat is { } chat
+        return await dialog.ShowThemedAsync() == ContentDialogResult.Primary && setup._botName is { } bot && setup._chat is { } chat
             ? new TelegramSetupResult(bot, chat)
             : null;
     }

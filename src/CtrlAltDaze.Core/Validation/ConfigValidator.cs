@@ -311,7 +311,7 @@ public static partial class ConfigValidator
                     || folder.StartsWith(@"\\", StringComparison.Ordinal) || folderExists(folder))
                     continue;
                 problems.Add(new(Severity.Warning, $"flows.{flow.Id}.triggers[{i}].path",
-                    $"The folder {folder} isn't there. This trigger starts working once it is.", flow.Id));
+                    $"The folder {folder} isn't there. This way to start works once it is.", flow.Id));
             }
         }
     }
@@ -986,9 +986,9 @@ public static partial class ConfigValidator
                     _ => null,
                 };
                 if (why is not null)
-                    Add(Severity.Warning, path, why + " This trigger is ignored.");
+                    Add(Severity.Warning, path, why + " This way to start is ignored.");
                 else if (flow.Triggers.Take(i).Contains(trigger))
-                    Add(Severity.Warning, path, "The same trigger is already listed; it would fire twice.");
+                    Add(Severity.Warning, path, "This way to start is listed twice, so the flow would start twice.");
             }
         }
 

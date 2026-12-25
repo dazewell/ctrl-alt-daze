@@ -193,3 +193,7 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 - `local:RowPanel.Share="3"` with an internal `RowPanel`: the generated type info has no setter for it, `LoadComponent` throws "Failed to assign to property". In a dispatcher callback that ends the process (0xC000027B in CoreMessagingXP.dll)
   with no `UnhandledException`. Fix: a public class, like `Motion` and `WheelGuard`; plain properties of internal controls are fine.
 - Look at the `thrown:` lines `editor-choices.ps1` prints after such a crash before guessing.
+
+## X-027 · 2026-12-25 · A dialog left at the default theme: white titles on white after Windows went from dark to light
+- Seen on ZenBoo: with the editor open, a new `ContentDialog` got a light background, but its title, sentence and arrows (the inherited colours) stayed white. A restart in light was fine, and so were the CI pictures, which set `RequestedTheme` themselves.
+- Fix: `ThemedDialog.ShowThemedAsync` gives every dialog the window's `ActualTheme`, also while it is open. Never call `ContentDialog.ShowAsync` directly (a test checks).

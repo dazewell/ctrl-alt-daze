@@ -143,7 +143,7 @@ public sealed partial class BackupCardView : UserControl
                 CloseButtonText = "Keep",
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await dialog.ShowThemedAsync() == ContentDialogResult.Primary)
                 _viewModel.Delete(row);
         }
         finally
@@ -178,7 +178,7 @@ public sealed partial class BackupCardView : UserControl
                 if (args.PropertyName == nameof(RestoreDialogViewModel.CanRestore))
                     dialog.IsPrimaryButtonEnabled = model.CanRestore;
             };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await dialog.ShowThemedAsync() == ContentDialogResult.Primary)
                 model.Apply();
         }
         finally

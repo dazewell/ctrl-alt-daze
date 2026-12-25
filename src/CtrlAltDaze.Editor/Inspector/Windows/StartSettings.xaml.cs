@@ -16,6 +16,7 @@ internal sealed partial class StartSettings : UserControl
     {
         (Start, Row) = (start, row);
         InitializeComponent();
+        DayLayout.MinItemWidth *= Math.Max(1, 0.7 * new Windows.UI.ViewManagement.UISettings().TextScaleFactor); // "Wed" whole at 225%
         ConditionsHost.Content = _conditions = new ConditionsPage(viewModel, row.Conditions, field);
     }
 

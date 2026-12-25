@@ -254,7 +254,7 @@ public sealed partial class ShellWindow : Window
                 CloseButtonText = "Stay",
                 DefaultButton = ContentDialogButton.Close,
             };
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            return await dialog.ShowThemedAsync() == ContentDialogResult.Primary;
         }
         finally
         {
@@ -322,7 +322,7 @@ public sealed partial class ShellWindow : Window
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Primary,
             };
-            switch (await dialog.ShowAsync())
+            switch (await dialog.ShowThemedAsync())
             {
                 case ContentDialogResult.Primary:
                     return editor.Save(); // a failed write keeps the draft and says so
@@ -823,7 +823,7 @@ public sealed partial class ShellWindow : Window
                 IsPrimaryButtonEnabled = FlowListModel.IsValidGroupName(initial),
             };
             box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = FlowListModel.IsValidGroupName(box.Text);
-            return await dialog.ShowAsync() == ContentDialogResult.Primary ? box.Text.Trim() : null;
+            return await dialog.ShowThemedAsync() == ContentDialogResult.Primary ? box.Text.Trim() : null;
         }
         finally
         {
@@ -907,6 +907,25 @@ public sealed partial class ShellWindow : Window
         foreach (var child in card.Children)
             if (child is FrameworkElement { Name: "Grip" } grip)
                 grip.OpacityTransition = duration == TimeSpan.Zero ? null : new ScalarTransition { Duration = duration };
+    }
+
+    /// <summary>Below this a row has no room for its fixed columns: the name would get none.</summary>
+    private const double NarrowRow = 620;
+
+    /// <summary>In a narrow row the marks and the word beside the switch go, so the name stays readable; the row's menu and tooltip still say it all.</summary>
+    private void OnFlowRowSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not Grid card || card.ColumnDefinitions.Count < 6)
+            return;
+        var narrow = e.NewSize.Width < NarrowRow;
+        card.ColumnDefinitions[5].Width = new GridLength(narrow ? 44 : 96);
+        foreach (var child in card.Children)
+        {
+            if (child is StackPanel { Name: "RowSlots" } slots)
+                slots.Visibility = Show(!narrow);
+            else if (child is ToggleSwitch { Name: "RowSwitch" } toggle)
+                (toggle.OnContent, toggle.OffContent) = narrow ? ("", "") : ("On", "Off");
+        }
     }
 
     private void OnFlowCardPointerEntered(object sender, PointerRoutedEventArgs e)
@@ -1274,7 +1293,7 @@ public sealed partial class ShellWindow : Window
                 CloseButtonText = "Keep editing",
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await dialog.ShowThemedAsync() == ContentDialogResult.Primary)
                 editor.Discard();
         }
         finally
@@ -1440,6 +1459,25 @@ public sealed partial class ShellWindow : Window
     private void OnUndo(object sender, RoutedEventArgs e) => _editor?.Undo();
 
     private void OnRedo(object sender, RoutedEventArgs e) => _editor?.Redo();
+
+    /// <summary>
+    /// Ctrl+Z and Ctrl+Y anywhere on the flow's page, not only on the canvas: after a window of the panel the focus is on its row. The canvas and
+    /// the Outline handle their own; a text box undoes its typing.
+    /// </summary>
+    private void OnFlowEditorKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Handled || e.Key is not (VirtualKey.Z or VirtualKey.Y) || _editor is not { CanEdit: true } editor
+            || !Down(VirtualKey.Control) || Down(VirtualKey.Menu)
+            || FocusManager.GetFocusedElement(Content.XamlRoot) is TextBox or PasswordBox or RichEditBox)
+            return;
+        if (e.Key == VirtualKey.Y || Down(VirtualKey.Shift))
+            editor.Redo();
+        else
+            editor.Undo();
+        e.Handled = true;
+
+        static bool Down(VirtualKey key) => InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
+    }
 
     private void UpdateHistory()
     {
@@ -1819,7 +1857,7 @@ public sealed partial class ShellWindow : Window
                 CloseButtonText = "Stay on this version",
                 DefaultButton = ContentDialogButton.Close,
             };
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            return await dialog.ShowThemedAsync() == ContentDialogResult.Primary;
         }
         finally
         {

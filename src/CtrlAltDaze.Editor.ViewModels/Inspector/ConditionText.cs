@@ -7,7 +7,7 @@ namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 /// <summary>The words of an "Only if" condition on one line (D-175), the same on a step, an event and a flow.</summary>
 public static class ConditionText
 {
-    /// <summary>"on battery", "the battery level: 20, below this", "Wi-Fi: Home, connected".</summary>
+    /// <summary>"on battery", "the battery level: 20%, below this", "Wi-Fi: Home, connected".</summary>
     public static string Of(StepNode check, Configuration config, Flow? flow = null)
     {
         ArgumentNullException.ThrowIfNull(check);

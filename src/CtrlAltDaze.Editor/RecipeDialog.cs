@@ -54,7 +54,7 @@ internal sealed class RecipeDialog
     public static async Task<(Recipe Recipe, IReadOnlyDictionary<string, string> Picks)?> ShowAsync(Core.Model.Library library, XamlRoot root)
     {
         var picker = new RecipeDialog(library, root);
-        return await picker._dialog.ShowAsync() == ContentDialogResult.Primary && picker._viewModel.Selected is { } recipe
+        return await picker._dialog.ShowThemedAsync() == ContentDialogResult.Primary && picker._viewModel.Selected is { } recipe
             ? (recipe, picker._viewModel.Picks)
             : null;
     }
