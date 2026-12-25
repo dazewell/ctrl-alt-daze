@@ -19,19 +19,23 @@ internal sealed partial class StepSearch : UserControl
     private readonly Action<PaletteItem> _choose;
     private bool _done;
 
-    private StepSearch(Flyout flyout, string name, Func<string, IReadOnlyList<PaletteItem>> search, Action<PaletteItem> choose)
+    private StepSearch(Flyout flyout, string name, Func<string, IReadOnlyList<PaletteItem>> search, Action<PaletteItem> choose, string what)
     {
         (_flyout, _search, _choose) = (flyout, search, choose);
         InitializeComponent();
         AutomationProperties.SetName(Query, name);
+        AutomationProperties.SetName(Results, char.ToUpperInvariant(what[0]) + what[1..]);
+        Query.PlaceholderText = "Search " + what;
+        Empty.Text = $"No {what} match.";
         Show();
         flyout.Opened += OnOpened;
     }
 
     /// <summary>Puts a fresh search into <paramref name="flyout"/>, before it opens.</summary>
     /// <param name="search">The matches for what is typed; everything there is for an empty text.</param>
-    public static void Fill(Flyout flyout, string name, Func<string, IReadOnlyList<PaletteItem>> search, Action<PaletteItem> choose) =>
-        flyout.Content = new StepSearch(flyout, name, search, choose);
+    /// <param name="what">What it searches, in the plural.</param>
+    public static void Fill(Flyout flyout, string name, Func<string, IReadOnlyList<PaletteItem>> search, Action<PaletteItem> choose, string what = "steps") =>
+        flyout.Content = new StepSearch(flyout, name, search, choose, what);
 
     private void OnOpened(object? sender, object e)
     {

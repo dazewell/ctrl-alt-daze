@@ -48,19 +48,12 @@ public sealed partial class InspectorPane : UserControl
         }
     }
 
-    /// <summary>"Add a condition" (D-175): what to check, for the list the button stands under.</summary>
+    /// <summary>"Add a condition" (D-175) to an event: what to check, for the list the button stands under.</summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "XAML wires it on the instance")]
-    private void OnConditionMenuOpening(object? sender, object e)
+    private void OnConditionSearchOpening(object? sender, object e)
     {
-        if (sender is not MenuFlyout { Items.Count: 0, Target.Tag: ConditionsViewModel list } menu)
-            return;
-        for (var i = 0; i < ConditionsViewModel.Choices.Count; i++)
-        {
-            var way = i;
-            var item = new MenuFlyoutItem { Text = ConditionsViewModel.Choices[i] };
-            item.Click += (_, _) => list.Add(way);
-            menu.Items.Add(item);
-        }
+        if (sender is Flyout { Target.Tag: ConditionsViewModel list } flyout)
+            ConditionsPage.FillSearch(flyout, list);
     }
 
     /// <summary>The window the file picker belongs to (unpackaged apps must say).</summary>
@@ -219,7 +212,7 @@ public sealed partial class InspectorPane : UserControl
     /// <summary>Enter commits a one-line box at once instead of on leaving it.</summary>
     private void OnCommitOnEnter(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Enter && sender is TextBox && FocusManager.FindNextElement(FocusNavigationDirection.Next, new FindNextElementOptions { SearchRoot = XamlRoot.Content }) is Control next)
+        if (e.Key == VirtualKey.Enter && sender is TextBox && FocusManager.FindNextElement(FocusNavigationDirection.Next, new FindNextElementOptions { SearchRoot = _window ?? XamlRoot.Content }) is Control next)
         {
             // x:Bind TwoWay commits on LostFocus: moving focus is the reliable commit.
             next.Focus(FocusState.Keyboard);
@@ -689,6 +682,13 @@ public sealed partial class InspectorPane : UserControl
     {
         if (_window is null && _viewModel is { } vm && vm.OpenIfItFails() is { } window)
             _windowShown = ShowWindowAsync(new PanelWindow(window, new IfItFailsPage(vm), XamlRoot), FailRowButton);
+    });
+
+    /// <summary>"Only if", "Until" or "Only run if": the row's list is its Tag.</summary>
+    private void OnOpenConditions(object sender, RoutedEventArgs e) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (_window is null && sender is Button { Tag: ConditionsViewModel list } row && _viewModel is { } vm && vm.OpenConditions(list) is { } window)
+            _windowShown = ShowWindowAsync(new PanelWindow(window, new ConditionsPage(vm, list, (DataTemplate)Resources["ParamFieldTemplate"]), XamlRoot), row);
     });
 
     private async Task ShowWindowAsync(PanelWindow window, Control row)

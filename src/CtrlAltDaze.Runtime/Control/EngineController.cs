@@ -360,7 +360,14 @@ public sealed class EngineController(Func<ConfigSnapshot> config, FlowLauncher l
         {
             log($"test: {flow.Id}/{step.Id} ({step.Step})");
             var result = await stepRunner.RunAsync(filled, load.Config.Library, cancel.Token).ConfigureAwait(false);
-            return new PipeMessage { Id = id, Ok = true, Run = Record(result, testId, flow.Name, "Test") };
+            var answer = result.Nodes.FirstOrDefault(n => n.NodeId == step.Id);
+            return new PipeMessage
+            {
+                Id = id,
+                Ok = true,
+                Run = Record(result, testId, flow.Name, "Test"),
+                State = !Outcomes.IsCheck(step.Step) ? null : answer is { Outcome: NodeOutcome.Succeeded } ? true : answer is { NotMet: true } ? false : null,
+            };
         }
         finally
         {

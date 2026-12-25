@@ -2456,3 +2456,12 @@ User (2026-12-25): "the side panel is still too complex in some ways. Let's mayb
 - **As built (T32.1):** "At most" counts all tries, the first too (`retry.count` + 1), because people count tries, not repeats. "Also use this for all" covers the window's settings only, no longer Only if. A flow that changes in the file while a window is open wins over the window: writing the older flow back would lose the newer one silently.
 - **Cost:** the window covers the flow, so it must repeat what is needed from it: step names, the sentence, the values list.
 - Revisit if: people keep closing a window to look at the flow.
+
+## D-195 · 2026-12-25 · Conditions in a window: asked on a click, warned about when they contradict the start
+T32.2 of D-194; the list itself stays D-175 / D-186.
+**Decision:** one `ConditionsPage` for a step's Only if, the flow's Only run if and a Wait's Until. "Check now" sends each condition alone through `test-step`; the answer's `State` is true / false / null, because `NodeResult.NotMet` ("a real no") never
+crosses the pipe and "no" and "couldn't tell" would read the same. Null also from an older engine.
+- **Clashes are the editor's warnings, not validator problems:** "may never start", since a check that can't answer lets the flow start (D-081), a late schedule may still meet its window, and a value (`{…}`) is known only in a run. A check that keeps trying is left alone.
+- **"About 4 minutes" for stepping away is measured, not documented.** Microsoft's Power Setting GUIDs page says only that "the user activity timeout has elapsed" (GUID_SESSION_USER_PRESENCE, value 2), with no length; about 4 min was seen on ZenBoo. So the rule warns above 4 min and its fix is 3.
+- **Why not** a rule for screens off + a screen check: no check says whether the screens are on ("How many screens are on" counts the desktop's screens).
+- Revisit if: the 4 minutes turn out to differ per PC; then read the real idle time when the event fires.

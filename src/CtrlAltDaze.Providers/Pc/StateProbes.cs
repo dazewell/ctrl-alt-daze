@@ -230,32 +230,8 @@ public sealed class TimeWindowProbe(TimeProvider time) : IFactProbe
             throw new StepFailedException("Choose the days.");
         var hasFrom = TriggerText.TryParseTime(context.Text("from"), out var from);
         var hasTo = TriggerText.TryParseTime(context.Text("to"), out var to);
-        var inside = Inside(now, days, hasFrom ? from : null, hasTo ? to : null);
+        var inside = TimeWindow.Contains(now, days, hasFrom ? from : null, hasTo ? to : null);
         var clock = now.ToString("ddd HH:mm", CultureInfo.InvariantCulture);
         return Task.FromResult(new FactReading(inside, inside ? $"{clock} is in the time window" : $"{clock} is outside the time window"));
     }
-
-    internal static bool Inside(DateTime now, Days days, TimeOnly? from, TimeOnly? to)
-    {
-        var clock = TimeOnly.FromDateTime(now);
-        if (from is not { } start || to is not { } end)
-            return OnDay(now, days);
-        if (start < end)
-            return clock >= start && clock < end && OnDay(now, days);
-        // Past midnight: the evening part is today's, the morning part yesterday's.
-        return clock >= start ? OnDay(now, days) : clock < end && OnDay(now.AddDays(-1), days);
-    }
-
-    private static bool OnDay(DateTime when, Days days) => (days & Day(when.DayOfWeek)) != 0;
-
-    private static Days Day(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => Days.Mon,
-        DayOfWeek.Tuesday => Days.Tue,
-        DayOfWeek.Wednesday => Days.Wed,
-        DayOfWeek.Thursday => Days.Thu,
-        DayOfWeek.Friday => Days.Fri,
-        DayOfWeek.Saturday => Days.Sat,
-        _ => Days.Sun,
-    };
 }

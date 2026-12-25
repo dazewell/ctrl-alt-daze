@@ -188,6 +188,8 @@ public sealed partial class InspectorViewModel
         FallbackNote = _failure?.Unit is { } unit
             && _canvas.Edges.Where(e => e.From == unit && e.When == EdgeWhen.Failure).Select(e => e.To).ToList() is { Count: > 0 } targets
             ? "Now: " + Names(targets) : "Nothing yet. For example: tell me on Telegram.";
+        if (_shown is not null)
+            return; // the open window is another one
         Window?.Say(TriesSentence(settings), Tries is not { } strip ? ""
             : strip.Tries == 1 ? $"There is time for only one try, if it takes its full {RunWords.InFull(settings!.Timeout)}."
             : $"About {strip.Tries} tries, if each one takes its full {RunWords.InFull(settings!.Timeout)}.");

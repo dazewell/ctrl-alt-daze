@@ -744,6 +744,17 @@ public sealed partial class ParamFieldViewModel : ObservableObject
         });
     }
 
+    /// <summary>Takes what a box holds that hasn't lost the focus yet, as leaving it would.</summary>
+    public void TakeTyped(string text)
+    {
+        if (!ShowsNumberBox)
+            Text = text;
+        else if (string.IsNullOrWhiteSpace(text))
+            Number = double.NaN;
+        else if (double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out var number) && double.IsFinite(number))
+            Number = Math.Clamp(number, Minimum, Maximum);
+    }
+
     partial void OnNumberChanged(double value)
     {
         if (_loading)

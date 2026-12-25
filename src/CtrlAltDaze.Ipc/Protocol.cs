@@ -185,7 +185,7 @@ public sealed class PipeMessage
     /// gets the usage exit code instead of "the run failed".</summary>
     public bool Usage { get; init; }
 
-    /// <summary>flag: the flag is on now; pause: shortcuts are paused now.</summary>
+    /// <summary>flag: the flag is on now; pause: shortcuts are paused now; test-step of a check: it says yes or no, null = it couldn't tell.</summary>
     public bool? State { get; init; }
 
     public static PipeMessage Fail(int id, string error) => new() { Id = id, Error = error };

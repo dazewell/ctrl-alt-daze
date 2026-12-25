@@ -28,18 +28,26 @@ public sealed partial class PanelRowViewModel(string glyph, string title) : Obse
 
     public bool HasProblem => Problem.Length > 0;
 
+    /// <summary>It works, but probably not as meant (<see cref="Core.Model.FlowClashes"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWarning), nameof(AutomationName))]
+    public partial string Warning { get; private set; } = "";
+
+    public bool HasWarning => Warning.Length > 0;
+
     /// <summary>Opened in place; stays as the user left it from step to step, so comparing steps takes no extra clicks.</summary>
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
     /// <summary>"If it fails: Stop the flow".</summary>
-    public string AutomationName => $"{Title}: {Value}" + (HasProblem ? $". Problem: {Problem}" : "");
+    public string AutomationName => $"{Title}: {Value}" + (HasProblem ? $". Problem: {Problem}" : "") + (HasWarning ? $". Warning: {Warning}" : "");
 
-    internal void Show(string value, bool isDefault, string problem = "", string? title = null)
+    internal void Show(string value, bool isDefault, string problem = "", string? title = null, string warning = "")
     {
         Title = title ?? Title;
         Value = value;
         IsDefault = isDefault;
         Problem = problem;
+        Warning = warning;
     }
 }
