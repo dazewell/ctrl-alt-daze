@@ -102,6 +102,21 @@ public sealed class ConditionsWindowTests : IDisposable
         Assert.True(window.CanFinish);
     }
 
+    /// <summary>A mistake the flow already had in one way to start is not another one's.</summary>
+    [Fact]
+    public void AMistakeInOneWayToStartLeavesTheOthersDoneOn()
+    {
+        _canvas.ClearSelection();
+        _inspector.OpenStart(_inspector.StartRows[0]);
+        _inspector.Start!.Row!.Conditions.Rows[0].ShownFields.First(f => f.IsTime).Text = "abc";
+        _inspector.Window!.Keep();
+
+        var window = _inspector.OpenStart()!;
+        _inspector.Start!.Query = "22:30";
+        _inspector.Start.PickFirst();
+        Assert.True(window.CanFinish);
+    }
+
     [Fact]
     public void WhatIsOnlyMissingLeavesDoneOn()
     {
