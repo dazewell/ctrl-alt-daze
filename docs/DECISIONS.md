@@ -2453,5 +2453,6 @@ User (2026-12-25): "the side panel is still too complex in some ways. Let's mayb
 - **Why not "More":** the one line said what was set, but a feature nobody had set (Keep trying, Inputs, Only if) had no name on screen; the v2 walkthroughs had to spell out where to look.
 - **Done / Cancel, one Undo per window,** where the panel stays live: several related settings are only right together, and one Undo per box can't take them back as one.
 - **Why not** a window for every step (most types have one or two settings; it hides the flow), wizards for all (slow on every later edit; only "Add a way to start" has a second page), a wider panel alone (takes the canvas's room, D-189, and keeps four levels of nesting), or real windows (focus, placement, two edits of one flow).
+- **As built (T32.1):** "At most" counts all tries, the first too (`retry.count` + 1), because people count tries, not repeats. "Also use this for all" covers the window's settings only, no longer Only if. A flow that changes in the file while a window is open wins over the window: writing the older flow back would lose the newer one silently.
 - **Cost:** the window covers the flow, so it must repeat what is needed from it: step names, the sentence, the values list.
 - Revisit if: people keep closing a window to look at the flow.

@@ -487,8 +487,8 @@ selected item, so `ItemInvoked` handles it (`SelectionChanged` doesn't fire). Al
   device picker, lists and maps as lines; M11 from `Suggest`/`Ordered`/`Examples`, D-050: editable ComboBox of
   `SuggestionItem`s, screens checklist `ScreenChoices` sharing `Core/Layout/ScreenMatch` with the provider (D-051),
   key tokens, an "Examples" menu; an editable ComboBox writes its text back on focus, so `WriteParam` drops writes
-  that change nothing), "If … fails" (`FailureEffect` in words) whose hover/focus fades what wouldn't run
-  (`Affected`, via `FlowCanvasViewModel.Preview`), timing, "Test this step" (D-040); a card → name + policy; nothing
+  that change nothing), rows (`PanelRowViewModel`, `.Summaries`), "If … fails" (`FailureEffect` in words) whose hover/focus fades what wouldn't run
+  (`Affected`, via `FlowCanvasViewModel.Preview`), "Test this step" (D-040); a card → name + policy; nothing
   → the flow's settings (name, icon, tray folder, line above, shortcuts with the OSD's `HotkeyRecorder`, when
   running, pop-up). The recorder's `Rejected` carries a `HotkeyRejection` (Num Lock off = a pad navigation key that
   isn't extended; H7 = Win/Ctrl/Alt let go with no key); `ShortcutViewModel.Note` shows its text
@@ -506,6 +506,9 @@ selected item, so `ItemInvoked` handles it (`SelectionChanged` doesn't fire). Al
   id, keeps an unknown id as its own row ("Isn't there anymore"), and #69 shows when there's none; the canvas card's
   summary shows the called flow's name. A valid reference never shows its id (ids are trimmed as the validator
   does); only a target that's gone shows the id it names, so the step doesn't change by itself.
+- Windows of the panel (D-194): `PanelWindowViewModel` + `Inspector/Windows/PanelWindow` (a `ContentDialog` with its own footer) hold any `IPanelPage`. `FlowCanvasViewModel.EditSession`: between `BeginWindow` and `EndWindow` edits go through
+  `Edit` as always but push no undo, select nothing and hold back notes; Save, Discard, Undo and Redo do nothing. A flow changed underneath (`IsWindowStale`) stops editing and is never overwritten. Leaving the flow or closing the app calls
+  `InspectorPane.KeepWindowAsync` first: anything new that closes dialogs must too. A window takes no second dialog: use flyouts. "If it fails" = `InspectorViewModel.FailWindow`, `SettingBoxViewModel` (text to time or number), `TryStrip` (pure).
 - Library page (`LibraryPage/LibraryPageViewModel`, view `Library/LibraryView`, a Pivot): Audio, Bluetooth, Displays,
   Android from `library:` plus Programs (the `process.run` paths the flows use). Cards show live state (pipe
   `devices`, refreshed when the page opens or the engine starts), "Used by n flows" (flows with a step whose

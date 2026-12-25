@@ -726,7 +726,7 @@ public sealed partial class FlowCanvasViewModel : ObservableObject, IDisposable
             Note(OntoLinesNote, FlowGraph.TopLevel(after, source));
     }
 
-    // ---- "If it fails, run…" (UX §5.4): fallbacks without hunting for an edge's menu ----
+    // ---- "Run something else instead" (UX §5.4): fallbacks without hunting for an edge's menu ----
 
     /// <summary>A new step that runs only if <paramref name="from"/> (its card for a member) fails; selected. One undo step.</summary>
     public string? AddFallback(string from, string step)

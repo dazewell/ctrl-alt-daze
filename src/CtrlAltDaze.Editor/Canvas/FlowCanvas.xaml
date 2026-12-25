@@ -88,7 +88,7 @@
                     Click="OnAddFirstStep" />
             <TextBlock HorizontalAlignment="Center" Margin="0,16,0,0" MaxWidth="420" TextWrapping="Wrap" TextAlignment="Center"
                        Style="{StaticResource SettingsCardDescription}"
-                       Text="Tip: to run a step only when another one fails, select that step and choose If it fails, run… on the right." />
+                       Text="Tip: to run a step only when another one fails, select that step and open If it fails on the right." />
         </StackPanel>
 
     </Grid>
