@@ -9,23 +9,18 @@ that only make sense together, is one row (name + its value in words) that opens
 ## Panel (`panels.png`)
 - "More" goes from the flow panel too. Rows in a fixed order, always there, so nothing jumps (D-141) and every feature has a visible name:
   - Step (built, except its own rows): its settings · [Answers / How often + What it needs] · Until · Only if · If it fails · Connections · Values it gives.
-  - Flow: **Starts when** (one row per shortcut, schedule, event + "Add a way to start") · **Only run if** (built) · **Inputs** · **Values it gives back** · **Other options** (desktop shortcut, already running, pop-up).
+  - Flow: **Starts when** (built) · **Only run if** (built) · **Inputs** · **Values it gives back** · **Other options** (desktop shortcut, already running, pop-up).
 - Rows are `PanelRowViewModel` + `PanelRowTemplate`. E76C right = opens a window; E70D down = opens in place (Other options: single controls).
 - Several steps selected (D-084) keep today's inline controls.
 
 ## The window
-Built (T32.1, T32.2): the shell, one Undo, Esc, closing the app, "If it fails", "Only if". See UX §5.4 and ARCHITECTURE (Editor, "Windows of the panel"). For the next windows:
+Built (T32.1 to T32.3): the shell, one Undo, Esc, closing the app, "If it fails", "Only if", "A way to start". See UX §5.4 and ARCHITECTURE (Editor, "Windows of the panel"). For the next windows:
+- Two columns that become one: `ColumnsPanel`. A page that leads to another, or a Done of its own: `PanelWindowViewModel.Show`, `HasDone`, `IsReady`, `Finish`.
 - Implement `IPanelPage`; open it like `InspectorPane.OnOpenIfItFails`. Extra actions (Remove, Test, Open that flow) go in `Extra`, left of the footer.
 - When a step is added, the window's own step stays selected.
 - What a window changes outside the flow ("From Windows" adding to the Library) happens on Done or is said not to be undone by Cancel.
 
 ## Windows
-### A way to start (`start-gallery.png`, `start-form.png`)
-- Gallery: tiles by group (Time · You · This PC · Around it · More) and a search over names and `WhenThisRuns` sentences. Every event in `TriggerText.Events` is reachable; one without a tile lands in More (test).
-- A pick goes to the settings in the same window with Back; Done adds it. Opening an existing row goes straight to the settings (a wizard only the first time).
-- Settings per kind as today, two columns, "Next: …", "If the PC was off or asleep", the Only if list (`ConditionsPage`'s, with Check now and the clash warnings; then `ConditionsTemplate` in InspectorPane goes), Test, Remove. A shortcut's settings are the recorder and its conflict note.
-- "Test this trigger" runs the *saved* flow today: keep that, and say so while there are unsaved changes.
-
 ### Answers (`answers.png`)
 - Table: drag handle (and Alt+Up/Down) · What you see · What later steps get (empty = the words) · What it runs · remove. D-173 unchanged. Yes/No, devices and flows show only "What it runs". "Use a list from an earlier step".
 - "How it will look": a plain picture of the pop-up's buttons; no focus stop.

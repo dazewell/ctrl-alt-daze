@@ -8,7 +8,8 @@ namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 /// </summary>
 public sealed partial class PanelRowViewModel(string glyph, string title) : ObservableObject
 {
-    public string Glyph { get; } = glyph;
+    [ObservableProperty]
+    public partial string Glyph { get; private set; } = glyph;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AutomationName))]
@@ -42,8 +43,9 @@ public sealed partial class PanelRowViewModel(string glyph, string title) : Obse
     /// <summary>"If it fails: Stop the flow".</summary>
     public string AutomationName => $"{Title}: {Value}" + (HasProblem ? $". Problem: {Problem}" : "") + (HasWarning ? $". Warning: {Warning}" : "");
 
-    internal void Show(string value, bool isDefault, string problem = "", string? title = null, string warning = "")
+    internal void Show(string value, bool isDefault, string problem = "", string? title = null, string warning = "", string? glyph = null)
     {
+        Glyph = glyph ?? Glyph;
         Title = title ?? Title;
         Value = value;
         IsDefault = isDefault;

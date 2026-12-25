@@ -127,7 +127,7 @@ Computer use cannot see the engine's pop-ups, the tray menu, dropdown lists or W
   and wake it. (b) turn on **13b** and wake the PC from sleep/Modern Standby. (c) turn on **13c** and toggle Wi-Fi off and on,
   and plug or unplug a network cable with Wi-Fi up. (d) turn on **13d**, lock (Win+L) and unlock. The Flows card for a
   flow with a trigger shows a clock/bolt chip; the "When this runs" card shows a plain sentence and "Next: …"; its
-  "Test this trigger" runs the flow. Turn all four off after.
+  "Test" in its window runs the flow. Turn all four off after.
 - Pass: each fires once with its pop-up; the schedule runs again after wake; the cable event fires even with Wi-Fi up;
   no wording says trigger/cron/node.
 - Fail: which of a/b/c/d, what fired or didn't, the time.

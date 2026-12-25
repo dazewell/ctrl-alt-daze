@@ -49,7 +49,6 @@ public sealed class WhenThisRunsTests
         Assert.Equal("When a flow fails", WhenThisRuns.Sentence(new EventTrigger("flow.failed")));
         Assert.Equal("When 'Headphones' fails", WhenThisRuns.Sentence(new EventTrigger("flow.failed") { Flow = "hp" }, id => id == "hp" ? "Headphones" : null));
         Assert.Equal("When 'hp' finishes", WhenThisRuns.Sentence(new EventTrigger("flow.finished") { Flow = "hp" }));
-        Assert.Contains(WhenThisRuns.EventGroups, g => g.Title == "Flows" && g.Events.Count == 2);
 
         var picked = WhenThisRuns.WithFlow(new EventTrigger("flow.finished"), " hp ");
         Assert.Equal(new EventTrigger("flow.finished") { Flow = "hp" }, picked);
@@ -67,7 +66,6 @@ public sealed class WhenThisRunsTests
             WhenThisRuns.Sentence(new EventTrigger("windows.event") { Log = "System", Source = "Microsoft-Windows-Power-Troubleshooter", EventId = 1 }));
         Assert.Equal("When Windows logs event 6005 in 'System'", WhenThisRuns.Sentence(new EventTrigger("windows.event") { Log = "System", EventId = 6005 }));
         Assert.Equal("When Windows logs a matching event", WhenThisRuns.Sentence(new EventTrigger("windows.event") { Query = "<QueryList/>" }));
-        Assert.Contains(WhenThisRuns.EventGroups, g => g.Title == "Windows" && g.Events.Count == 1);
 
         var picked = WhenThisRuns.WithEvent(new EventTrigger("session.lock"), "windows.event");
         Assert.Equal(new EventTrigger("windows.event") { Log = "System" }, picked); // the usual log is filled in
@@ -87,8 +85,7 @@ public sealed class WhenThisRunsTests
         Assert.Equal("When a file appears in a folder", WhenThisRuns.Sentence(new EventTrigger("file.created")));
         Assert.Equal("When a file appears in 'Downloads' (*.pdf)", WhenThisRuns.Sentence(new EventTrigger("file.created") { Path = @"%USERPROFILE%\Downloads\", Filter = "*.pdf" }));
         Assert.Equal("When a file is removed from 'Scans'", WhenThisRuns.Sentence(new EventTrigger("file.deleted") { Path = @"D:\Scans" }));
-        Assert.Contains(WhenThisRuns.EventGroups, g => g.Title == "Files" && g.Events.Count == 3);
-        Assert.All(WhenThisRuns.EventGroups.SelectMany(g => g.Events).Where(e => TriggerText.IsFileEvent(e.Name)),
+        Assert.All(WhenThisRuns.EventChoices.Where(e => TriggerText.IsFileEvent(e.Name)),
             e => Assert.DoesNotContain("node", e.Sentence, StringComparison.OrdinalIgnoreCase));
 
         var picked = WhenThisRuns.WithFilter(WhenThisRuns.WithFolder(new EventTrigger("file.created"), @" C:\In "), " *.txt ");

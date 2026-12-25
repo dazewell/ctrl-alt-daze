@@ -6,7 +6,7 @@ using CtrlAltDaze.Ipc;
 
 namespace CtrlAltDaze.Editor.ViewModels.Tests;
 
-/// <summary>M20 T20.6: every row operation of the "When this runs" card and the ask inputs, through the draft (D-047).</summary>
+/// <summary>M20 T20.6: every setting of a schedule or event and the ask inputs, through the draft (D-047).</summary>
 public sealed class InspectorTriggersTests : IDisposable
 {
     private const string Yaml = """
@@ -81,40 +81,9 @@ public sealed class InspectorTriggersTests : IDisposable
     }
 
     [Fact]
-    public void AddScheduleAppendsOpenWithTheMissedChoiceMade()
-    {
-        _inspector.AddScheduleCommand.Execute(null);
-
-        Assert.Equal(3, _inspector.Triggers.Count);
-        var added = Assert.IsType<AtTrigger>(Saved[2]);
-        Assert.Equal(IfMissed.Run, added.IfMissed);
-        Assert.Equal(TimeSpan.FromMinutes(10), added.Grace);
-        Assert.True(_inspector.Triggers[2].IsOpen);
-        Assert.False(_inspector.Triggers[0].IsOpen);
-    }
-
-    [Fact]
-    public void TheStartsMenuListsEveryEventOnceInGroups()
-    {
-        Assert.Equal(["Session", "Power", "Devices", "Sound and screens", "Network", "Flows", "Files", "Windows"], InspectorViewModel.EventGroups.Select(g => g.Title));
-        Assert.Equal(TriggerText.Events.Order(), InspectorViewModel.EventGroups.SelectMany(g => g.Events).Select(e => e.Name).Order());
-    }
-
-    [Fact]
-    public void PickingAnEventAddsItsRowOpenAndPickingItAgainAddsAnother()
-    {
-        _inspector.AddEvent("power.resume");
-        _inspector.AddEvent("file.created");
-        _inspector.AddEvent("file.created"); // two folders to watch
-
-        Assert.Equal(["session.unlock", "power.resume", "file.created", "file.created"], Saved.Skip(1).Cast<EventTrigger>().Select(e => e.Name));
-        Assert.True(_inspector.Triggers[^1].IsOpen);
-    }
-
-    [Fact]
     public void AWindowsEventStartsOnTheSystemLog()
     {
-        _inspector.AddEvent("windows.event");
+        _inspector.AddTrigger(WhenThisRuns.NewEvent("windows.event"));
 
         Assert.Equal(new EventTrigger("windows.event") { Log = "System" }, Saved[^1]);
         Assert.Equal("System", _inspector.Triggers[^1].LogText);
@@ -123,7 +92,7 @@ public sealed class InspectorTriggersTests : IDisposable
     [Fact]
     public void ANetworkRowPicksCableWifiOrAWifiName()
     {
-        _inspector.AddEvent("network.connected");
+        _inspector.AddTrigger(WhenThisRuns.NewEvent("network.connected"));
         var row = _inspector.Triggers[^1];
         Assert.True(row.IsNetwork);
         Assert.False(row.ShowNetworkName);
@@ -147,7 +116,7 @@ public sealed class InspectorTriggersTests : IDisposable
     {
         _inspector.Triggers[1].Conditions.Add(ConditionsEditorTests.Way("power.source")); // session.unlock
         var before = Saved.ToList();
-        _inspector.AddEvent("device.added");
+        _inspector.AddTrigger(WhenThisRuns.NewEvent("device.added"));
 
         Assert.Equal("power.source", Assert.Single(Saved[1].OnlyIf).Step);
         Assert.Equal(before.Count + 1, Saved.Count);
@@ -159,7 +128,7 @@ public sealed class InspectorTriggersTests : IDisposable
     [Fact]
     public void RemoveDropsOnlyThatRow()
     {
-        _inspector.Triggers[0].RemoveCommand.Execute(null);
+        _inspector.RemoveTrigger(0);
 
         Assert.Equal([new EventTrigger("session.unlock")], Saved);
         Assert.Single(_inspector.Triggers);
@@ -228,7 +197,6 @@ public sealed class InspectorTriggersTests : IDisposable
 
         Assert.Equal(new EventTrigger("power.resume") { OnlyIf = [ConditionsEditorTests.OnBattery] }, Saved[1]);
         Assert.Equal("When the PC wakes up, only if on battery", _inspector.Triggers[1].Sentence);
-        Assert.True(_inspector.Triggers[1].IsOpen);
     }
 
     [Fact]
@@ -311,7 +279,7 @@ public sealed class InspectorTriggersTests : IDisposable
     [Fact]
     public async Task TestResultOfTheSecondOfTwoEqualTriggersShowsOnTheSecond()
     {
-        _inspector.AddEvent("session.unlock"); // a second session.unlock beside the first
+        _inspector.AddTrigger(WhenThisRuns.NewEvent("session.unlock")); // a second session.unlock beside the first
         Assert.Equal(Saved[1], Saved[2]);
 
         await _inspector.TestTriggerAsync(2);

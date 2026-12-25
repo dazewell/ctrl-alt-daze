@@ -1,13 +1,12 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Ipc;
 
 namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 
-// "When this runs" (M20 T20.6, DESIGN §5): the Schedule and Event rows beside the Shortcut rows. Edits go through the
-// draft like every flow setting (D-047); the rows are rebuilt from the flow on each refresh.
+// The schedules and events of "Starts when" (M20 T20.6, D-107). Edits go through the draft like every flow setting (D-047);
+// a row keeps its place and is filled again on each refresh, so the box being used in its window keeps the focus.
 public sealed partial class InspectorViewModel
 {
     public ObservableCollection<TriggerRowViewModel> Triggers { get; } = [];
@@ -15,17 +14,12 @@ public sealed partial class InspectorViewModel
     /// <summary>The line under "Starts when".</summary>
     public const string StartsHelp = "A shortcut, a time, or something that happens on this PC.";
 
-    private int _openTrigger = -1;
-
     /// <summary>The Library's audio device keys: what an audio event's device picker offers (T24.6).</summary>
     internal IEnumerable<string> LibraryAudioKeys => _session.Current.Library.Audio.Select(d => d.Key);
 
     /// <summary>The other flows a "when a flow finishes" row can wait for (a flow can't wait for itself), in YAML order.</summary>
     internal IReadOnlyList<(string Id, string Name)> OtherFlows =>
         [.. _session.Current.Flows.Where(f => f.Id != FlowId).Select(f => (f.Id, f.Name))];
-
-    /// <summary>The event part of the "Add a way to start" menu: every event of the one list in Core, grouped.</summary>
-    public static IReadOnlyList<WhenThisRuns.EventGroup> EventGroups => WhenThisRuns.EventGroups;
 
     /// <summary>Why a trigger in the file is ignored (from the validator and the reader), or "".</summary>
     [ObservableProperty]
@@ -41,37 +35,26 @@ public sealed partial class InspectorViewModel
     {
         var now = _time.GetLocalNow();
         var problems = _session.Problems.Where(p => p.Path.StartsWith($"flows.{flow.Id}.triggers[", StringComparison.Ordinal)).ToList();
-        var open = Triggers.Where(r => r.IsOpen).Select(r => r.Index).ToHashSet();
-        Triggers.Clear();
         if (_eventConditions.Count > flow.Triggers.Count)
             _eventConditions.RemoveRange(flow.Triggers.Count, _eventConditions.Count - flow.Triggers.Count);
         for (var i = 0; i < flow.Triggers.Count; i++)
         {
-            var trigger = flow.Triggers[i];
-            Triggers.Add(new TriggerRowViewModel(this, i, trigger, now, _openTrigger == i || open.Contains(i), EventConditions(flow, i)));
+            var conditions = EventConditions(flow, i);
+            if (i == Triggers.Count)
+                Triggers.Add(new TriggerRowViewModel(this, i, conditions));
+            else if (Triggers[i].Conditions != conditions)
+                Triggers[i] = new TriggerRowViewModel(this, i, conditions);
+            Triggers[i].Load(flow.Triggers[i], now);
         }
+        while (Triggers.Count > flow.Triggers.Count)
+            Triggers.RemoveAt(Triggers.Count - 1);
         // The reader drops a trigger it can't read but keeps its file position, so a warning's index doesn't match the
         // rows: say them under the rows instead of on a possibly wrong one. A condition's come from the rows' own flow and stand on it.
         TriggerNotes = string.Join(Environment.NewLine, problems.Where(p => !p.Path.Contains("].onlyIf", StringComparison.Ordinal)).Select(p => p.Message));
-        _openTrigger = -1;
     }
 
-    /// <summary>A new row of the kind, open so its missed-run choice is seen when it is created.</summary>
-    public void AddTrigger(int kind) => AddTrigger(WhenThisRuns.Create(kind, _time.GetLocalNow()));
-
-    /// <summary>"Add a way to start" › an event. The same event can be added twice: each row has its own settings (which folder, which flow).</summary>
-    public void AddEvent(string name) => AddTrigger(WhenThisRuns.NewEvent(name));
-
-    private void AddTrigger(Trigger made)
-    {
-        if (Flow is not { } flow || !CanEdit)
-            return;
-        _openTrigger = flow.Triggers.Count;
-        EditFlow(f => f with { Triggers = [.. f.Triggers, made] });
-    }
-
-    [RelayCommand]
-    private void AddSchedule() => AddTrigger(WhenThisRuns.AtKind);
+    /// <summary>The same event can be added twice: each has its own settings (which folder, which flow).</summary>
+    internal void AddTrigger(Trigger made) => EditFlow(f => f with { Triggers = [.. f.Triggers, made] });
 
     public void RemoveTrigger(int index)
     {
@@ -91,11 +74,10 @@ public sealed partial class InspectorViewModel
             LoadTriggers(flow); // a refused value (the last day, a zero interval): the row shows what is real again
             return;
         }
-        _openTrigger = index;
         EditFlow(f => f with { Triggers = [.. f.Triggers.Select((t, i) => i == index ? after : t)] });
     }
 
-    /// <summary>"Test this trigger": runs the saved flow now, named as the trigger would start it, so its prompts behave the same.</summary>
+    /// <summary>"Test": runs the saved flow now, named as the trigger would start it, so its prompts behave the same.</summary>
     internal async Task TestTriggerAsync(int index)
     {
         if (Flow is not { } flow || index < 0 || index >= flow.Triggers.Count)
@@ -104,7 +86,7 @@ public sealed partial class InspectorViewModel
         var occurrence = flow.Triggers.Take(index).Count(t => t == trigger); // equal triggers are allowed: the nth of them
         var answer = await _engine.SendAsync(new PipeRequest { Op = Ops.Run, Flow = flow.Id, Trigger = CtrlAltDaze.Core.Model.TriggerText.Describe(trigger) }).ConfigureAwait(false);
         var text = answer is { Ok: true } ? "Started. See Runs for how it went." : answer?.Error ?? "The engine isn't running.";
-        // The rows are rebuilt on every edit and the list may have changed while the engine answered: find the same
+        // The list may have changed while the engine answered: find the same
         // trigger of the same flow again instead of trusting the index.
         _post(() =>
         {
@@ -114,36 +96,38 @@ public sealed partial class InspectorViewModel
     }
 }
 
-/// <summary>One Schedule or Event row of the card: its sentence, next run, and the pickers of its kind.</summary>
+/// <summary>A schedule or an event of the flow: its sentence, next run, and the settings of its kind.</summary>
 public sealed partial class TriggerRowViewModel : ObservableObject
 {
     private readonly InspectorViewModel _owner;
     private bool _loading;
 
-    internal TriggerRowViewModel(InspectorViewModel owner, int index, Trigger trigger, DateTimeOffset now, bool open, ConditionsViewModel conditions)
+    internal TriggerRowViewModel(InspectorViewModel owner, int index, ConditionsViewModel conditions) =>
+        (_owner, Index, Conditions) = (owner, index, conditions);
+
+    /// <summary>Shows <paramref name="trigger"/>, in the same row: controls bound to it stay as they are.</summary>
+    internal void Load(Trigger trigger, DateTimeOffset now)
     {
-        _owner = owner;
-        Index = index;
-        IsOpen = open;
-        Conditions = conditions;
         _loading = true;
+        if (!trigger.Equals(Trigger))
+            TestResult = null;
         Trigger = trigger;
         // A key the Library no longer has stays in the list, so the row still shows what the file says.
         var missing = trigger is EventTrigger { Device: { } own } audio && TriggerText.IsAudioEvent(audio.Name) ? [own] : Array.Empty<string>();
-        SoundDevices = ["Any sound device", .. owner.LibraryAudioKeys.Concat(missing).Distinct()];
-        var others = owner.OtherFlows;
+        SoundDevices = Same(SoundDevices, ["Any sound device", .. _owner.LibraryAudioKeys.Concat(missing).Distinct()]);
+        var others = _owner.OtherFlows;
         var wanted = trigger is EventTrigger { Flow: not null } flowEvent && TriggerText.IsFlowEvent(flowEvent.Name) ? TriggerText.FlowFilter(flowEvent.Flow) : null;
         // A flow the file names but the config no longer has stays in the list, so the row still shows what the file says.
         _flowIds = ["", .. others.Select(f => f.Id), .. wanted is not null && others.All(f => f.Id != wanted) ? [wanted] : Array.Empty<string>()];
-        FlowNames = ["Any flow", .. others.Select(f => f.Name), .. _flowIds.Skip(1 + others.Count)];
-        Sentence = WhenThisRuns.Sentence(trigger, id => others.FirstOrDefault(f => f.Id == id).Name, owner.ConditionsText);
+        FlowNames = Same(FlowNames, ["Any flow", .. others.Select(f => f.Name), .. _flowIds.Skip(1 + others.Count)]);
+        string? NameOf(string id) => others.FirstOrDefault(f => f.Id == id).Name;
+        Title = WhenThisRuns.Sentence(trigger with { OnlyIf = [] }, NameOf);
+        Sentence = WhenThisRuns.Sentence(trigger, NameOf, _owner.ConditionsText);
         KindIndex = WhenThisRuns.KindOf(trigger);
         switch (trigger)
         {
             case AtTrigger at:
                 Time = at.Time.ToTimeSpan();
-                foreach (var (name, i) in WhenThisRuns.DayNames.Select((n, i) => (n, i)))
-                    DayToggles.Add(new DayToggleViewModel(this, i, name, at.Days.HasFlag((Days)(1 << i))));
                 break;
             case EveryTrigger every:
                 var hours = every.Interval.Ticks % TimeSpan.TicksPerHour == 0;
@@ -157,48 +141,59 @@ public sealed partial class TriggerRowViewModel : ObservableObject
                 OnceDate = new DateTimeOffset(once.When.Date, TimeZoneInfo.Local.GetUtcOffset(once.When.Date));
                 Time = once.When.TimeOfDay;
                 break;
-            case EventTrigger e:
-                EventIndex = Math.Max(0, IndexOfEvent(e.Name));
-                ConnectionIndex = WhenThisRuns.ConnectionIndex(e);
-                NetworkName = e.Ssid ?? "";
-                DeviceText = TriggerText.IsDeviceEvent(e.Name) ? e.Device ?? "" : "";
-                SoundDevice = TriggerText.IsAudioEvent(e.Name) ? Math.Max(0, SoundDevices.ToList().IndexOf(e.Device ?? "") ) : 0;
-                FlowChoice = TriggerText.IsFlowEvent(e.Name) ? Math.Max(0, Array.IndexOf(_flowIds, TriggerText.FlowFilter(e.Flow) ?? "")) : 0;
-                FolderText = TriggerText.IsFileEvent(e.Name) ? e.Path ?? "" : "";
-                FilterText = TriggerText.IsFileEvent(e.Name) ? e.Filter ?? "" : "";
-                var windows = TriggerText.IsWindowsEvent(e.Name);
-                LogText = windows ? e.Log ?? "" : "";
-                SourceText = windows ? e.Source ?? "" : "";
-                EventIdText = windows ? e.EventId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "" : "";
-                QueryText = windows ? e.Query ?? "" : "";
-                break;
-            case EngineStartTrigger:
-                EventIndex = 0;
-                break;
         }
+        for (var i = 0; i < DayToggles.Count; i++)
+            DayToggles[i].Show(trigger is AtTrigger week && week.Days.HasFlag((Days)(1 << i)));
+        var e = trigger as EventTrigger;
+        var name = e?.Name;
+        EventIndex = trigger is ScheduleTrigger ? -1 : Math.Max(0, IndexOfEvent(name ?? EngineStartTrigger.Name));
+        ConnectionIndex = WhenThisRuns.ConnectionIndex(trigger);
+        NetworkName = e?.Ssid ?? "";
+        DeviceText = TriggerText.IsDeviceEvent(name) ? e!.Device ?? "" : "";
+        SoundDevice = TriggerText.IsAudioEvent(name) ? Math.Max(0, SoundDevices.ToList().IndexOf(e!.Device ?? "")) : 0;
+        FlowChoice = TriggerText.IsFlowEvent(name) ? Math.Max(0, Array.IndexOf(_flowIds, TriggerText.FlowFilter(e!.Flow) ?? "")) : 0;
+        FolderText = TriggerText.IsFileEvent(name) ? e!.Path ?? "" : "";
+        FilterText = TriggerText.IsFileEvent(name) ? e!.Filter ?? "" : "";
+        var windows = TriggerText.IsWindowsEvent(name) ? e : null;
+        LogText = windows?.Log ?? "";
+        SourceText = windows?.Source ?? "";
+        EventIdText = windows?.EventId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        QueryText = windows?.Query ?? "";
+        Next = null;
         if (trigger is ScheduleTrigger schedule)
         {
             IfMissedIndex = (int)schedule.IfMissed;
             GraceMinutes = (schedule.Grace ?? TimeSpan.FromMinutes(WhenThisRuns.GraceDefaultMinutes)).TotalMinutes;
             Next = WhenThisRuns.NextText(ScheduleTable.Next(schedule, now, _owner.Clock), now);
         }
+        // What shows depends on the trigger itself; the choices again, as a box drops its choice when its list changes, and what is refused goes back.
+        foreach (var changed in (string[])[nameof(IsSchedule), nameof(IsAt), nameof(IsEvery), nameof(IsOnce), nameof(HasTime), nameof(IsEvent), nameof(IsNetwork), nameof(ShowNetworkName),
+            nameof(IsDeviceEvent), nameof(IsSoundEvent), nameof(IsFlowEvent), nameof(IsFileEvent), nameof(IsWindowsEvent), nameof(ShowGrace), nameof(SoundDevice), nameof(FlowChoice),
+            nameof(EventIdText), nameof(GraceMinutes), nameof(IntervalCount)])
+            OnPropertyChanged(changed);
         _loading = false;
     }
+
+    /// <summary>The list there is, when nothing in it changed: a new one resets the box that shows it.</summary>
+    private static IReadOnlyList<string> Same(IReadOnlyList<string> now, IReadOnlyList<string> next) => now.SequenceEqual(next) ? now : next;
 
     private static int IndexOfEvent(string name) => WhenThisRuns.EventChoices.ToList().FindIndex(c => c.Name == name);
 
     public int Index { get; }
 
-    internal Trigger Trigger { get; }
+    internal Trigger Trigger { get; private set; } = null!; // Load follows the constructor at once
 
-    public string Sentence { get; }
+    /// <summary>"When you step away": without its conditions.</summary>
+    [ObservableProperty]
+    public partial string Title { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Sentence { get; private set; } = "";
 
     public static IReadOnlyList<string> KindNames => WhenThisRuns.Kinds;
 
     /// <summary>Why its conditions may keep it from ever starting the flow, or "".</summary>
     public string Warning => Conditions.Warning;
-
-    public bool HasWarning => Warning.Length > 0;
 
     /// <summary>"Only if": what must hold for this event to start the flow (D-175).</summary>
     public ConditionsViewModel Conditions { get; }
@@ -211,7 +206,7 @@ public sealed partial class TriggerRowViewModel : ObservableObject
 
     public static IReadOnlyList<string> IfMissedNames { get; } = ["Run it late", "Skip it"];
 
-    public ObservableCollection<DayToggleViewModel> DayToggles { get; } = [];
+    public IReadOnlyList<DayToggleViewModel> DayToggles => field ??= [.. WhenThisRuns.DayNames.Select((n, i) => new DayToggleViewModel(this, i, n))];
 
     public bool IsSchedule => Trigger is ScheduleTrigger;
 
@@ -235,14 +230,16 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     /// <summary>The default-sound-device event: the Library audio device picker shows.</summary>
     public bool IsSoundEvent => Trigger is EventTrigger e && TriggerText.IsAudioEvent(e.Name);
 
-    public IReadOnlyList<string> SoundDevices { get; }
+    [ObservableProperty]
+    public partial IReadOnlyList<string> SoundDevices { get; private set; } = [];
 
     /// <summary>A flow event: the flow picker shows ("Any flow", then the other flows by name).</summary>
     public bool IsFlowEvent => Trigger is EventTrigger e && TriggerText.IsFlowEvent(e.Name);
 
-    public IReadOnlyList<string> FlowNames { get; }
+    [ObservableProperty]
+    public partial IReadOnlyList<string> FlowNames { get; private set; } = [];
 
-    private readonly string[] _flowIds;
+    private string[] _flowIds = [];
 
     /// <summary>A file event: the folder and file name boxes show.</summary>
     public bool IsFileEvent => Trigger is EventTrigger e && TriggerText.IsFileEvent(e.Name);
@@ -280,22 +277,16 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     /// <summary>Run late only: how late is still worth running.</summary>
     public bool ShowGrace => IsSchedule && IfMissedIndex == (int)IfMissed.Run;
 
-    public string Kicker => IsSchedule ? "Schedule" : "Event";
+    public string Glyph => StartGallery.Glyph(Trigger);
 
-    public string Glyph => IsSchedule ? "" : ""; // clock, lightning bolt
-
-    public string RemoveName => $"Remove {Sentence}";
-
-    public string TestName => $"Test: {Sentence}";
-
-    public string? Next { get; }
+    /// <summary>"Next: today 22:30" of a schedule.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNext))]
+    public partial string? Next { get; private set; }
 
     public bool HasNext => Next is not null;
 
-    [ObservableProperty]
-    public partial bool IsOpen { get; set; }
-
-    /// <summary>What "Test this trigger" said: started, or why not.</summary>
+    /// <summary>What "Test" said: started, or why not.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTestResult))]
     public partial string? TestResult { get; internal set; }
@@ -419,12 +410,6 @@ public sealed partial class TriggerRowViewModel : ObservableObject
     partial void OnGraceMinutesChanged(double value) => Edit(t => WhenThisRuns.WithGrace(t, double.IsNaN(value) ? WhenThisRuns.GraceDefaultMinutes : (int)Math.Round(value)));
 
     internal void ToggleDay(int dayIndex) => Edit(t => WhenThisRuns.ToggleDay(t, dayIndex));
-
-    [RelayCommand]
-    private void Remove() => _owner.RemoveTrigger(Index);
-
-    [RelayCommand]
-    private Task TestAsync() => _owner.TestTriggerAsync(Index);
 }
 
 /// <summary>A weekday switch of an "At a time" row.</summary>
@@ -432,13 +417,20 @@ public sealed partial class DayToggleViewModel : ObservableObject
 {
     private readonly TriggerRowViewModel _row;
     private readonly int _index;
+    private bool _showing;
 
-    internal DayToggleViewModel(TriggerRowViewModel row, int index, string name, bool on)
+    internal DayToggleViewModel(TriggerRowViewModel row, int index, string name)
     {
         _row = row;
         _index = index;
         Name = name;
+    }
+
+    internal void Show(bool on)
+    {
+        _showing = true;
         IsOn = on;
+        _showing = false;
     }
 
     public string Name { get; }
@@ -448,7 +440,8 @@ public sealed partial class DayToggleViewModel : ObservableObject
 
     partial void OnIsOnChanged(bool value)
     {
-        // The toggle already shows the click; a refused change (the last day) is put back by the row's reload.
-        _row.ToggleDay(_index);
+        // The toggle already shows the click; a refused change (the last day) is put back as the row is loaded again.
+        if (!_showing)
+            _row.ToggleDay(_index);
     }
 }

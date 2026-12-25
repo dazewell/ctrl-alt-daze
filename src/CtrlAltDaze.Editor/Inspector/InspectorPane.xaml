@@ -334,60 +334,6 @@
                                 </Grid>
                             </StackPanel>
                         </DataTemplate>
-        <!-- "Only if" (D-175) of an event, in place; a step, a Wait and the flow have a window for theirs (ConditionsPage). -->
-        <DataTemplate x:Key="ConditionsTemplate" x:DataType="vmi:ConditionsViewModel">
-            <StackPanel Spacing="8">
-                <ItemsControl ItemsSource="{x:Bind Rows}" IsTabStop="False" AutomationProperties.Name="Conditions" Visibility="{x:Bind HasRows, Mode=OneWay}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="16" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vmi:ConditionRowViewModel">
-                            <StackPanel Spacing="8">
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <ComboBox ItemsSource="{x:Bind Ways}" SelectedIndex="{x:Bind WayIndex, Mode=TwoWay}" HorizontalAlignment="Stretch"
-                                              AutomationProperties.Name="{x:Bind PickerName}" />
-                                    <Button Grid.Column="1" Command="{x:Bind RemoveCommand}" Style="{StaticResource SubtleIconButton}"
-                                            AutomationProperties.Name="{x:Bind RemoveName}" ToolTipService.ToolTip="Remove">
-                                        <FontIcon Glyph="&#xE711;" FontSize="14" />
-                                    </Button>
-                                </Grid>
-                                <ItemsControl ItemsSource="{x:Bind ShownFields}" ItemTemplate="{StaticResource ParamFieldTemplate}" IsTabStop="False">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Spacing="8" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
-                                <TextBlock Text="{x:Bind Problem, Mode=OneWay}" Visibility="{x:Bind HasProblem, Mode=OneWay}" Style="{StaticResource FieldError}" />
-                                <Grid ColumnSpacing="4" Visibility="{x:Bind HasWarning, Mode=OneWay}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Glyph="&#xE7BA;" FontSize="12" Foreground="{ThemeResource SystemFillColorCautionBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
-                                    <TextBlock Grid.Column="1" Text="{x:Bind Warning, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-                                </Grid>
-                                <HyperlinkButton Content="{x:Bind FixText, Mode=OneWay}" Command="{x:Bind FixCommand}" Visibility="{x:Bind HasFix, Mode=OneWay}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Text="{x:Bind Problem, Mode=OneWay}" Visibility="{x:Bind HasProblem, Mode=OneWay}" Style="{StaticResource FieldError}" />
-                <DropDownButton Content="Add a condition" Tag="{x:Bind}" IsEnabled="{x:Bind CanAdd, Mode=OneWay}">
-                    <DropDownButton.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedLeft" Opening="OnConditionSearchOpening" />
-                    </DropDownButton.Flyout>
-                </DropDownButton>
-            </StackPanel>
-        </DataTemplate>
-
         <!-- A row of the panel (D-194): what it is and what it is set to; at its default it steps back. -->
         <DataTemplate x:Key="PanelRowTemplate" x:DataType="vmi:PanelRowViewModel">
             <Grid ColumnSpacing="12" Padding="0,8" ToolTipService.ToolTip="{x:Bind Value, Mode=OneWay}">
@@ -395,9 +341,9 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" Opacity="{x:Bind local:InspectorPane.DimDefault(IsDefault), Mode=OneWay}" />
+                <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="16" VerticalAlignment="Center" Opacity="{x:Bind local:InspectorPane.DimDefault(IsDefault), Mode=OneWay}" />
                 <StackPanel Grid.Column="1">
-                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" Opacity="{x:Bind local:InspectorPane.DimDefault(IsDefault), Mode=OneWay}" />
+                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Opacity="{x:Bind local:InspectorPane.DimDefault(IsDefault), Mode=OneWay}" />
                     <TextBlock Text="{x:Bind Value, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" MaxLines="2" TextTrimming="CharacterEllipsis" />
                     <Grid ColumnSpacing="4" Visibility="{x:Bind HasProblem, Mode=OneWay}">
                         <Grid.ColumnDefinitions>
@@ -842,170 +788,38 @@
                     <TextBlock Text="Starts when" Style="{StaticResource PanelSection}" />
                     <TextBlock Text="{x:Bind vmi:InspectorViewModel.StartsHelp}" Style="{StaticResource SettingsCardDescription}" />
                 </StackPanel>
-                <!-- Empty lists collapse, so they don't add a gap of their own. -->
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Shortcuts, Mode=OneWay}" IsTabStop="False"
-                              Visibility="{x:Bind local:InspectorPane.Any(ViewModel.Shortcuts.Count), Mode=OneWay}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="8" motion:Motion.Animate="True" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vmi:ShortcutViewModel">
-                            <StackPanel>
-                                <local:HotkeyRecorder Hotkey="{x:Bind Hotkey, Mode=OneWay}" Tag="{x:Bind}" AccessibleName="Shortcut"
-                                                      Recorded="OnShortcutRecorded" Rejected="OnShortcutRejected" TypedRefused="OnShortcutTypedRefused" RecordingChanged="OnShortcutRecording"
-                                                      HorizontalAlignment="Left" />
-                                <!-- UX §5.7 H1–H4, H7 or the shortcut's problem; a refusal is read out by the recorder's UIA notification (no live region: it would read twice). -->
-                                <TextBlock Text="{x:Bind Note, Mode=OneWay}" Visibility="{x:Bind HasNote, Mode=OneWay}" Style="{StaticResource FieldError}" />
-                                <!-- UX §5.7 H8: a number-pad key alone takes that digit from typing. -->
-                                <TextBlock Text="{x:Bind Tip, Mode=OneWay}" Visibility="{x:Bind HasTip, Mode=OneWay}" Margin="0,4,0,0"
-                                           TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <!-- M20 T20.6 (DESIGN §5): a row per schedule or event, a plain sentence on top, the pickers when opened. -->
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Triggers, Mode=OneWay}" IsTabStop="False" AutomationProperties.Name="Schedules and events"
-                              Visibility="{x:Bind local:InspectorPane.Any(ViewModel.Triggers.Count), Mode=OneWay}">
+                <!-- One row per shortcut, schedule and event (D-194). An empty list collapses, so it doesn't add a gap of its own. -->
+                <ItemsControl x:Name="StartRowsList" ItemsSource="{x:Bind ViewModel.StartRows, Mode=OneWay}" IsTabStop="False" AutomationProperties.Name="Starts when"
+                              Visibility="{x:Bind local:InspectorPane.Any(ViewModel.StartRows.Count), Mode=OneWay}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="8" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vmi:TriggerRowViewModel">
-                            <Expander IsExpanded="{x:Bind IsOpen, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                      AutomationProperties.Name="{x:Bind Sentence}" AutomationProperties.HelpText="{x:Bind Warning}">
-                                <Expander.Header>
-                                    <Grid ColumnSpacing="10" Padding="0,8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="2">
-                                            <TextBlock Text="{x:Bind Sentence}" TextWrapping="Wrap" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                            <TextBlock Text="{x:Bind Next}" Visibility="{x:Bind HasNext}" Style="{StaticResource SettingsCardDescription}" />
-                                            <Grid ColumnSpacing="4" Visibility="{x:Bind HasWarning}">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <FontIcon Glyph="&#xE7BA;" FontSize="12" Foreground="{ThemeResource SystemFillColorCautionBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
-                                                <TextBlock Grid.Column="1" Text="{x:Bind Warning}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-                                            </Grid>
-                                        </StackPanel>
-                                    </Grid>
-                                </Expander.Header>
-                                <StackPanel Spacing="12">
-                                    <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.KindNames}" SelectedIndex="{x:Bind KindIndex, Mode=TwoWay}"
-                                              HorizontalAlignment="Stretch" Header="Starts" AutomationProperties.Name="Starts" />
-
-                                    <StackPanel Spacing="8" Visibility="{x:Bind IsAt}">
-                                        <TimePicker Time="{x:Bind Time, Mode=TwoWay}" ClockIdentifier="24HourClock" Header="At" MinuteIncrement="1" />
-                                        <TextBlock Text="On" Style="{StaticResource CaptionTextBlockStyle}" />
-                                        <ItemsRepeater ItemsSource="{x:Bind DayToggles}" AutomationProperties.Name="Days">
-                                            <ItemsRepeater.Layout>
-                                                <UniformGridLayout MinItemWidth="52" MinRowSpacing="4" MinColumnSpacing="4" ItemsStretch="Fill" />
-                                            </ItemsRepeater.Layout>
-                                            <ItemsRepeater.ItemTemplate>
-                                                <DataTemplate x:DataType="vmi:DayToggleViewModel">
-                                                    <ToggleButton Content="{x:Bind Name}" IsChecked="{x:Bind IsOn, Mode=TwoWay}" Style="{StaticResource ChipToggleButton}"
-                                                                  HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Bind Name}" />
-                                                </DataTemplate>
-                                            </ItemsRepeater.ItemTemplate>
-                                        </ItemsRepeater>
-                                    </StackPanel>
-
-                                    <StackPanel Spacing="8" Visibility="{x:Bind IsEvery}">
-                                        <Grid ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <NumberBox Value="{x:Bind IntervalCount, Mode=TwoWay}" Minimum="1" Maximum="{x:Bind IntervalMax, Mode=OneWay}" SpinButtonPlacementMode="Compact"
-                                                       Header="Every" AutomationProperties.Name="Interval" />
-                                            <ComboBox Grid.Column="1" ItemsSource="{x:Bind vmi:TriggerRowViewModel.UnitNames}" SelectedIndex="{x:Bind IntervalUnitIndex, Mode=TwoWay}"
-                                                      HorizontalAlignment="Stretch" VerticalAlignment="Bottom" AutomationProperties.Name="Unit" />
-                                        </Grid>
-                                        <CheckBox Content="Only between two times" IsChecked="{x:Bind HasWindow, Mode=TwoWay}" />
-                                        <StackPanel Spacing="8" Visibility="{x:Bind HasWindow, Mode=OneWay}">
-                                            <TimePicker Time="{x:Bind From, Mode=TwoWay}" ClockIdentifier="24HourClock" Header="From" />
-                                            <TimePicker Time="{x:Bind To, Mode=TwoWay}" ClockIdentifier="24HourClock" Header="Until" />
-                                        </StackPanel>
-                                    </StackPanel>
-
-                                    <StackPanel Spacing="8" Visibility="{x:Bind IsOnce}">
-                                        <DatePicker Date="{x:Bind OnceDate, Mode=TwoWay}" Header="On" />
-                                        <TimePicker Time="{x:Bind Time, Mode=TwoWay}" ClockIdentifier="24HourClock" Header="At" />
-                                    </StackPanel>
-
-                                    <StackPanel Spacing="8" Visibility="{x:Bind IsEvent}">
-                                        <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.EventNames}" SelectedIndex="{x:Bind EventIndex, Mode=TwoWay}"
-                                                  HorizontalAlignment="Stretch" Header="When" AutomationProperties.Name="When" />
-                                        <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.ConnectionNames}" SelectedIndex="{x:Bind ConnectionIndex, Mode=TwoWay}"
-                                                  Visibility="{x:Bind IsNetwork}" HorizontalAlignment="Stretch" Header="Connection" AutomationProperties.Name="Connection" />
-                                        <TextBox Text="{x:Bind NetworkName, Mode=TwoWay}" Visibility="{x:Bind ShowNetworkName, Mode=OneWay}"
-                                                 Header="Wi-Fi network name" PlaceholderText="Any Wi-Fi network" AutomationProperties.Name="Wi-Fi network name" />
-                                        <TextBox Text="{x:Bind DeviceText, Mode=TwoWay}" Visibility="{x:Bind IsDeviceEvent}"
-                                                 Header="Device name contains" PlaceholderText="Any device" AutomationProperties.Name="Device name contains" />
-                                        <ComboBox ItemsSource="{x:Bind SoundDevices}" SelectedIndex="{x:Bind SoundDevice, Mode=TwoWay}"
-                                                  Visibility="{x:Bind IsSoundEvent}" HorizontalAlignment="Stretch" Header="Sound device" AutomationProperties.Name="Sound device" />
-                                        <TextBox Text="{x:Bind FolderText, Mode=TwoWay}" Visibility="{x:Bind IsFileEvent}"
-                                                 Header="Folder" PlaceholderText="C:\Users\you\Downloads" AutomationProperties.Name="Folder to watch" />
-                                        <TextBox Text="{x:Bind FilterText, Mode=TwoWay}" Visibility="{x:Bind IsFileEvent}"
-                                                 Header="File names" PlaceholderText="Any file, or like *.pdf" AutomationProperties.Name="File names" />
-                                        <TextBox Text="{x:Bind LogText, Mode=TwoWay}" Visibility="{x:Bind IsWindowsEvent}"
-                                                 Header="Windows log" PlaceholderText="System" AutomationProperties.Name="Windows log" />
-                                        <TextBox Text="{x:Bind SourceText, Mode=TwoWay}" Visibility="{x:Bind IsWindowsEvent}"
-                                                 Header="Source" PlaceholderText="Any source, or like Microsoft-Windows-Power-Troubleshooter" AutomationProperties.Name="Event source" />
-                                        <TextBox Text="{x:Bind EventIdText, Mode=TwoWay}" Visibility="{x:Bind IsWindowsEvent}"
-                                                 Header="Event ID" PlaceholderText="Any number" InputScope="Number" AutomationProperties.Name="Event ID" />
-                                        <TextBox Text="{x:Bind QueryText, Mode=TwoWay}" Visibility="{x:Bind IsWindowsEvent}"
-                                                 Header="Or a query (Event Viewer XML or Task Scheduler)" PlaceholderText="*[System[EventID=1]]"
-                                                 AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="Event query" />
-                                        <ComboBox ItemsSource="{x:Bind FlowNames}" SelectedIndex="{x:Bind FlowChoice, Mode=TwoWay}"
-                                                  Visibility="{x:Bind IsFlowEvent}" HorizontalAlignment="Stretch" Header="Which flow" AutomationProperties.Name="Which flow" />
-                                    </StackPanel>
-
-                                    <!-- Missed runs are chosen per schedule when it is created (D-107). -->
-                                    <StackPanel Spacing="8" Visibility="{x:Bind IsSchedule}">
-                                        <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.IfMissedNames}" SelectedIndex="{x:Bind IfMissedIndex, Mode=TwoWay}"
-                                                  HorizontalAlignment="Stretch" Header="If the PC was off or asleep at that time" AutomationProperties.Name="If the PC was off or asleep at that time" />
-                                        <NumberBox Value="{x:Bind GraceMinutes, Mode=TwoWay}" Minimum="0" Maximum="1440" SpinButtonPlacementMode="Compact"
-                                                   Header="Run it only if it is no more than this many minutes late" Visibility="{x:Bind ShowGrace, Mode=OneWay}"
-                                                   AutomationProperties.Name="Minutes late" />
-                                    </StackPanel>
-
-                                    <StackPanel Spacing="8">
-                                        <TextBlock Text="Only if" Style="{StaticResource BodyTextBlockStyle}" />
-                                        <ContentControl Content="{x:Bind Conditions}" ContentTemplate="{StaticResource ConditionsTemplate}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
-                                    </StackPanel>
-
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button Content="Test this trigger" Command="{x:Bind TestCommand}" AutomationProperties.Name="{x:Bind TestName}"
-                                                ToolTipService.ToolTip="Runs the saved flow now, the way this would start it" />
-                                        <Button Content="Remove" Command="{x:Bind RemoveCommand}" AutomationProperties.Name="{x:Bind RemoveName}" />
-                                    </StackPanel>
-                                    <TextBlock Text="{x:Bind TestResult, Mode=OneWay}" Visibility="{x:Bind HasTestResult, Mode=OneWay}" TextWrapping="Wrap"
-                                               Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                </StackPanel>
-                            </Expander>
+                        <DataTemplate x:DataType="vmi:PanelRowViewModel">
+                            <Button Style="{StaticResource PanelRowButton}" Click="OnOpenStart" Tag="{x:Bind}"
+                                    AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" AutomationProperties.HelpText="Opens a window">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentControl Content="{x:Bind}" ContentTemplate="{StaticResource PanelRowTemplate}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+                                    <FontIcon Grid.Column="1" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock Text="{x:Bind ViewModel.TriggerNotes, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasTriggerNotes, Mode=OneWay}"
                            TextWrapping="Wrap" Style="{StaticResource FieldError}" />
-                <!-- One menu for every way to start (D-172); filled in code from the one list of events in Core. -->
-                <DropDownButton Content="Add a way to start">
-                    <DropDownButton.Flyout>
-                        <MenuFlyout x:Name="StartsMenu" Placement="BottomEdgeAlignedLeft" Opening="OnStartsMenuOpening" />
-                    </DropDownButton.Flyout>
-                </DropDownButton>
+                <Button x:Name="AddStartButton" Click="OnOpenStart" AutomationProperties.Name="{x:Bind vmi:InspectorViewModel.AddStartText}" AutomationProperties.HelpText="Opens a window">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="14" />
+                        <TextBlock Text="{x:Bind vmi:InspectorViewModel.AddStartText}" />
+                    </StackPanel>
+                </Button>
               </StackPanel>
 
               <!-- Only run if (D-150, D-175): the flow's conditions, asked before it starts by itself. -->
