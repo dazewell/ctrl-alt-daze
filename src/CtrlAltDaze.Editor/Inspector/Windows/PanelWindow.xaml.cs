@@ -84,7 +84,7 @@ internal sealed partial class PanelWindow : UserControl
     }
 
     /// <summary>The flow behind it is gone.</summary>
-    public void Drop()
+    public void Abandon()
     {
         ViewModel.Cancel();
         _dialog.Hide();

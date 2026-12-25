@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using CtrlAltDaze.Core.Model;
 using CtrlAltDaze.Editor.ViewModels.Inspector;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -79,7 +78,7 @@ internal sealed partial class IfItFailsPage : UserControl, IPanelPage
         }
         if (tries.More)
             Add(GridLength.Auto, 0, new TextBlock { Text = "…", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-        StripEnd.Text = $"{Duration.Format(tries.Total)} · {ViewModel.TriesEnd}";
+        StripEnd.Text = $"{Core.Model.Duration.Format(tries.Total)} · {ViewModel.TriesEnd}";
 
         void Add(GridLength width, double least, FrameworkElement piece)
         {

@@ -71,7 +71,7 @@ public sealed partial class InspectorPane : UserControl
         get => _viewModel;
         set
         {
-            _window?.Drop(); // its flow was closed underneath
+            _window?.Abandon(); // its flow was closed underneath
             _viewModel?.PreviewPolicy(null);
             if (_viewModel is not null)
             {
