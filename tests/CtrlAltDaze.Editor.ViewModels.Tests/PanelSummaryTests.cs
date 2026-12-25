@@ -59,7 +59,7 @@ public sealed class PanelSummaryTests : IDisposable
 
     [Theory]
     [InlineData("plain", "Stop the flow", true)]
-    [InlineData("set", "Up to 4 tries, then count it as done · one try up to 5 seconds", false)]
+    [InlineData("set", "Up to 4 tries, then count it as done · 5s per try", false)]
     [InlineData("note", "Up to 2 tries, then stop the flow", false)] // from the type's default
     [InlineData("long", "Stop the flow", true)] // a Wait lasts as long as it says
     [InlineData("both", "Stop the flow", true)]

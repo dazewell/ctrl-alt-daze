@@ -56,7 +56,7 @@ public sealed partial class InspectorViewModel
         return parts.Count == 0 ? "Always" : Upper(string.Join(" and ", parts));
     }
 
-    /// <summary>"Stop the flow", "Keep trying for 2 minutes, then stop the flow", "Stop the flow · one try up to 5 seconds".</summary>
+    /// <summary>"Stop the flow", "Keep trying for 2 minutes, then stop the flow", "Stop the flow · 5s per try".</summary>
     private string DescribeFail(StepSettings? settings)
     {
         var action = FailAction();
@@ -66,7 +66,7 @@ public sealed partial class InspectorViewModel
             { RetryCount: > 0 } => $"Up to {settings.RetryCount + 1} tries, then {action}",
             _ => Upper(action),
         };
-        return SaysTimeout(settings) ? $"{text} · one try up to {RunWords.InFull(settings!.Timeout)}" : text;
+        return SaysTimeout(settings) ? $"{text} · {Duration.Format(settings!.Timeout)} per try" : text;
     }
 
     /// <summary>The limit of one try is worth a mention when it isn't the step type's built-in one.</summary>
