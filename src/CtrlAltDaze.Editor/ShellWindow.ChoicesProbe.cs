@@ -106,14 +106,26 @@ public sealed partial class ShellWindow
                     if (ending is not ("nochange" or "stoponly"))
                         Switch("KeepTryingSwitch").IsOn = true;
                     await Settle();
-                    if (ending == "done")
+                    if (ending.StartsWith("done", StringComparison.Ordinal))
                         await Click(InspectorPaneControl.OpenWindow, "DoneButton");
                     else
                         await InspectorPaneControl.KeepWindowAsync();
                 }
                 if (ending is "settle" or "settleboth")
                     await Settle();
-                if (ending != "nodiscard")
+                if (ending is "donepane" or "doneall")
+                {
+                    foreach (var p in Under<Panel>(ending == "donepane" ? InspectorPaneControl : Content))
+                        p.ChildrenTransitions = null;
+                }
+                if (ending == "donecollapse")
+                {
+                    Content.Visibility = Visibility.Collapsed;
+                    Content.UpdateLayout();
+                }
+                if (ending == "donenocanvas")
+                    FlowCanvasControl.Visibility = Visibility.Collapsed;
+                if (ending is not ("nodiscard" or "donenodiscard"))
                     ViewModel.Editor!.Discard();
                 if (ending is "discardsettle" or "settleboth")
                     await Settle();
