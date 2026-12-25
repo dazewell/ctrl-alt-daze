@@ -7,8 +7,9 @@ namespace CtrlAltDaze.Editor.Inspector; // not ".Windows": that name would hide 
 /// <summary>
 /// One row of a table. A child with a <c>Share</c> gets that part of what the others leave; a hidden one takes no place, so
 /// rows and their header line up whichever columns show.
+/// Public because XAML finds no setter for an attached property of an internal class, and the page then fails to load (X-026).
 /// </summary>
-internal sealed partial class RowPanel : Panel
+public sealed partial class RowPanel : Panel
 {
     public static readonly DependencyProperty ShareProperty =
         DependencyProperty.RegisterAttached("Share", typeof(double), typeof(RowPanel), new PropertyMetadata(0d));

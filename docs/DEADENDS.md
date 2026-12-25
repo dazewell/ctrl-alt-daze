@@ -188,3 +188,8 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 ## X-025 · 2026-12-25 · Enter in a box of a panel window crashed the editor (0xC000027B, 80070057 in Microsoft.UI.Xaml.dll)
 - `FocusManager.FindNextElement(Next)` with a control inside the `ContentDialog` as `SearchRoot`, in place of `XamlRoot.Content`: crashed 2 of 2 by hand on ZenBoo. The app's root would look behind the dialog.
 - Fix: in a window, Enter takes the text through the page's `Commit` and the focus stays (`InspectorPane.TakeTyped`); `editor-choices.ps1` calls it.
+
+## X-026 · 2026-12-25 · An attached property of an `internal` class: builds, then crashes at load
+- `local:RowPanel.Share="3"` with an internal `RowPanel`: the generated type info has no setter for it, `LoadComponent` throws "Failed to assign to property". In a dispatcher callback that ends the process (0xC000027B in CoreMessagingXP.dll)
+  with no `UnhandledException`. Fix: a public class, like `Motion` and `WheelGuard`; plain properties of internal controls are fine.
+- Look at the `thrown:` lines `editor-choices.ps1` prints after such a crash before guessing.
