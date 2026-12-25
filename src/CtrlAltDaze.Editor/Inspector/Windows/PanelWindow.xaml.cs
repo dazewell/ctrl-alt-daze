@@ -73,6 +73,9 @@ internal sealed partial class PanelWindow : UserControl
         }
     }
 
+    /// <summary>Enter in a box: its text counts, and the window stays.</summary>
+    public void TakeTyped() => _page.Commit();
+
     /// <summary>The app is closing or the flow is being left: what is typed and set so far stays in the flow.</summary>
     public void Keep()
     {
