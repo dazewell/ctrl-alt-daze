@@ -77,9 +77,10 @@ public static class FlowOften
             if (!FlowEach.IsOn(back))
                 return InspectorViewModel.PassItem(back, config);
             // The inputs may have changed since, and so may the flow: only what the item was in, is free and is still asked for gets it again.
-            var had = WithItem(back, before);
-            var kept = InspectorViewModel.KeepPassedInputs(had, before, config);
-            return ReferenceEquals(kept, had) ? had : InspectorViewModel.PassItem(kept, config);
+            var there = before with { With = new([.. back.With.Where(e => e.Key != FlowInputs.Param), .. before.With.Where(e => e.Key == FlowInputs.Param)]) };
+            var kept = InspectorViewModel.KeepPassedInputs(there, before, config);
+            var again = WithItem(back, kept);
+            return ReferenceEquals(kept, there) ? again : InspectorViewModel.PassItem(again, config);
         }
         var known = SettingsOf(to).Select(name => (Name: name, Value: new[] { step }.Concat(left.Values).Select(s => s.With.TryGetValue(name, out var v) ? v : null).FirstOrDefault(v => v is not null)))
             .Where(s => s.Value is not null).Select(s => KeyValuePair.Create(s.Name, s.Value!));

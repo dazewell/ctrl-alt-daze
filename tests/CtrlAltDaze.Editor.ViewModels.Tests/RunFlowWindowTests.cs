@@ -285,6 +285,27 @@ public sealed class RunFlowWindowTests : IDisposable
     }
 
     [Fact]
+    public void ComingBackKeepsWhatAnotherFlowWasGivenUnderTheSameName()
+    {
+        _session.Update(c => c with
+        {
+            Flows = [.. c.Flows, new Flow("other", "Other", [new StepNode("x", "notify") { With = new([new("text", (ParamValue)"x")]) }])
+            {
+                Inputs = new([KeyValuePair.Create("program", new FlowInput(LibraryKind.Audio, "Program", "sony"))]), // a text in "one"
+            }],
+        });
+        Open("each");
+        _inspector.ChooseOften(OftenKind.Once);
+        Field("flow").Device = Field("flow").Devices.Single(d => d.Key == "other");
+        var program = Field("inputs").CallInputs.Single(c => c.Name == "program");
+        program.Device = program.Devices.Single(d => d.Key == "technics");
+
+        _inspector.ChooseOften(OftenKind.Each);
+
+        Assert.Equal("technics", Passed("each", "program"));
+    }
+
+    [Fact]
     public void OpenThatFlowKeepsTheEditsAndClosesTheWindowFirst()
     {
         string? opened = null;
