@@ -64,8 +64,12 @@ internal sealed partial class RunFlowPage : UserControl, IPanelPage
         _ => OnceChoice,
     };
 
-    private void OnChosen(object sender, RoutedEventArgs e) => ViewModel.ChooseOften(
-        ReferenceEquals(sender, EachChoice) ? OftenKind.Each : ReferenceEquals(sender, RepeatChoice) ? OftenKind.Repeat : ReferenceEquals(sender, LaterChoice) ? OftenKind.Later : OftenKind.Once);
+    // As in OnOpenThatFlow: the text of the box that lost the focus belongs to the choice before.
+    private void OnChosen(object sender, RoutedEventArgs e)
+    {
+        var kind = ReferenceEquals(sender, EachChoice) ? OftenKind.Each : ReferenceEquals(sender, RepeatChoice) ? OftenKind.Repeat : ReferenceEquals(sender, LaterChoice) ? OftenKind.Later : OftenKind.Once;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => ViewModel.ChooseOften(kind));
+    }
 
     private void FocusFirst(bool atNeeds)
     {

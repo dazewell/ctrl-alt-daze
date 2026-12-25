@@ -225,6 +225,62 @@ public sealed class RunFlowWindowTests : IDisposable
     }
 
     [Fact]
+    public void ATimeThatCantBeReadTurnsDoneOff()
+    {
+        var window = Open("later");
+        Field("after").Text = "nonsense";
+        Assert.True(Field("after").HasError);
+        Assert.False(window.CanFinish);
+
+        Field("after").Text = "3h";
+
+        Assert.True(window.CanFinish);
+    }
+
+    [Fact]
+    public void ALaterThatWaitsSaysWhatToTurnOffAndCanStayAsItWas()
+    {
+        _canvas.Select("later");
+        Field("wait").IsOn = true;
+
+        var window = Open("later");
+
+        Assert.Equal((OftenKind.Later, true), (_inspector.Often, window.CanFinish));
+        Assert.StartsWith("Turn “Wait for it to finish” off", window.SentenceNote, StringComparison.Ordinal);
+        Field("wait").IsOn = false;
+        Assert.StartsWith("This flow doesn't wait for it.", window.SentenceNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ClosingTheAppWithAChoiceHalfMadeKeepsTheOneBefore()
+    {
+        var before = _canvas.Flow;
+        var window = Open("later");
+        _inspector.ChooseOften(OftenKind.Each); // no list yet
+
+        window.Keep();
+
+        Assert.Equal(before, _canvas.Flow);
+        window = Open("later");
+        _inspector.ChooseOften(OftenKind.Repeat);
+        window.Keep();
+        Assert.Equal("3", With("later", "repeat"));
+    }
+
+    [Fact]
+    public void ComingBackAfterAnotherFlowWasPickedPassesNothingItDoesntTake()
+    {
+        Open("each");
+        _inspector.ChooseOften(OftenKind.Once);
+        Field("flow").Device = Field("flow").Devices.Single(d => d.Key == "night");
+
+        _inspector.ChooseOften(OftenKind.Each);
+
+        Assert.True(FlowEach.IsOn(Step("each")));
+        Assert.Empty(FlowInputs.Given(Step("each")));
+    }
+
+    [Fact]
     public void OpenThatFlowKeepsTheEditsAndClosesTheWindowFirst()
     {
         string? opened = null;

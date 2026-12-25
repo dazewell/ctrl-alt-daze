@@ -74,8 +74,12 @@ public static class FlowOften
         if (left.TryGetValue(to, out var before))
         {
             var back = step with { With = new([.. others, .. before.With.Where(e => Settings.Contains(e.Key))]) };
-            // The inputs may have changed since: only what the item was in, and is free, gets it again.
-            return FlowEach.IsOn(back) ? WithItem(back, before) : InspectorViewModel.PassItem(back, config);
+            if (!FlowEach.IsOn(back))
+                return InspectorViewModel.PassItem(back, config);
+            // The inputs may have changed since, and so may the flow: only what the item was in, is free and is still asked for gets it again.
+            var had = WithItem(back, before);
+            var kept = InspectorViewModel.KeepPassedInputs(had, before, config);
+            return ReferenceEquals(kept, had) ? had : InspectorViewModel.PassItem(kept, config);
         }
         var known = SettingsOf(to).Select(name => (Name: name, Value: new[] { step }.Concat(left.Values).Select(s => s.With.TryGetValue(name, out var v) ? v : null).FirstOrDefault(v => v is not null)))
             .Where(s => s.Value is not null).Select(s => KeyValuePair.Create(s.Name, s.Value!));

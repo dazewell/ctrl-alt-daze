@@ -11,7 +11,9 @@ namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 public sealed partial class InspectorViewModel
 {
     private readonly Dictionary<OftenKind, StepNode> _oftenLeft = []; // the step as each choice was left, until the window closes
+    private readonly HashSet<string> _oftenErrors = []; // what was wrong already when the window opened
     private bool _runFlowShown; // the open window is this one
+    private OftenKind _oftenReady; // the last choice that had what it needs
 
     public PanelRowViewModel OftenRow { get; } = new("\uE895", "How often");
 
@@ -55,17 +57,32 @@ public sealed partial class InspectorViewModel
         _runFlowShown = true;
         _libraryNote = "";
         Often = FlowOften.Of(step);
-        Window = new(_canvas, Glyph, ProviderCatalog.Find(step.Step)!.Title, NameOf(step.Id), () => true, () => false, _ =>
+        Window = new(_canvas, Glyph, ProviderCatalog.Find(step.Step)!.Title, NameOf(step.Id), CanReadOften, () => false, _ =>
         {
             Window = null;
             _runFlowShown = false;
             _oftenLeft.Clear();
             OftenFields.Clear();
             OftenOthers.Clear();
-        });
+            _oftenErrors.Clear();
+        })
+        {
+            // "For each item" without a list is no choice yet: saved like that, the flow would run once and what was set would be gone.
+            Keeping = () =>
+            {
+                if (Window is { IsReady: false })
+                    ChooseOften(_oftenReady);
+            },
+        };
+        _oftenErrors.UnionWith(OftenErrors());
         LoadRunFlow(step);
         return Window;
     }
+
+    /// <summary>Nothing typed here is refused; what the file had wrong before doesn't keep Done off.</summary>
+    private bool CanReadOften() => OftenErrors().All(_oftenErrors.Contains);
+
+    private IEnumerable<string> OftenErrors() => Fields.Where(f => f.HasError && FlowOften.Settings.Contains(f.Name)).Select(f => $"{f.Name}: {f.Error}");
 
     /// <summary>Another choice: its settings come back as they were left, those of the others go. Choosing back takes all of it back.</summary>
     public void ChooseOften(OftenKind kind)
@@ -115,12 +132,16 @@ public sealed partial class InspectorViewModel
         HasOftenOthers = OftenOthers.Count > 0;
         var ready = Often == OftenKind.Once || set.Contains(Often);
         window.IsReady = ready;
+        if (ready)
+            _oftenReady = Often;
         var (sentence, note) = ready ? SayOften(step, Often) : Often switch
         {
             OftenKind.Each => ("Doesn't know what to run it for yet.", "Write the list, one item per line, or use a value that has one."),
             OftenKind.Repeat => ("Doesn't repeat yet.", "Give a number of times over 1, or choose Once."),
             _ => ("Doesn't know when to start yet.", "Give a time, like 30m or 2 hours, or choose Once."),
         };
+        if (ready && FlowOften.WaitIsWrong(step, Often))
+            note = Often == OftenKind.Later ? "Turn “Wait for it to finish” off: this flow can't wait for one that starts later." : "Turn “Wait for it to finish” on: the next one starts when the one before has ended.";
         window.Say(sentence, Join(ready && warning.Length > 0 ? warning : note, _libraryNote));
     }
 
