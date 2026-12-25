@@ -719,6 +719,10 @@ public sealed partial class InspectorPane : UserControl
             return;
         window.Keep();
         await Task.WhenAny(_windowShown, Task.Delay(TimeSpan.FromSeconds(1)));
+        // This runs inside the dialog's own closing: the caller may close the app's window, which there ends the process (0xC000027B).
+        var settled = new TaskCompletionSource();
+        if (DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => settled.TrySetResult()))
+            await settled.Task;
     }
 
     public bool HasWindow => _window is not null;
