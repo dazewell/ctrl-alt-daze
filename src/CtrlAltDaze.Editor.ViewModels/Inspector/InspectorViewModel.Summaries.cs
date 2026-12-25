@@ -9,7 +9,7 @@ using CtrlAltDaze.Editor.ViewModels.Runs;
 namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 
 /// <summary>
-/// The settings most steps and flows leave alone, in words: a named row each on a step (D-194), one line on a flow (D-172).
+/// The settings most steps and flows leave alone, in words: a named row each (D-194).
 /// Nothing is hidden silently: whatever is set reads on the row.
 /// </summary>
 public sealed partial class InspectorViewModel
@@ -25,16 +25,13 @@ public sealed partial class InspectorViewModel
     /// <summary>A list of conditions with nothing in it.</summary>
     private const string AlwaysWord = "Always";
 
-    /// <summary>"Ignored while it runs · shows the pop-up · 2 inputs".</summary>
-    [ObservableProperty]
-    public partial string FlowMoreText { get; private set; } = "";
-
-    [ObservableProperty]
-    public partial bool FlowMoreOpen { get; set; }
+    /// <summary>The flow's single settings: desktop shortcut, already running, pop-up. Opens in place.</summary>
+    public PanelRowViewModel OptionsRow { get; } = new("\uE713", "Other options");
 
     private void LoadSummaries()
     {
-        FlowMoreText = Flow is { } flow ? Describe(flow) : "";
+        if (Flow is { } flow && Mode == InspectorMode.Flow)
+            OptionsRow.Show(Describe(flow), flow is { WhenRunning: WhenRunning.Ignore, Popup: true });
         if (Flow is { } own && Mode == InspectorMode.Flow)
             FlowOnlyIfRow.Show(own.OnlyIf.Count == 0 ? AlwaysWord : Upper(ConditionsText(own.OnlyIf)) + (own.OnlyIfByHand ? " · also when you start it yourself" : ""),
                 own.OnlyIf.Count == 0, ProblemsFrom($"flows.{FlowId}.", "onlyIf"), warning: FlowConditions.Warning);
@@ -109,22 +106,10 @@ public sealed partial class InspectorViewModel
 
     private static string Upper(string text) => text.Length == 0 ? text : char.ToUpper(text[0], System.Globalization.CultureInfo.CurrentCulture) + text[1..];
 
-    private static string Describe(Flow flow)
+    private static string Describe(Flow flow) => (flow.WhenRunning switch
     {
-        List<string> parts =
-        [
-            flow.WhenRunning switch
-            {
-                WhenRunning.Queue => "If it's already running: run it after",
-                WhenRunning.Restart => "If it's already running: start over",
-                _ => "If it's already running: ignore it",
-            },
-            flow.Popup ? "shows the pop-up" : "no pop-up",
-        ];
-        if (flow.Inputs.Count > 0)
-            parts.Add(flow.Inputs.Count == 1 ? "1 input" : $"{flow.Inputs.Count} inputs");
-        if (flow.Outputs.Count > 0)
-            parts.Add(flow.Outputs.Count == 1 ? "gives back 1 value" : $"gives back {flow.Outputs.Count} values");
-        return string.Join(" · ", parts);
-    }
+        WhenRunning.Queue => "If it's already running: run it after",
+        WhenRunning.Restart => "If it's already running: start over",
+        _ => "If it's already running: ignore it",
+    }) + (flow.Popup ? " · shows the pop-up" : " · no pop-up");
 }

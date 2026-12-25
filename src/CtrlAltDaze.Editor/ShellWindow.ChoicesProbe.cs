@@ -103,11 +103,11 @@ public sealed partial class ShellWindow
 
             ViewModel.Editor!.ClearSelection();
             await Settle();
-            panel.FlowMoreOpen = true;
+            panel.OptionsRow.IsOpen = true;
             await Settle();
-            Check("flow, More opened after", running, 2);
+            Check("flow, Other options opened after", running, 2);
             panel = await Open("other");
-            panel.FlowMoreOpen = true;
+            panel.OptionsRow.IsOpen = true;
             await Settle();
             Check("another flow", running, 1);
             await Pick("only");
@@ -205,6 +205,75 @@ public sealed partial class ShellWindow
             ViewModel.Editor!.Undo();
             await Settle();
             Say("two Undos: as it was", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+
+            // The table of answers (D-197), in its three windows: what is typed counts on Done, a move is one Undo, Cancel takes all back.
+            TextBox Box(string name, int at = 0) => Under<TextBox>(InspectorPaneControl.OpenWindow!).Where(b => b.Name == name && InView(b)).ElementAt(at);
+            string Words(string name) => string.Join(", ", Under<TextBox>(InspectorPaneControl.OpenWindow!).Where(b => b.Name == name && InView(b)).Select(b => b.Text));
+            async Task Type(TextBox box, string text)
+            {
+                box.Focus(FocusState.Programmatic);
+                box.Text = text;
+                var typed = InspectorPaneControl.TakeTyped();
+                await Settle();
+                Say($"Enter took [{text}]", typed && InspectorPaneControl.HasWindow);
+            }
+            panel = await Open("asks");
+            before = ViewModel.Editor!.Flow;
+            await Pick("ask");
+            await Click(InspectorPaneControl, "AnswersRowButton");
+            Say($"the answers: [{Words("WordsBox")}] give [{Words("GivesBox")}]", Words("WordsBox") == "1 hour, 2 hours, Not today" && Words("GivesBox") == "1h, 2h, ");
+            var runs = Under<DropDownButton>(InspectorPaneControl.OpenWindow!).Count(b => b.Name == "RunsButton" && InView(b));
+            Say($"{runs} of them say what they run", runs == 3);
+            await Type(Box("WordsBox", 1), "Two hours");
+            panel.Answers.Move(panel.Answers.Rows[2], -2);
+            await Settle();
+            Say($"moved: [{Words("WordsBox")}]", Words("WordsBox") == "Not today, 1 hour, Two hours");
+            await Click(InspectorPaneControl.OpenWindow, "CancelButton");
+            Say("Cancel took the answers back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+            await Click(InspectorPaneControl, "AnswersRowButton");
+            await Click(InspectorPaneControl.OpenWindow, "AddAnswerButton");
+            var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot) as TextBox;
+            Say($"a new answer has the focus: [{focused?.Name}] [{Words("WordsBox")}]", focused == Box("WordsBox", 3));
+            await Click(InspectorPaneControl.OpenWindow, "DoneButton");
+            Say($"Done kept it: [{panel.AnswersRow.Value}]", panel.Answers.Rows.Count == 4 && !InspectorPaneControl.HasWindow);
+            ViewModel.Editor!.Undo();
+            await Settle();
+            Say("one Undo took it back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+
+            ViewModel.Editor!.ClearSelection();
+            await Settle();
+            await Click(InspectorPaneControl, "InputsRowButton");
+            Say($"an input's settings: [{Words("NameBox")}] [{Words("WordsBox")}] [{Boxes()}]", Words("NameBox") == "How long" && Words("WordsBox") == "1 hour, 2 hours" && Boxes().Contains("=0", StringComparison.Ordinal));
+            await Type(Box("NameBox"), "For how long");
+            await Click(InspectorPaneControl.OpenWindow, "AddInputButton");
+            Say($"a second input is the one shown: [{Words("NameBox")}]", panel.Inputs.Count == 2 && panel.SelectedInput == panel.Inputs[1] && Words("NameBox") == panel.Inputs[1].Label);
+            await Click(InspectorPaneControl.OpenWindow, "CancelButton");
+            Say("Cancel took the inputs back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+            await Click(InspectorPaneControl, "InputsRowButton");
+            Box("GivesBox", 1).Focus(FocusState.Programmatic);
+            Box("GivesBox", 1).Text = "3h";
+            await InspectorPaneControl.KeepWindowAsync();
+            await Settle();
+            Say("what was typed last is kept", ViewModel.Editor!.Flow?.Inputs["long"].Choices is [_, var second] && second.EndsWith("3h", StringComparison.Ordinal));
+            ViewModel.Editor!.Undo();
+            await Settle();
+            Say("one Undo took the input back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+
+            await Click(InspectorPaneControl, "OutputsRowButton");
+            Say($"the values: [{Words("OutputNameBox")}] = [{Words("GivesBox")}]", Words("OutputNameBox") == "picked" && Words("GivesBox") == "{ask.answer}");
+            await Type(Box("OutputNameBox"), "chosen");
+            await Click(InspectorPaneControl.OpenWindow, "CancelButton");
+            Say("Cancel took the name back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+            await Click(InspectorPaneControl, "OutputsRowButton");
+            await Click(InspectorPaneControl.OpenWindow, "AddOutputButton");
+            await Click(InspectorPaneControl.OpenWindow, "DoneButton");
+            Say($"Done kept a second value: [{panel.OutputsRow.Value}]", ViewModel.Editor!.Flow?.Outputs.Count == 2);
+            ViewModel.Editor!.Undo();
+            await Settle();
+            Say("one Undo took the value back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+
+            panel = await Open("choices");
+            before = ViewModel.Editor!.Flow;
             await Pick("stop");
 
             async Task Change()

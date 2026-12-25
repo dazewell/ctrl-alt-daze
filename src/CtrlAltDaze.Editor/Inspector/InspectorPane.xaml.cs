@@ -36,17 +36,11 @@ public sealed partial class InspectorPane : UserControl
             if (_viewModel is not null)
             {
                 _viewModel.PropertyChanged -= OnViewModelChanged;
-                _viewModel.InputAdded -= OnInputAdded;
-                _viewModel.OutputAdded -= OnOutputAdded;
-                _viewModel.AnswerAdded -= OnAnswerAdded;
             }
             _viewModel = value;
             if (value is not null)
             {
                 value.PropertyChanged += OnViewModelChanged;
-                value.InputAdded += OnInputAdded;
-                value.OutputAdded += OnOutputAdded;
-                value.AnswerAdded += OnAnswerAdded;
             }
             GlyphGrid.ItemsSource = value?.GlyphOptions;
             Bindings.Update();
@@ -58,50 +52,6 @@ public sealed partial class InspectorPane : UserControl
     {
         if (e.PropertyName is nameof(InspectorViewModel.NodeId) or nameof(InspectorViewModel.Mode))
             Motion.Swap(Scroller);
-    }
-
-    /// <summary>"Add an input" (F-009): the new row is scrolled into view and its name box focused, so typing starts at once.</summary>
-    private void OnInputAdded(string name)
-    {
-        // The row's container is made after the collection change: look once the layout has caught up.
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-        {
-            var index = _viewModel?.Inputs.ToList().FindIndex(i => i.Name == name) ?? -1;
-            if (index < 0 || InputsList.ContainerFromIndex(index) is not FrameworkElement row)
-                return;
-            row.UpdateLayout();
-            row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
-            if (FindName(row, "Input name") is TextBox box && box.Focus(FocusState.Programmatic))
-                box.SelectAll();
-        });
-    }
-
-    /// <summary>"Add a value" (T23.7): as "Add an input", the new row's name box gets the focus.</summary>
-    private void OnOutputAdded(string name)
-    {
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-        {
-            var index = _viewModel?.Outputs.ToList().FindIndex(o => o.Name == name) ?? -1;
-            if (index < 0 || OutputsList.ContainerFromIndex(index) is not FrameworkElement row)
-                return;
-            row.UpdateLayout();
-            row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
-            if (FindName(row, $"Name of the value {name}") is TextBox box && box.Focus(FocusState.Programmatic))
-                box.SelectAll();
-        });
-    }
-
-    private static DependencyObject? FindName(DependencyObject parent, string automationName)
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is TextBox && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(child) == automationName)
-                return child;
-            if (FindName(child, automationName) is { } found)
-                return found;
-        }
-        return null;
     }
 
     /// <summary>
@@ -158,13 +108,6 @@ public sealed partial class InspectorPane : UserControl
                 return found;
         }
         return null;
-    }
-
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "XAML wires it on the instance")]
-    private void OnBindDevices(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is FlowInputViewModel input)
-            input.OpenBoundDevices();
     }
 
     public static Visibility Not(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
@@ -483,21 +426,6 @@ public sealed partial class InspectorPane : UserControl
         return null;
     }
 
-    /// <summary>A flow's value (T23.7): the same list, with every step's values, since all have run when it is filled.</summary>
-    private void OnOutputValuesOpening(object? sender, object e)
-    {
-        if (sender is not MenuFlyout { Target: Button { Tag: FlowOutputViewModel output, Parent: Grid { Children: [TextBox box, ..] } } } menu)
-            return;
-        if (box.Text != output.Text)
-            output.Text = box.Text;
-        FillValueMenu(menu, output.ValueGroups, row =>
-        {
-            var caret = output.InsertValue(row, box.SelectionStart, box.SelectionLength);
-            box.Focus(FocusState.Programmatic);
-            box.Select(Math.Min(caret, box.Text.Length), 0);
-        });
-    }
-
     /// <summary>A text input of Run flow: the values this step may use, and the item of its For each (D-180).</summary>
     private void OnCallInputValuesOpening(object? sender, object e)
     {
@@ -513,7 +441,7 @@ public sealed partial class InspectorPane : UserControl
         });
     }
 
-    private static void FillValueMenu(MenuFlyout menu, IReadOnlyList<ValueGroup> groups, Action<ValueChoice> pick)
+    internal static void FillValueMenu(MenuFlyout menu, IReadOnlyList<ValueGroup> groups, Action<ValueChoice> pick)
     {
         menu.Items.Clear();
         foreach (var group in groups)
@@ -624,24 +552,11 @@ public sealed partial class InspectorPane : UserControl
             _ = _viewModel?.RefreshDevicesAsync(kind);
     }
 
-    /// <summary>An input's default or a call's input picker: what's on this PC now (UX §5.4).</summary>
+    /// <summary>A call's input picker: what's on this PC now (UX §5.4).</summary>
     private void OnPickerOpened(object? sender, object e)
     {
         if ((sender as FrameworkElement)?.Tag is DevicePickerViewModel picker)
             _ = _viewModel?.RefreshDevicesAsync(picker.Kind);
-    }
-
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "XAML wires it on the instance")]
-    private void OnRemoveInput(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is FlowInputViewModel input)
-            input.Remove();
-    }
-
-    private void OnRemoveOutput(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is FlowOutputViewModel output)
-            output.Remove();
     }
 
     private void OnPolicyHover(object sender, RoutedEventArgs e) => _viewModel?.PreviewPolicy(_viewModel.PolicyIndex);
@@ -673,6 +588,19 @@ public sealed partial class InspectorPane : UserControl
         if (_window is null && sender is Button button && _viewModel is { } vm && vm.OpenStart(button.Tag as PanelRowViewModel) is { } window)
             _windowShown = ShowWindowAsync(new PanelWindow(window, new StartPage(vm, vm.Start!, (DataTemplate)Resources["ParamFieldTemplate"]), XamlRoot), button);
     });
+
+    private void OnOpenAnswers(object sender, RoutedEventArgs e) => OpenLater(vm => vm.OpenAnswers(), vm => new AnswersPage(vm), AnswersRowButton);
+
+    private void OnOpenInputs(object sender, RoutedEventArgs e) => OpenLater(vm => vm.OpenInputs(), vm => new InputsPage(vm, (DataTemplate)Resources["DeviceTemplate"]), InputsRowButton);
+
+    private void OnOpenOutputs(object sender, RoutedEventArgs e) => OpenLater(vm => vm.OpenOutputs(), vm => new OutputsPage(vm), OutputsRowButton);
+
+    private void OpenLater(Func<InspectorViewModel, PanelWindowViewModel?> open, Func<InspectorViewModel, IPanelPage> page, Control row) =>
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (_window is null && _viewModel is { } vm && open(vm) is { } window)
+                _windowShown = ShowWindowAsync(new PanelWindow(window, page(vm), XamlRoot), row);
+        });
 
     private async Task ShowWindowAsync(PanelWindow window, Control row)
     {
@@ -729,13 +657,6 @@ public sealed partial class InspectorPane : UserControl
 
     public static double DimRow(BulkRowView view) => view.IsDim ? 0.6 : 1;
 
-    /// <summary>"When the answer is …, run…" (D-173): the same menu as "Run something else instead".</summary>
-    private void OnAnswerMenuOpening(object? sender, object e)
-    {
-        if (_viewModel is { } vm && sender is MenuFlyout { Target: Button { Tag: AnswerRowViewModel row } } menu)
-            FillRunMenu(menu, step => vm.AddAnswerStep(row, step), vm.AnswerTargets(row), target => vm.LinkAnswer(row, target));
-    }
-
     /// <summary>A new step by search, or a step already in the flow (built when it opens).</summary>
     internal static void FillRunMenu(MenuFlyout menu, Action<string> addNew, IReadOnlyList<FallbackTarget> targets, Action<string> link)
     {
@@ -761,35 +682,6 @@ public sealed partial class InspectorPane : UserControl
             menu.Items.Add(menuItem);
         }
     }
-
-    private void OnAnswerValuesOpening(object? sender, object e)
-    {
-        if (_viewModel is { AnswersField: { } field } vm)
-            FillValueMenu(AnswerValuesMenu, field.ValueGroups, vm.AddAnswersFrom);
-    }
-
-    private void OnRemoveAnswer(object sender, RoutedEventArgs e) => WithAnswer(sender, row => _viewModel?.RemoveAnswer(row));
-
-    private void OnMoveAnswerUp(object sender, RoutedEventArgs e) => WithAnswer(sender, row => _viewModel?.MoveAnswer(row, -1));
-
-    private void OnMoveAnswerDown(object sender, RoutedEventArgs e) => WithAnswer(sender, row => _viewModel?.MoveAnswer(row, 1));
-
-    private static void WithAnswer(object sender, Action<AnswerRowViewModel> act)
-    {
-        if (sender is FrameworkElement { Tag: AnswerRowViewModel row })
-            act(row);
-    }
-
-    /// <summary>"Add an answer": its box gets the focus with the text selected, so typing replaces it.</summary>
-    private void OnAnswerAdded(int index) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-    {
-        if (AnswersList.ContainerFromIndex(index) is not FrameworkElement row)
-            return;
-        row.UpdateLayout();
-        row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
-        if (FindName(row, $"Answer {index + 1}") is TextBox box && box.Focus(FocusState.Programmatic))
-            box.SelectAll();
-    });
 
     private void OnGlyphClick(object sender, ItemClickEventArgs e)
     {

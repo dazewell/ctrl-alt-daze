@@ -81,12 +81,15 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
 
     internal static readonly LibraryKind[] Kinds = [LibraryKind.Audio, LibraryKind.Bluetooth, LibraryKind.Bound, LibraryKind.Android, LibraryKind.Display];
 
+    private const string TextGlyph = "\uE8D2";
+
     private readonly InspectorViewModel _owner;
 
     internal FlowInputViewModel(InspectorViewModel owner, string name)
     {
         _owner = owner;
         Name = name;
+        Answers = new(showsRuns: false, row => _owner.EditInputAnswer(Name, row), places => _owner.ArrangeInputAnswers(Name, places), text => _owner.AddInputAnswer(Name, text));
     }
 
     /// <summary>The key steps use as <c>$name</c>.</summary>
@@ -96,11 +99,11 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
 
     /// <summary>"Output": what the editor and messages call it; commits on leaving the box.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(AutomationName), nameof(RemoveName), nameof(DefaultName), nameof(AskName), nameof(ChoicesName))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(AutomationName), nameof(RemoveName), nameof(DefaultName), nameof(DefaultTextName), nameof(AskName))]
     public partial string Label { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsText), nameof(IsDevice), nameof(ShowsChoices))]
+    [NotifyPropertyChangedFor(nameof(IsText), nameof(IsDevice), nameof(ShowsAnswers), nameof(PicksDefault), nameof(TypesDefault))]
     public partial int KindIndex { get; set; }
 
     public override LibraryKind Kind => Kinds[Math.Clamp(KindIndex, 0, Kinds.Length - 1)];
@@ -116,20 +119,27 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
 
     public string DefaultTextName => $"{Title}: default text";
 
-    /// <summary>A text input's answers, one per line, written like an Ask's ("1 hour = 1h"). Commits on leaving the box.</summary>
-    [ObservableProperty]
-    public partial string ChoicesText { get; set; } = "";
+    /// <summary>A text input's answers, in the same table as an Ask's (D-197).</summary>
+    public AnswerTableViewModel Answers { get; }
 
     /// <summary>They matter only when it asks; ones that are set never hide.</summary>
-    public bool ShowsChoices => IsText && (Ask || ChoicesText.Length > 0);
+    public bool ShowsAnswers => IsText && (Ask || Answers.Rows.Count > 0);
 
-    public string ChoicesName => $"{Title}: answers";
+    /// <summary>With answers, the default is one of them; a box would ask for "1h" to be typed.</summary>
+    public bool PicksDefault => IsText && Answers.Rows.Count > 0;
 
-    public static string ChoicesHelp => "One per line, 2 to 12. \"1 hour = 1h\" shows 1 hour and gives 1h.";
+    public bool TypesDefault => IsText && Answers.Rows.Count == 0;
+
+    /// <summary>The answers' words, then the default itself while it is none of them, so it is never hidden or rewritten.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> DefaultOptions { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial int DefaultIndex { get; set; } = -1;
 
     /// <summary>"Ask me when it runs" (D-107): a prompt offers the Library items of the kind, or a text's answers, before each run.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsChoices))]
+    [NotifyPropertyChangedFor(nameof(ShowsAnswers))]
     public partial bool Ask { get; set; }
 
     /// <summary>Seconds to wait for an answer (5 s to 10 min).</summary>
@@ -159,6 +169,19 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
     [ObservableProperty]
     public partial bool NoBoundDevices { get; private set; }
 
+    /// <summary>"Text, asks", "Bluetooth device · Technics": its line in the list.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ListName))]
+    public partial string Summary { get; internal set; } = "";
+
+    [ObservableProperty]
+    public partial string Glyph { get; private set; } = "";
+
+    public string ListName => $"{AutomationName}, {Summary}";
+
+    /// <summary>What a screen reader says for its row of the list.</summary>
+    public override string ToString() => ListName;
+
     internal void SetNoBoundDevices(bool value) => NoBoundDevices = value;
 
     public void OpenBoundDevices() => _owner.RequestBoundDevices();
@@ -169,10 +192,13 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
         try
         {
             Label = input.Label;
+            Glyph = input.Kind is { } shown ? LibraryDevices.Glyph(shown) : TextGlyph;
             KindIndex = input.Kind is { } kind ? Math.Max(0, Array.IndexOf(Kinds, kind)) : TextIndex;
             TextDefault = input.IsText ? input.Default : "";
-            ChoicesText = string.Join('\n', input.Choices);
-            OnPropertyChanged(nameof(ShowsChoices));
+            Answers.Load([.. input.Choices.Select(c => AnswerRow.Of(StepAnswers.Parse(c)))], canWrite: input.IsText);
+            LoadDefaultOptions(input);
+            foreach (var name in (string[])[nameof(ShowsAnswers), nameof(PicksDefault), nameof(TypesDefault)])
+                OnPropertyChanged(name);
             OnPropertyChanged(nameof(DefaultPlaceholder));
             Ask = input.Ask;
             TimeoutSeconds = (input.Timeout ?? Prompts.DefaultTimeout).TotalSeconds;
@@ -214,11 +240,27 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
             _owner.SetInputKind(Name, value == TextIndex ? null : Kinds[value]);
     }
 
-    /// <summary>A TextBox gives its lines with <c>\r</c>.</summary>
-    partial void OnChoicesTextChanged(string value)
+    private void LoadDefaultOptions(FlowInput input)
     {
-        if (!Loading && IsText)
-            _owner.SetInputChoices(Name, value.ReplaceLineEndings("\n"));
+        var at = input.Choices.ToList().FindIndex(c => StepAnswers.Same(StepAnswers.Parse(c).Value, input.Default));
+        List<string> options = [.. Answers.Rows.Select(r => r.Text)];
+        if (at < 0 && options.Count > 0)
+        {
+            at = options.Count;
+            options.Add(input.Default.Length == 0 ? NoDefault : $"{input.Default} (not one of the answers)");
+        }
+        if (!options.SequenceEqual(DefaultOptions))
+            DefaultOptions = options;
+        DefaultIndex = at;
+        OnPropertyChanged(nameof(DefaultIndex)); // the drop-down drops its selection when its rows are replaced
+    }
+
+    internal const string NoDefault = "None yet";
+
+    partial void OnDefaultIndexChanged(int value)
+    {
+        if (!Loading && value >= 0 && value < Answers.Rows.Count)
+            _owner.SetInputDefaultAnswer(Name, value);
     }
 
     partial void OnTextDefaultChanged(string value)

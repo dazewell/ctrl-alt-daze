@@ -7,7 +7,7 @@ using CtrlAltDaze.Core.Validation;
 
 namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 
-// Flow outputs in the editor (T23.7, DESIGN §9): the "Values it gives back" section of the flow's settings. A "Run a flow"
+// Flow outputs in the editor (T23.7, DESIGN §9): the "Values it gives back" window (D-194). A "Run a flow"
 // step that waits for this flow gives them to its caller's later steps.
 public sealed partial class InspectorViewModel
 {
@@ -18,6 +18,9 @@ public sealed partial class InspectorViewModel
     [ObservableProperty]
     public partial bool HasOutputs { get; private set; }
 
+    [ObservableProperty]
+    public partial bool CanAddOutput { get; private set; }
+
     /// <summary>After renaming or removing a value another flow uses: what those flows now show.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasOutputTip))]
@@ -25,7 +28,7 @@ public sealed partial class InspectorViewModel
 
     public bool HasOutputTip => OutputTip is not null;
 
-    /// <summary>"Add a value" made a row (its name): the pane focuses its name box.</summary>
+    /// <summary>"Add a value" made a row (its name): its name box gets the focus.</summary>
     public event Action<string>? OutputAdded;
 
     /// <summary>A flow of the config by id: what a waiting call's outputs are read from (T23.7).</summary>
@@ -33,13 +36,7 @@ public sealed partial class InspectorViewModel
 
     private void LoadOutputs(Flow flow)
     {
-        var names = flow.Outputs.Keys.ToList();
-        if (!Outputs.Select(o => o.Name).SequenceEqual(names))
-        {
-            Outputs.Clear();
-            foreach (var name in names)
-                Outputs.Add(new FlowOutputViewModel(this, name));
-        }
+        Match(Outputs, [.. flow.Outputs.Keys], o => o.Name, name => new FlowOutputViewModel(this, name));
         foreach (var row in Outputs)
         {
             row.Load(ValueText.ToDisplay(flow, flow.Outputs[row.Name], flows: CalledFlowOf));
@@ -48,6 +45,9 @@ public sealed partial class InspectorViewModel
             row.Error = (problems.FirstOrDefault(p => p.Severity == Severity.Error) ?? problems.FirstOrDefault())?.Message;
         }
         HasOutputs = Outputs.Count > 0;
+        CanAddOutput = Outputs.Count < FlowOutputs.MaxCount;
+        OutputsRow.Show(HasOutputs ? string.Join(", ", Outputs.Select(o => o.Name)) : "None", !HasOutputs, ProblemsFrom($"flows.{flow.Id}.", "outputs"));
+        SayOutputs();
     }
 
     /// <summary>"Add a value": a new output named "value" (or "value2"), empty until the person writes what it gives.</summary>
@@ -93,6 +93,8 @@ public sealed partial class InspectorViewModel
             return;
         }
         OutputTip = UsersTip(flow, name);
+        if (CanEdit)
+            Outputs.FirstOrDefault(o => o.Name == name)?.Rename(newName); // the row stays: the focus is on its way to the next box
         EditFlow(f => f with { Outputs = new(f.Outputs.Select(o => o.Key == name ? KeyValuePair.Create(newName, o.Value) : o)) });
     }
 
@@ -127,7 +129,11 @@ public sealed partial class FlowOutputViewModel : ObservableObject
     }
 
     /// <summary>The name callers use: <c>{call.device}</c>.</summary>
-    public string Name { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameBoxName), nameof(TextBoxName), nameof(RemoveName), nameof(InsertValueName))]
+    public partial string Name { get; private set; }
+
+    internal void Rename(string name) => Name = name;
 
     /// <summary>The name box; commits on leaving it.</summary>
     [ObservableProperty]

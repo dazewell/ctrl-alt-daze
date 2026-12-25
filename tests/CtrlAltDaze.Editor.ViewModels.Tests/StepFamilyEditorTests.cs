@@ -68,7 +68,7 @@ public sealed class StepFamilyEditorTests : IDisposable
         Assert.Equal(["question", "flag", "timeout", "onTimeout"], Shown()); // the way is the picker, answers have their own section
 
         _inspector.WayIndex = 1;
-        Assert.True(_inspector.CanWriteAnswers);
+        Assert.True(_inspector.Answers.CanWrite);
         Assert.Equal("My own list", _inspector.Ways[_inspector.WayIndex]);
 
         _inspector.WayIndex = 2;

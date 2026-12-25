@@ -1,4 +1,4 @@
-# The editor's choices (scripts/tests/editor-choices.ps1, X-023): one step per "If it fails" setting, no triggers.
+# The editor's choices (scripts/tests/editor-choices.ps1, X-023): one step per "If it fails" setting, one flow that asks, no triggers.
 version: 1
 library:
   bluetooth:
@@ -19,3 +19,11 @@ flows:
     whenRunning: queue
     nodes:
       - { id: only, step: wait, with: { duration: 10ms }, onFailure: skip }
+  asks:
+    name: Asks
+    inputs:
+      long: { kind: text, name: How long, default: 1h, choices: ["1 hour = 1h", "2 hours = 2h"], ask: true }
+    outputs: { picked: "{ask.answer}" }
+    nodes:
+      - { id: ask, step: prompt.ask, with: { question: "How long?", mode: choose, choices: ["1 hour = 1h", "2 hours = 2h", "Not today"] } }
+      - { id: fine, step: wait, with: { duration: 10ms }, after: [{ id: ask, answer: Not today }] }

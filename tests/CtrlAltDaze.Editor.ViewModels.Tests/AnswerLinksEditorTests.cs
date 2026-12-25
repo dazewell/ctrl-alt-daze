@@ -77,11 +77,11 @@ public sealed class AnswerLinksEditorTests : IDisposable
         _canvas.Select("ask");
 
         Assert.True(_inspector.HasAnswers);
-        Assert.True(_inspector.CanWriteAnswers);
-        Assert.Equal([("1 hour", "1h"), ("2 hours", "2h"), ("Not today", "")], _inspector.Answers.Select(a => (a.Text, a.Gives)));
-        Assert.Equal("Runs Timer, like any other answer", _inspector.Answers[0].Does);
-        Assert.Equal("Runs Say no", _inspector.Answers[2].Does);
-        Assert.All(_inspector.Answers, a => Assert.True(a.CanEdit && a.CanRun));
+        Assert.True(_inspector.Answers.CanWrite);
+        Assert.Equal([("1 hour", "1h"), ("2 hours", "2h"), ("Not today", "")], _inspector.Answers.Rows.Select(a => (a.Text, a.Gives)));
+        Assert.Equal("Runs Timer, like any other answer", _inspector.Answers.Rows[0].Does);
+        Assert.Equal("Runs Say no", _inspector.Answers.Rows[2].Does);
+        Assert.All(_inspector.Answers.Rows, a => Assert.True(a.CanEdit && a.CanRun));
     }
 
     [Theory]
@@ -93,9 +93,9 @@ public sealed class AnswerLinksEditorTests : IDisposable
         _canvas.Select(step);
 
         Assert.True(_inspector.HasAnswers);
-        Assert.False(_inspector.CanWriteAnswers);
-        Assert.Equal(answers, _inspector.Answers.Select(a => a.Text), StringComparer.OrdinalIgnoreCase);
-        Assert.All(_inspector.Answers, a => Assert.True(a.CanRun && !a.CanEdit));
+        Assert.False(_inspector.Answers.CanWrite);
+        Assert.Equal(answers, _inspector.Answers.Rows.Select(a => a.Text), StringComparer.OrdinalIgnoreCase);
+        Assert.All(_inspector.Answers.Rows, a => Assert.True(a.CanRun && !a.CanEdit));
     }
 
     [Fact]
@@ -105,18 +105,18 @@ public sealed class AnswerLinksEditorTests : IDisposable
         _canvas.Select("loose");
 
         Assert.False(_inspector.HasAnswers);
-        Assert.Empty(_inspector.Answers);
+        Assert.Empty(_inspector.Answers.Rows);
     }
 
     [Fact]
     public void NoSaysItEndsTheStepUntilALinkIsForIt()
     {
         _canvas.Select("sure");
-        Assert.Equal("Ends the step as failed", _inspector.Answers[1].Does);
+        Assert.Equal("Ends the step as failed", _inspector.Answers.Rows[1].Does);
 
-        Assert.Equal(ConnectRefusal.None, _inspector.LinkAnswer(_inspector.Answers[1], "loose"));
+        Assert.Equal(ConnectRefusal.None, _inspector.LinkAnswer(_inspector.Answers.Rows[1], "loose"));
 
-        Assert.Equal("Runs Loose", _inspector.Answers[1].Does);
+        Assert.Equal("Runs Loose", _inspector.Answers.Rows[1].Does);
         Assert.Equal(["Yes", "No"], new[] { Line("sure", "yes").Chip, Line("sure", "loose").Chip });
     }
 
@@ -125,7 +125,7 @@ public sealed class AnswerLinksEditorTests : IDisposable
     {
         _canvas.Select("ask");
 
-        _inspector.Answers[2].Gives = "never";
+        _inspector.Answers.Rows[2].Gives = "never";
 
         Assert.Equal("Not today = never", Written()[2]);
         Assert.Equal(["never"], Link("ask", "say").Answers);
@@ -140,18 +140,18 @@ public sealed class AnswerLinksEditorTests : IDisposable
     {
         _canvas.Select("ask");
         var focus = -1;
-        _inspector.AnswerAdded += i => focus = i;
+        _inspector.Answers.Added += i => focus = i;
 
-        _inspector.AddAnswerCommand.Execute(null);
+        _inspector.Answers.AddCommand.Execute(null);
         Assert.Equal(3, focus);
-        Assert.Equal("Answer 4", _inspector.Answers[3].Text);
+        Assert.Equal("Answer 4", _inspector.Answers.Rows[3].Text);
 
-        _inspector.MoveAnswer(_inspector.Answers[3], -1);
+        _inspector.Answers.Move(_inspector.Answers.Rows[3], -1);
         Assert.Equal(["1 hour = 1h", "2 hours = 2h", "Answer 4", "Not today"], Written());
-        _inspector.MoveAnswer(_inspector.Answers[0], -1);
+        _inspector.Answers.Move(_inspector.Answers.Rows[0], -1);
         Assert.Equal("1 hour = 1h", Written()[0]);
 
-        _inspector.RemoveAnswer(_inspector.Answers[2]);
+        _inspector.Answers.Remove(_inspector.Answers.Rows[2]);
         Assert.Equal(["1 hour = 1h", "2 hours = 2h", "Not today"], Written());
     }
 
@@ -161,7 +161,7 @@ public sealed class AnswerLinksEditorTests : IDisposable
     {
         _canvas.Select("ask");
 
-        _inspector.RemoveAnswer(_inspector.Answers[2]);
+        _inspector.Answers.Remove(_inspector.Answers.Rows[2]);
 
         Assert.Equal(["Not today"], Link("ask", "say").Answers);
         Assert.Contains(_session.Problems, p => p.Message.Contains("Not today", StringComparison.Ordinal));
@@ -172,7 +172,7 @@ public sealed class AnswerLinksEditorTests : IDisposable
     {
         _canvas.Select("ask");
 
-        var added = _inspector.AddAnswerStep(_inspector.Answers[0], "notify");
+        var added = _inspector.AddAnswerStep(_inspector.Answers.Rows[0], "notify");
 
         Assert.NotNull(added);
         Assert.Equal(["1h"], Link("ask", added).Answers);
@@ -186,10 +186,10 @@ public sealed class AnswerLinksEditorTests : IDisposable
     public void AStepCanRunForSeveralAnswers()
     {
         _canvas.Select("ask");
-        Assert.DoesNotContain(_inspector.AnswerTargets(_inspector.Answers[2]), t => t.Id == "say");
-        Assert.Contains(_inspector.AnswerTargets(_inspector.Answers[0]), t => t.Id == "say");
+        Assert.DoesNotContain(_inspector.AnswerTargets(_inspector.Answers.Rows[2]), t => t.Id == "say");
+        Assert.Contains(_inspector.AnswerTargets(_inspector.Answers.Rows[0]), t => t.Id == "say");
 
-        _inspector.LinkAnswer(_inspector.Answers[0], "say");
+        _inspector.LinkAnswer(_inspector.Answers.Rows[0], "say");
 
         Assert.Equal(["1h", "Not today"], Link("ask", "say").Answers.Order());
         Assert.Contains(" or ", Line("ask", "say").Chip, StringComparison.Ordinal);

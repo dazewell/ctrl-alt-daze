@@ -2473,3 +2473,12 @@ T32.3 of D-194. Supersedes D-172's menu and the expander rows of T20.6.
 - **A pick is in the flow at once, not on Done,** like every edit of a window: the validator, "Next", clash warnings and Check now work on the flow and need no second copy of it. Back and Cancel take it out.
 - **Rows are filled in place.** Remade rows would lose the focus after every box, and a ComboBox whose list is replaced writes "none" back: lists are kept when equal, and choices are announced again after them.
 - Revisit if: events come that people can't place by the five groups.
+
+## D-197 · 2026-12-25 · One table of answers; inputs as a list with details
+T32.4 of D-194. The paths of answers stay D-173, the file's "words = value" stays D-176. Supersedes D-172's "More".
+**Decision:** `AnswerTable` edits a step's answers and a text input's; words and value are two boxes, so the "=" form is only ever read and written, never typed. An answer nobody touched is written back as it was, spaces included.
+- **"What it runs" adds, it never swaps.** Taking an answer's only line away can make the step behind it a first step, which then runs at every start. Lines go where they are seen: Connections, or the line itself.
+- **The default follows its answer** when that is reworded; else renaming the default answer left a default that no answer gives.
+- **"Values it gives back" is a table, not list and details** (as DESIGN said): a value has two boxes, so a list beside them would show every one twice.
+- **Dragging moves the rows live by a handle** instead of a ListView's CanReorderItems: that one has text boxes fight the drag, and only reorders the collection, which here is refilled from the flow.
+- Revisit if: people look for a way to take a path away in the table.
