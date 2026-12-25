@@ -168,7 +168,6 @@ public sealed partial class ShellWindow
             var question = VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Select(p => p.Child).OfType<ContentDialog>().FirstOrDefault();
             await Click(question, "SecondaryButton");
             Say("Don't save lets the app close", leaving.IsCompletedSuccessfully && leaving.Result);
-            ViewModel.Editor!.Discard(); // and steps still sliding as it goes do no harm
             log.WriteLine(failed ? "failed" : "done");
         }
         catch (Exception ex)

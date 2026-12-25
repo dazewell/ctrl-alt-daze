@@ -167,10 +167,7 @@ public sealed partial class ShellWindow : Window
     {
         SaveWindowPlacement(); // the store writes it when the app ends (D-098)
         if (_closeAnyway)
-        {
-            HideCanvas();
             return;
-        }
         if (ViewModel.Flows.CanUndoDelete)
         {
             // The deleted flow's desktop shortcut goes with the Undo bar: let the engine remove it before the process ends.
@@ -189,11 +186,8 @@ public sealed partial class ShellWindow : Window
         ViewModel.Session.Flush();
         if (!ViewModel.Session.HasUnsavedChanges)
         {
-            HideCanvas();
             if (hadWindow)
-            {
                 CloseNow();
-            }
             return;
         }
         args.Cancel = true;
@@ -207,14 +201,10 @@ public sealed partial class ShellWindow : Window
         }
     }
 
-    /// <summary>Steps that still slide while the window goes end the process with 0xC000027B (X-024).</summary>
-    private void HideCanvas() => FlowCanvasControl.Visibility = Visibility.Collapsed;
-
     /// <summary>Everything was asked: closes without another question.</summary>
     private void CloseNow()
     {
         _closeAnyway = true;
-        HideCanvas();
         Close();
     }
 

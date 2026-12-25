@@ -181,5 +181,6 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 ## X-024 · 2026-12-25 · The editor crashed on close after "Don't save" (0xC000027B in CoreMessagingXP.dll)
 - Discarding a change that resizes a step (a badge goes, like Keep trying's) makes the canvas slide its steps, and the app closed at once: crashed 4 of 4 in CI and by hand on ZenBoo. Clean with the canvas collapsed first, without the
   discard, or closed 0.7 s later (4 of 4 each).
-- Did not help: unsubscribing `CompositionTarget.Rendering` in the window's `Closed`, removing every panel's `ChildrenTransitions`, no focus back to the panel's row, waiting for the dialog to finish closing.
-- Fix: on closing, "Don't save" doesn't discard (a draft is in memory only), and `HideCanvas` runs before every close. Nothing managed is raised: `editor-choices.ps1` prints Windows' own report.
+- Did not help: unsubscribing `CompositionTarget.Rendering` in the window's `Closed`, collapsing the canvas after the discard, removing every panel's `ChildrenTransitions`, no focus back to the panel's row, waiting for the dialog to close.
+- Fix: when the app closes, "Don't save" doesn't discard: a draft is in memory only. `editor-choices.ps1` presses it and prints Windows' own report if the process ends badly (nothing managed is raised).
+- Still open: the same crash is likely when the app closes within about 0.5 s of an Undo that resizes a step. What in the canvas causes it isn't known; `%LOCALAPPDATA%\CrashDumps` on ZenBoo has dumps.
