@@ -18,6 +18,18 @@ public sealed partial class ShellWindow
         var failed = false;
         // The log is closed by the time the window goes, and that can fail too.
         Application.Current.UnhandledException += (_, e) => File.AppendAllText(logPath + ".crash", $"crashed: {e.Message}{Environment.NewLine}{e.Exception}{Environment.NewLine}");
+        // What a dispatcher callback throws ends the process without that event (a page's constructor, say): the script shows the last ones.
+        AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+        {
+            try
+            {
+                File.AppendAllText(logPath + ".thrown", $"thrown: {e.Exception.GetType().Name}: {e.Exception.Message}{Environment.NewLine}{new System.Diagnostics.StackTrace(1)}{Environment.NewLine}");
+            }
+            catch (IOException)
+            {
+                // Another thread is writing.
+            }
+        };
         static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(700));
 
         void Check(string what, string group, int want)
@@ -220,6 +232,7 @@ public sealed partial class ShellWindow
             panel = await Open("asks");
             before = ViewModel.Editor!.Flow;
             await Pick("ask");
+            Say($"a step that asks has the row: [{panel.AnswersRow.Value}]", panel.HasAnswers);
             await Click(InspectorPaneControl, "AnswersRowButton");
             Say($"the answers: [{Words("WordsBox")}] give [{Words("GivesBox")}]", Words("WordsBox") == "1 hour, 2 hours, Not today" && Words("GivesBox") == "1h, 2h, ");
             var runs = Under<DropDownButton>(InspectorPaneControl.OpenWindow!).Count(b => b.Name == "RunsButton" && InView(b));

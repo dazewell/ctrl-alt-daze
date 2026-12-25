@@ -19,6 +19,7 @@ try {
     Get-Content $log -ErrorAction SilentlyContinue
     Get-Content "$log.crash" -ErrorAction SilentlyContinue
     if ($ended -and $p.ExitCode -notin 0, 1) {
+        Get-Content "$log.thrown" -Tail 60 -ErrorAction SilentlyContinue
         Start-Sleep 3 # Windows writes its report a little later
         Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $started; Id = 1000, 1001, 1026 } -ErrorAction SilentlyContinue |
             Where-Object Message -Match 'CtrlAltDaze' | ForEach-Object { $_.Message }
