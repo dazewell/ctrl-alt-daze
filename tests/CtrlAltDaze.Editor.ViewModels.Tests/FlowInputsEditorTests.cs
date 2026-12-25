@@ -438,8 +438,6 @@ public sealed class FlowInputsEditorTests : IDisposable
         Open("close-all");
     }
 
-    private bool Shown(string name) => _inspector.ShownFields.Any(f => f.Name == name);
-
     private string? Passed(string step, string input) =>
         Step(step).With.TryGetValue("inputs", out var v) && v is MapParam map && map.Entries.TryGetValue(input, out var text) ? ((ScalarParam)text).Text : null;
 
@@ -448,13 +446,13 @@ public sealed class FlowInputsEditorTests : IDisposable
     {
         OpenCloseAll();
         _canvas.Select("each");
-        Assert.False(Shown("stopAt"));
+        Assert.Equal(["flow", "wait"], _inspector.ShownFields.Select(f => f.Name)); // the rest is in the Run flow window (D-198)
 
         Field("forEach").Text = "spotify\ndiscord\nsteam";
 
         Assert.Equal(("{@item}", null), (Passed("each", "program"), Passed("each", "how"))); // a text input before a device
         Assert.Equal("For each: spotify, discord and 1 more", _canvas.Nodes.Single(n => n.Id == "each").Summary);
-        Assert.True(Shown("stopAt"));
+        Assert.Equal("For each of 3 items", _inspector.OftenRow.Value);
 
         Field("forEach").Text = "";
         Assert.Null(Passed("each", "program"));

@@ -39,6 +39,9 @@ public sealed class PillSegment
 
     public bool IsPlain => Ref is null;
 
+    /// <summary>The text has a line end before this piece.</summary>
+    public bool StartsLine { get; internal init; }
+
     /// <summary>"Device from Connect Technics, in Message. Press to change or remove."</summary>
     public string AutomationName { get; } = "";
 
@@ -95,7 +98,7 @@ public sealed partial class ParamFieldViewModel
 
     /// <summary>The row as one name for Narrator: "Shows: Connected to Device from Connect Technics".</summary>
     public string PillsName => HasPills
-        ? "Shows: " + string.Join("", _pills.Select(p => p.IsPill ? p.Ref is { } r && ValueText.Words(_values!.Value.Flow, r, _catalog, _flows) is { } w ? $"{w.Title} from {w.From}" : p.Text : p.Text))
+        ? "Shows: " + string.Join("", _pills.Select(p => p.StartsLine ? " " + p.Text : p.IsPill ? p.Ref is { } r && ValueText.Words(_values!.Value.Flow, r, _catalog, _flows) is { } w ? $"{w.Title} from {w.From}" : p.Text : p.Text))
         : "";
 
     private void RefreshPills()
@@ -118,7 +121,10 @@ public sealed partial class ParamFieldViewModel
         {
             if (part.Ref is not { } r)
             {
-                segments.Add(new(this, part.Text));
+                // A piece per line: one block of several lines would put the value after it beside the first of them.
+                var lines = part.Text.ReplaceLineEndings("\n").Split('\n');
+                for (var i = 0; i < lines.Length; i++)
+                    segments.Add(new(this, lines[i]) { StartsLine = i > 0 });
                 continue;
             }
             var words = ValueText.Words(c.Flow, r, _catalog, _flows);

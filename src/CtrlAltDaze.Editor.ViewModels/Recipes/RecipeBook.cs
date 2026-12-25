@@ -12,7 +12,7 @@ public static class RecipeBook
     public static IReadOnlyList<Recipe> All { get; } =
     [
         new("close-programs", "Close every program in a list",
-            "Closes each program on the list, one after the other, and says which ones didn't close. Change the list in the step's For each.",
+            "Closes each program on the list, one after the other, and says which ones didn't close. Change the list under How often in the step.",
             """
               close-programs:
                 name: Close programs
@@ -28,7 +28,7 @@ public static class RecipeBook
                   - { id: close, step: process.close, with: { program: "{$program}" } }
             """) { Keywords = "quit exit apps kill for each" },
         new("open-set", "Open a set of pages and folders",
-            "Opens everything on the list, one after the other. Put your own web pages, files and folders in the step's For each.",
+            "Opens everything on the list, one after the other. Put your own web pages, files and folders under How often in the step.",
             """
               open-set:
                 name: Open my set
@@ -188,7 +188,7 @@ public static class RecipeBook
                   - { id: still, step: notify, with: { text: "Still no internet after ten minutes" }, after: [{ id: net, when: failure }] }
             """) { Keywords = "network online offline connection" },
         new("site-check", "Check that my sites answer",
-            "Asks each address on the list and names the ones that don't answer. Put your own in the step's For each.",
+            "Asks each address on the list and names the ones that don't answer. Put your own under How often in the step.",
             """
               site-check:
                 name: Check my sites

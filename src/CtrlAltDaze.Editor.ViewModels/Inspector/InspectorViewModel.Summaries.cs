@@ -52,6 +52,8 @@ public sealed partial class InspectorViewModel
         ConnectionsRow.Show(DescribeConnections(), !HasConnections, ProblemUnder(node, "after"));
         ValuesRow.Show(HasGivenValues ? string.Join(", ", GivenValues.Select(v => v.Title)) : "None", !HasGivenValues);
         SayTries();
+        if (step is not null && RunsFlow)
+            LoadRunFlow(step);
     }
 
     /// <summary>"Always", "It isn't connected and Wi-Fi: Home, connected".</summary>

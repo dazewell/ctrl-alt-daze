@@ -2482,3 +2482,12 @@ T32.4 of D-194. The paths of answers stay D-173, the file's "words = value" stay
 - **"Values it gives back" is a table, not list and details** (as DESIGN said): a value has two boxes, so a list beside them would show every one twice.
 - **Dragging moves the rows live by a handle** instead of a ListView's CanReorderItems: that one has text boxes fight the drag, and only reorders the collection, which here is refilled from the flow.
 - Revisit if: people look for a way to take a path away in the table.
+
+## D-198 · 2026-12-25 · How often a flow runs is one choice, read from the settings
+T32.5 of D-194. The settings stay D-151, D-179 and D-180; nothing new is stored.
+**Decision:** `FlowOften` reads Once / For each item / Again and again / Later from the step. In the window a choice writes only its own settings, "Wait for it to finish" included, at once; the step as each choice was left is kept until the window closes.
+- **Why not clear on Done** (as DESIGN said): with the others' settings still in the flow, the check, the sentence and closing the app would see a mix that can't run. Same for the person: choosing back restores all.
+- **A file that mixes them** opens on the one that can run with its "Wait for it to finish", the rest under "Also set"; only choosing something else drops them.
+- **"Open larger" is for every setting of several lines,** not only scripts and messages: lists and headers are as cramped. Its box isn't bound: the setting tidies what it stores, which put the caret back to the start.
+- **A script gets no values list:** scripts take none on purpose (D-171).
+- Revisit if: a fifth way to run a flow comes, or people want values in scripts.

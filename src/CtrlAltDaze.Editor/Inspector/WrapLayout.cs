@@ -1,3 +1,4 @@
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Foundation;
 
@@ -6,9 +7,17 @@ namespace CtrlAltDaze.Editor.Inspector;
 /// <summary>
 /// Left-to-right layout that starts a new line when the next item doesn't fit (the "Shows:" row, D-132). An item wider
 /// than the whole line is measured at the line width, so long text wraps inside its own block instead of being cut.
+/// An item with <c>StartsLine</c> starts one anyway.
 /// </summary>
 public sealed class WrapLayout : NonVirtualizingLayout
 {
+    public static readonly DependencyProperty StartsLineProperty =
+        DependencyProperty.RegisterAttached("StartsLine", typeof(bool), typeof(WrapLayout), new PropertyMetadata(false));
+
+    public static bool GetStartsLine(DependencyObject element) => (bool)element.GetValue(StartsLineProperty);
+
+    public static void SetStartsLine(DependencyObject element, bool value) => element.SetValue(StartsLineProperty, value);
+
     public double HorizontalSpacing { get; set; } = 2;
     public double VerticalSpacing { get; set; } = 2;
 
@@ -20,7 +29,7 @@ public sealed class WrapLayout : NonVirtualizingLayout
         {
             child.Measure(new Size(width, double.PositiveInfinity));
             var size = child.DesiredSize;
-            if (x > 0 && x + size.Width > width)
+            if (GetStartsLine(child) || x > 0 && x + size.Width > width)
             {
                 y += lineHeight + VerticalSpacing;
                 x = 0;
@@ -41,7 +50,7 @@ public sealed class WrapLayout : NonVirtualizingLayout
         foreach (var child in context.Children)
         {
             var size = child.DesiredSize;
-            if (x > 0 && x + size.Width > finalSize.Width)
+            if (GetStartsLine(child) || x > 0 && x + size.Width > finalSize.Width)
             {
                 y += lineHeight + VerticalSpacing;
                 x = 0;

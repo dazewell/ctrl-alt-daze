@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="CtrlAltDaze.Editor.Inspector.RunFlowPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:CtrlAltDaze.Editor.Inspector"
+    xmlns:vmi="using:CtrlAltDaze.Editor.ViewModels.Inspector">
+
+    <UserControl.Resources>
+        <!-- Value controls never take the mouse wheel; it scrolls the window (as in InspectorPane). -->
+        <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
+            <Setter Property="local:WheelGuard.IsEnabled" Value="True" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="16">
+        <ContentControl x:Name="FlowHost" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+
+        <StackPanel Spacing="8">
+            <TextBlock x:Name="OftenTitle" Text="How often" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+            <local:ColumnsPanel x:Name="Choices" Most="4" Least="150" Spacing="8" AutomationProperties.Name="How often">
+                <RadioButton x:Name="OnceChoice" GroupName="Often" Checked="OnChosen" AutomationProperties.Name="Once, now">
+                    <StackPanel>
+                        <TextBlock Text="Once" TextWrapping="Wrap" />
+                        <TextBlock Text="Now" Style="{StaticResource SettingsCardDescription}" />
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="EachChoice" GroupName="Often" Checked="OnChosen" AutomationProperties.Name="For each item, in a list">
+                    <StackPanel>
+                        <TextBlock Text="For each item" TextWrapping="Wrap" />
+                        <TextBlock Text="In a list" Style="{StaticResource SettingsCardDescription}" />
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="RepeatChoice" GroupName="Often" Checked="OnChosen" AutomationProperties.Name="Again and again, a number of times">
+                    <StackPanel>
+                        <TextBlock Text="Again and again" TextWrapping="Wrap" />
+                        <TextBlock Text="A number of times" Style="{StaticResource SettingsCardDescription}" />
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="LaterChoice" GroupName="Often" Checked="OnChosen" AutomationProperties.Name="Later, after a while">
+                    <StackPanel>
+                        <TextBlock Text="Later" TextWrapping="Wrap" />
+                        <TextBlock Text="After a while" Style="{StaticResource SettingsCardDescription}" />
+                    </StackPanel>
+                </RadioButton>
+            </local:ColumnsPanel>
+            <ItemsControl x:Name="OftenList" ItemsSource="{x:Bind ViewModel.OftenFields}" IsTabStop="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <local:ColumnsPanel Least="260" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <!-- The file has more than one way: nothing is dropped unseen. -->
+            <StackPanel Visibility="{x:Bind ViewModel.HasOftenOthers, Mode=OneWay}" Spacing="8">
+                <TextBlock Text="Also set" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                <TextBlock Text="This doesn't go together with the choice above. Empty or change what you don't want." Style="{StaticResource SettingsCardDescription}" />
+                <ItemsControl x:Name="OthersList" ItemsSource="{x:Bind ViewModel.OftenOthers}" IsTabStop="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <local:ColumnsPanel Least="260" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- What each input of the flow gets (UX §5.4). -->
+        <StackPanel x:Name="Needs" Spacing="8">
+            <TextBlock Text="What it needs" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="{x:Bind ViewModel.NeedsNote, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasNeeds, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" />
+            <TextBlock Text="{x:Bind Field.CallInputsHint, Mode=OneWay}" Visibility="{x:Bind Field.HasCallInputsHint, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" />
+            <local:RowPanel Visibility="{x:Bind ViewModel.HasNeeds, Mode=OneWay}">
+                <TextBlock local:RowPanel.Share="2" Text="Input" Style="{StaticResource SettingsCardDescription}" />
+                <TextBlock local:RowPanel.Share="3" Text="Gets" Style="{StaticResource SettingsCardDescription}" />
+            </local:RowPanel>
+            <ItemsControl x:Name="NeedsList" ItemsSource="{x:Bind Field.CallInputs}" IsTabStop="False" AutomationProperties.Name="What it needs">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="8" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vmi:CallInputViewModel">
+                        <StackPanel>
+                            <local:RowPanel>
+                                <TextBlock local:RowPanel.Share="2" Text="{x:Bind Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <ComboBox local:RowPanel.Share="3" Visibility="{x:Bind IsDevice}" ItemsSource="{x:Bind Devices}" SelectedItem="{x:Bind Device, Mode=TwoWay}" Loading="OnPickerLoading" Loaded="OnPickerLoaded"
+                                          SelectionChanged="OnPickerSelectionChanged" DropDownOpened="OnPickerOpened" Tag="{x:Bind}" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
+                                <!-- A text input (T23.7): text that may hold values of this flow's earlier steps, like {bt.device}. -->
+                                <Grid local:RowPanel.Share="3" Visibility="{x:Bind IsText}" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Text="{x:Bind Text, Mode=TwoWay}" PlaceholderText="{x:Bind TextPlaceholder}" KeyDown="OnBoxKeyDown" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
+                                    <Button Grid.Column="1" Style="{StaticResource SubtleIconButton}" VerticalAlignment="Top" Tag="{x:Bind}" AutomationProperties.Name="{x:Bind InsertValueName}"
+                                            ToolTipService.ToolTip="Insert a value from a step">
+                                        <FontIcon Glyph="&#xE943;" FontSize="14" />
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnValuesOpening" />
+                                        </Button.Flyout>
+                                    </Button>
+                                </Grid>
+                            </local:RowPanel>
+                            <TextBlock Text="{x:Bind Error, Mode=OneWay}" Visibility="{x:Bind HasError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <!-- An input passed that the flow doesn't have: there is no row for it. -->
+            <TextBlock Text="{x:Bind Field.Error, Mode=OneWay}" Visibility="{x:Bind Field.HasError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

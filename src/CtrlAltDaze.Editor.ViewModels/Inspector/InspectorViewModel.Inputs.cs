@@ -301,6 +301,7 @@ public sealed partial class InspectorViewModel
             case DeviceSource.Windows when option.Device is { } device:
                 (var library, value) = LibraryDevices.Add(_session.Current.Library, row.Kind, device);
                 _session.Update(c => c with { Library = library });
+                NoteLibrary(LibraryDevices.NameOf(library, row.Kind, value));
                 step = Node as StepNode ?? step;
                 break;
             default:
@@ -361,7 +362,7 @@ public sealed partial class InspectorViewModel
     }
 
     /// <summary>Another flow picked: inputs the new one doesn't take, or takes as another kind, are dropped with it.</summary>
-    private static StepNode KeepPassedInputs(StepNode step, StepNode before, Configuration config)
+    internal static StepNode KeepPassedInputs(StepNode step, StepNode before, Configuration config)
     {
         if (!step.With.TryGetValue(FlowInputs.Param, out var value) || value is not MapParam map)
             return step;
@@ -387,6 +388,8 @@ public sealed partial class InspectorViewModel
             var word = label.Split(' ')[0];
             var proper = word.Length > 1 && char.IsUpper(word[1]) || word is "Bluetooth" or "Android" or "Windows";
             var text = proper ? label : char.ToLowerInvariant(label[0]) + label[1..];
+            if (text.EndsWith('s') && !text.EndsWith("ss", StringComparison.Ordinal))
+                return text; // "headphones", not "a headphones"
             return ("aeiou".Contains(char.ToLowerInvariant(text[0]), StringComparison.Ordinal) ? "an " : "a ") + text;
         }
         var parts = flow.Inputs.Values.Where(i => i.Label.Length > 0).Select(i => Article(i.Label)).ToList();

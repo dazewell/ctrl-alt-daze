@@ -117,7 +117,15 @@ public sealed partial class PanelWindowViewModel : ObservableObject
     public void Cancel() => End(keep: false);
 
     /// <summary>The app is closing: the edits stay in the flow, and the usual question about saving follows. What Done does outside the flow is saved at once, so it waits for Done.</summary>
-    public void Keep() => End(keep: true);
+    public void Keep()
+    {
+        if (IsOpen)
+            Keeping?.Invoke();
+        End(keep: true);
+    }
+
+    /// <summary>The edits are about to stay without Done: the page takes back what it had only half made.</summary>
+    internal Action? Keeping { get; init; }
 
     /// <summary>Esc: closes when nothing changed, else asks. A second Esc is "Keep editing". True when it closed.</summary>
     public bool Escape()
