@@ -682,12 +682,13 @@ public sealed partial class InspectorPane : UserControl
     // ---- Windows of the panel (D-194) ----
 
     private PanelWindow? _window;
+    private Task _windowShown = Task.CompletedTask; // until it is gone and forgotten
 
     // A box of the panel the click took the focus from hands over its text after the click: open once it has, or it would count as an edit of the window.
     private void OnOpenIfItFails(object sender, RoutedEventArgs e) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
     {
         if (_window is null && _viewModel is { } vm && vm.OpenIfItFails() is { } window)
-            _ = ShowWindowAsync(new PanelWindow(window, new IfItFailsPage(vm), XamlRoot), FailRowButton);
+            _windowShown = ShowWindowAsync(new PanelWindow(window, new IfItFailsPage(vm), XamlRoot), FailRowButton);
     });
 
     private async Task ShowWindowAsync(PanelWindow window, Control row)
@@ -712,7 +713,13 @@ public sealed partial class InspectorPane : UserControl
     /// The app is closing or the flow is being left: an open window ends as Done, so nothing set in it is lost and the question
     /// about saving can show (WinUI has one dialog at a time).
     /// </summary>
-    public Task KeepWindowAsync() => _window?.KeepAsync() ?? Task.CompletedTask;
+    public async Task KeepWindowAsync()
+    {
+        if (_window is not { } window)
+            return;
+        window.Keep();
+        await Task.WhenAny(_windowShown, Task.Delay(TimeSpan.FromSeconds(1)));
+    }
 
     public bool HasWindow => _window is not null;
 

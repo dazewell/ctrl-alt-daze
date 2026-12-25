@@ -36,7 +36,6 @@ internal sealed partial class PanelWindow : UserControl
 
     private readonly IPanelPage _page;
     private readonly ContentDialog _dialog;
-    private readonly TaskCompletionSource _closed = new();
 
     public PanelWindow(PanelWindowViewModel viewModel, IPanelPage page, XamlRoot root)
     {
@@ -71,12 +70,11 @@ internal sealed partial class PanelWindow : UserControl
             ViewModel.Cancel(); // nothing if it has ended; else it never showed
             _page.Release();
             Bindings.StopTracking();
-            _closed.TrySetResult();
         }
     }
 
     /// <summary>The app is closing or the flow is being left: what is typed and set so far stays in the flow.</summary>
-    public async Task KeepAsync()
+    public void Keep()
     {
         if (ViewModel.IsOpen)
         {
@@ -84,7 +82,6 @@ internal sealed partial class PanelWindow : UserControl
             ViewModel.Keep();
         }
         _dialog.Hide();
-        await Task.WhenAny(_closed.Task, Task.Delay(TimeSpan.FromSeconds(1)));
     }
 
     /// <summary>The flow behind it is gone.</summary>
