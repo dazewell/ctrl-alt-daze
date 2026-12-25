@@ -176,9 +176,23 @@ public sealed partial class ShellWindow : Window
             Close();
             return;
         }
+        // An open window of the panel ends as Done before anything asks: hidden by CloseOpenDialogsAsync it would lose its edits (D-194).
+        var hadWindow = InspectorPaneControl.HasWindow;
+        if (hadWindow)
+        {
+            args.Cancel = true;
+            await InspectorPaneControl.KeepWindowAsync();
+        }
         ViewModel.Session.Flush();
         if (!ViewModel.Session.HasUnsavedChanges)
+        {
+            if (hadWindow)
+            {
+                _closeAnyway = true;
+                Close();
+            }
             return;
+        }
         args.Cancel = true;
         // WinUI allows one ContentDialog at a time: a guide left open (Set up Telegram stays up for minutes) would make the
         // save question below throw out of this async void handler (PR #278 review).
@@ -286,6 +300,7 @@ public sealed partial class ShellWindow : Window
     /// </summary>
     private async Task<bool> LeaveFlowAsync()
     {
+        await InspectorPaneControl.KeepWindowAsync(); // its edits count, and the question below needs the only dialog
         if (_editor is not { HasChanges: true } editor)
             return true;
         if (_asking)

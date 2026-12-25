@@ -378,6 +378,29 @@
                 </DropDownButton>
             </StackPanel>
         </DataTemplate>
+
+        <!-- A row of the panel (D-194): what it is and what it is set to; at its default it steps back. -->
+        <DataTemplate x:Key="PanelRowTemplate" x:DataType="vmi:PanelRowViewModel">
+            <Grid ColumnSpacing="12" Padding="0,8" ToolTipService.ToolTip="{x:Bind Value, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" Opacity="{x:Bind local:InspectorPane.DimDefault(IsDefault), Mode=OneWay}" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" Opacity="{x:Bind local:InspectorPane.DimDefault(IsDefault), Mode=OneWay}" />
+                    <TextBlock Text="{x:Bind Value, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnSpacing="4" Visibility="{x:Bind HasProblem, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE783;" FontSize="12" Foreground="{ThemeResource SystemFillColorCriticalBrush}" VerticalAlignment="Top" Margin="0,6,0,0" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Problem, Mode=OneWay}" Style="{StaticResource FieldError}" />
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
     </UserControl.Resources>
 
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
@@ -525,232 +548,108 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- D-129 (DESIGN §5.4): what this step gives later steps; a click copies the text to paste into a box that takes values. -->
-                <StackPanel Visibility="{x:Bind ViewModel.HasGivenValues, Mode=OneWay}" Spacing="4">
-                    <TextBlock Text="Values it gives" Style="{StaticResource InspectorSection}" />
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.GivenValues, Mode=OneWay}" IsTabStop="False">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Spacing="4" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vmi:GivenValueViewModel">
-                                <Button Tag="{x:Bind}" Click="OnCopyGivenValue" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                        AutomationProperties.Name="{x:Bind AutomationName}" ToolTipService.ToolTip="Copy it to paste into a text setting">
-                                    <StackPanel>
-                                        <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{x:Bind Help}" Visibility="{x:Bind HasHelp}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
-                                        <TextBlock Text="{x:Bind Note, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" />
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-
                 <HyperlinkButton Content="Open this flow" Command="{x:Bind ViewModel.OpenCalledFlowCommand, Mode=OneWay}"
                                  Visibility="{x:Bind ViewModel.CanOpenCalledFlow, Mode=OneWay}" />
 
-                <!-- The rest behind one line that says what it is set to (D-172): Only if, If it fails, Connections, Timing. -->
-                <Expander IsExpanded="{x:Bind ViewModel.StepMoreOpen, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          AutomationProperties.Name="{x:Bind ViewModel.StepMoreText, Mode=OneWay}">
-                    <Expander.Header>
-                        <StackPanel Padding="0,8" Spacing="2">
-                            <TextBlock Text="More" />
-                            <TextBlock Text="{x:Bind ViewModel.StepMoreText, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Expander.Header>
-                <StackPanel Spacing="24">
+                <!-- A named row for each thing more a step can do, always there and in this order (D-194): an arrow right opens a window, one down opens in place. -->
                 <!-- Only if: the step type's own choices (D-081; not shown when it has none), then any other check (D-175). -->
-                <StackPanel Visibility="{x:Bind ViewModel.IsStep, Mode=OneWay}" Spacing="8">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Only if" Style="{StaticResource PanelSection}" />
-                    <TextBlock Text="Otherwise this step is skipped and the flow carries on." Style="{StaticResource SettingsCardDescription}" />
-                </StackPanel>
-                <StackPanel Visibility="{x:Bind ViewModel.HasOnlyIf, Mode=OneWay}" Spacing="4" motion:Motion.Animate="True"
-                            Opacity="{x:Bind local:InspectorPane.DimStep(ViewModel.IsStep, ViewModel.OnlyIfIsSet), Mode=OneWay}">
-                    <ComboBox x:Name="OnlyIfBox" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.OnlyIfOptions, Mode=OneWay}"
-                              SelectedIndex="{x:Bind ViewModel.OnlyIfIndex, Mode=TwoWay}" AutomationProperties.Name="Only if"
-                              IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" />
-                    <TextBlock Text="Default" Style="{StaticResource SettingsCardDescription}"
-                               Visibility="{x:Bind local:InspectorPane.ShowDefault(ViewModel.IsStep, ViewModel.OnlyIfIsSet), Mode=OneWay}" />
-                    <HyperlinkButton Command="{x:Bind ViewModel.ResetOnlyIfCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ResetOnlyIfTip, Mode=OneWay}"
-                                     Visibility="{x:Bind local:InspectorPane.ShowSet(ViewModel.IsStep, ViewModel.OnlyIfIsSet), Mode=OneWay}"
-                                     AutomationProperties.Name="Reset Only if">
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                            <FontIcon Glyph="&#xE777;" FontSize="12" />
-                            <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                <Expander IsExpanded="{x:Bind ViewModel.OnlyIfRow.IsOpen, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Header="{x:Bind ViewModel.OnlyIfRow, Mode=OneWay}" HeaderTemplate="{StaticResource PanelRowTemplate}"
+                          AutomationProperties.Name="{x:Bind ViewModel.OnlyIfRow.AutomationName, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsStep, Mode=OneWay}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Otherwise this step is skipped and the flow carries on." Style="{StaticResource SettingsCardDescription}" />
+                        <StackPanel Visibility="{x:Bind ViewModel.HasOnlyIf, Mode=OneWay}" Spacing="4" motion:Motion.Animate="True"
+                                    Opacity="{x:Bind local:InspectorPane.DimStep(ViewModel.IsStep, ViewModel.OnlyIfIsSet), Mode=OneWay}">
+                            <ComboBox x:Name="OnlyIfBox" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.OnlyIfOptions, Mode=OneWay}"
+                                      SelectedIndex="{x:Bind ViewModel.OnlyIfIndex, Mode=TwoWay}" AutomationProperties.Name="Only if"
+                                      IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" />
+                            <TextBlock Text="Default" Style="{StaticResource SettingsCardDescription}"
+                                       Visibility="{x:Bind local:InspectorPane.ShowDefault(ViewModel.IsStep, ViewModel.OnlyIfIsSet), Mode=OneWay}" />
+                            <HyperlinkButton Command="{x:Bind ViewModel.ResetOnlyIfCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ResetOnlyIfTip, Mode=OneWay}"
+                                             Visibility="{x:Bind local:InspectorPane.ShowSet(ViewModel.IsStep, ViewModel.OnlyIfIsSet), Mode=OneWay}"
+                                             AutomationProperties.Name="Reset Only if">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <FontIcon Glyph="&#xE777;" FontSize="12" />
+                                    <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </HyperlinkButton>
                         </StackPanel>
-                    </HyperlinkButton>
-                </StackPanel>
-                <ContentControl Content="{x:Bind ViewModel.StepConditions, Mode=OneWay}" ContentTemplate="{StaticResource ConditionsTemplate}"
-                                IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                <!-- If it fails (UX §5.4, D-191): what happens, in the flow's own steps; hover or focus dims what wouldn't run. -->
-                <StackPanel Spacing="8" Background="Transparent" PointerEntered="OnPolicyHover" PointerExited="OnPolicyLeave">
-                    <TextBlock Text="{x:Bind ViewModel.FailTitle, Mode=OneWay}" Style="{StaticResource InspectorSection}" TextWrapping="Wrap" />
-                    <TextBlock Text="{x:Bind ViewModel.FailText, Mode=OneWay}" TextWrapping="Wrap" />
-                    <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.ShowsStopSwitch, Mode=OneWay}">
-                        <ToggleSwitch x:Name="StopSwitch" Header="{x:Bind ViewModel.StopSwitchText, Mode=OneWay}" IsOn="{x:Bind ViewModel.StopsFlow, Mode=TwoWay}"
-                                      OnContent="On" OffContent="Off" AutomationProperties.Name="{x:Bind ViewModel.StopSwitchText, Mode=OneWay}"
-                                      AutomationProperties.HelpText="{x:Bind ViewModel.StopSwitchNote, Mode=OneWay}"
-                                      Opacity="{x:Bind local:InspectorPane.DimStep(ViewModel.IsStep, ViewModel.PolicyIsSet), Mode=OneWay}"
-                                      IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" GotFocus="OnPolicyHover" LostFocus="OnPolicyLeave" />
-                        <TextBlock Text="{x:Bind ViewModel.StopSwitchNote, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                        <ContentControl Content="{x:Bind ViewModel.StepConditions, Mode=OneWay}" ContentTemplate="{StaticResource ConditionsTemplate}"
+                                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
                     </StackPanel>
-                    <HyperlinkButton x:Name="CountAsFailureLink" Content="Count it as a failure" Command="{x:Bind ViewModel.CountAsFailureCommand}"
-                                     IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Visibility="{x:Bind ViewModel.FailureIgnored, Mode=OneWay}" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-4,0,0" motion:Motion.Animate="True"
-                            Visibility="{x:Bind ViewModel.ShowsPolicyRow, Mode=OneWay}">
-                    <TextBlock Text="Default" Style="{StaticResource SettingsCardDescription}" VerticalAlignment="Center"
-                           Visibility="{x:Bind local:InspectorPane.ShowDefault(ViewModel.IsStep, ViewModel.PolicyIsSet), Mode=OneWay}" />
-                    <HyperlinkButton Command="{x:Bind ViewModel.ResetPolicyCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ResetPolicyTip, Mode=OneWay}"
-                                 Visibility="{x:Bind local:InspectorPane.ShowSet(ViewModel.IsStep, ViewModel.PolicyIsSet), Mode=OneWay}"
-                                 AutomationProperties.Name="Reset Stop the flow if failed">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <FontIcon Glyph="&#xE777;" FontSize="12" />
-                        <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                </StackPanel>
-                    </HyperlinkButton>
-                </StackPanel>
-                <!-- A fallback without hunting for an edge's menu: a new step, or one already in the flow, runs only if this fails. -->
-                <DropDownButton x:Name="FallbackButton" Margin="0,8,0,0" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
-                                ToolTipService.ToolTip="{x:Bind ViewModel.FallbackTip, Mode=OneWay}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE7BA;" FontSize="14" />
-                        <TextBlock Text="{x:Bind ViewModel.FallbackText, Mode=OneWay}" />
-                    </StackPanel>
-                    <DropDownButton.Flyout>
-                        <MenuFlyout x:Name="FallbackMenu" Placement="Bottom" Opening="OnFallbackMenuOpening" />
-                    </DropDownButton.Flyout>
-                </DropDownButton>
+                </Expander>
 
-                </StackPanel>
+                <!-- If it fails: hover or focus dims what wouldn't run (D-191). -->
+                <Button x:Name="FailRowButton" Style="{StaticResource PanelRowButton}" Click="OnOpenIfItFails" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind ViewModel.FailRow.AutomationName, Mode=OneWay}" AutomationProperties.HelpText="Opens a window"
+                        PointerEntered="OnPolicyHover" PointerExited="OnPolicyLeave" GotFocus="OnPolicyHover" LostFocus="OnPolicyLeave">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ContentControl Content="{x:Bind ViewModel.FailRow, Mode=OneWay}" ContentTemplate="{StaticResource PanelRowTemplate}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+                        <FontIcon Grid.Column="1" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+                <InfoBar IsOpen="{x:Bind ViewModel.HasDefaultsNotice, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasDefaultsNotice, Mode=OneWay}" Severity="Success" IsClosable="True" Message="{x:Bind ViewModel.DefaultsNotice, Mode=OneWay}"
+                         CloseButtonCommand="{x:Bind ViewModel.DismissDefaultsNoticeCommand}">
+                    <InfoBar.ActionButton>
+                        <Button Content="Undo" Command="{x:Bind ViewModel.UndoDefaultsCommand}" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
 
                 <!-- Connections: each edge at this step with its condition (UX §5.4). -->
-                <StackPanel Visibility="{x:Bind ViewModel.HasConnections, Mode=OneWay}" Spacing="8" motion:Motion.Animate="True">
-                    <TextBlock Text="Connections" Style="{StaticResource InspectorSection}" />
-                    <ContentControl IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch">
-                    <!-- No row transitions: the list is rebuilt on every load, so old rows slid out over the new ones. -->
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.Connections}" IsTabStop="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vmi:ConnectionViewModel">
-                                <StackPanel Spacing="4" Margin="0,0,0,8">
-                                    <TextBlock Text="{x:Bind Text}" TextTrimming="CharacterEllipsis" />
-                                    <ComboBox ItemsSource="{x:Bind Options}" SelectedIndex="{x:Bind WhenIndex, Mode=TwoWay}"
-                                              HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    </ContentControl>
-                </StackPanel>
-
-                <!-- Timing -->
-                <ContentControl IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch">
-                <StackPanel Visibility="{x:Bind ViewModel.IsStep, Mode=OneWay}" Spacing="8" motion:Motion.Animate="True">
-                    <TextBlock Text="Timing" Style="{StaticResource InspectorSection}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <NumberBox Header="Keep trying for" Value="{x:Bind ViewModel.KeepTryingFor, Mode=TwoWay}" Minimum="0" Maximum="86400"
-                                   Opacity="{x:Bind local:InspectorPane.Dim(ViewModel.KeepTryingForIsSet), Mode=OneWay}"
-                                   SpinButtonPlacementMode="Inline" MinWidth="200" />
-                        <TextBlock Text="s" VerticalAlignment="Bottom" Margin="0,0,0,8" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-4,0,0" motion:Motion.Animate="True">
-                        <TextBlock Text="Default" Style="{StaticResource SettingsCardDescription}" VerticalAlignment="Center"
-                                   Visibility="{x:Bind local:InspectorPane.ShowDefault(ViewModel.IsStep, ViewModel.KeepTryingForIsSet), Mode=OneWay}" />
-                        <HyperlinkButton Command="{x:Bind ViewModel.ResetKeepTryingForCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ResetKeepTryingForTip, Mode=OneWay}"
-                                         Visibility="{x:Bind local:InspectorPane.ShowSet(ViewModel.IsStep, ViewModel.KeepTryingForIsSet), Mode=OneWay}"
-                                         AutomationProperties.Name="Reset Keep trying for">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <FontIcon Glyph="&#xE777;" FontSize="12" />
-                                <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            </StackPanel>
-                        </HyperlinkButton>
-                    </StackPanel>
-                    <TextBlock Text="{x:Bind ViewModel.KeepTryingNote, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
-                    <NumberBox Header="Try again" Value="{x:Bind ViewModel.Retries, Mode=TwoWay}" Minimum="0" Maximum="10"
-                               Opacity="{x:Bind local:InspectorPane.Dim(ViewModel.RetriesIsSet), Mode=OneWay}"
-                               SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-4,0,0" motion:Motion.Animate="True">
-                        <TextBlock Text="Default" Style="{StaticResource SettingsCardDescription}" VerticalAlignment="Center"
-                                   Visibility="{x:Bind local:InspectorPane.ShowDefault(ViewModel.IsStep, ViewModel.RetriesIsSet), Mode=OneWay}" />
-                        <HyperlinkButton Command="{x:Bind ViewModel.ResetRetriesCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ResetRetriesTip, Mode=OneWay}"
-                                         Visibility="{x:Bind local:InspectorPane.ShowSet(ViewModel.IsStep, ViewModel.RetriesIsSet), Mode=OneWay}"
-                                         AutomationProperties.Name="Reset Try again">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <FontIcon Glyph="&#xE777;" FontSize="12" />
-                                <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            </StackPanel>
-                        </HyperlinkButton>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <NumberBox Header="Wait between tries" Value="{x:Bind ViewModel.RetryDelay, Mode=TwoWay}" Minimum="0" Maximum="86400"
-                                   Opacity="{x:Bind local:InspectorPane.Dim(ViewModel.RetryDelayIsSet), Mode=OneWay}"
-                                   SpinButtonPlacementMode="Inline" MinWidth="200" IsEnabled="{x:Bind ViewModel.CanRetryDelay, Mode=OneWay}" />
-                        <TextBlock Text="s" VerticalAlignment="Bottom" Margin="0,0,0,8" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-4,0,0" motion:Motion.Animate="True">
-                        <TextBlock Text="Default" Style="{StaticResource SettingsCardDescription}" VerticalAlignment="Center"
-                                   Visibility="{x:Bind local:InspectorPane.ShowDefault(ViewModel.IsStep, ViewModel.RetryDelayIsSet), Mode=OneWay}" />
-                        <HyperlinkButton Command="{x:Bind ViewModel.ResetRetryDelayCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ResetRetryDelayTip, Mode=OneWay}"
-                                         Visibility="{x:Bind local:InspectorPane.ShowSet(ViewModel.IsStep, ViewModel.RetryDelayIsSet), Mode=OneWay}"
-                                         AutomationProperties.Name="Reset Wait between tries">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <FontIcon Glyph="&#xE777;" FontSize="12" />
-                                <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            </StackPanel>
-                        </HyperlinkButton>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <NumberBox Header="Give up after" Value="{x:Bind ViewModel.Timeout, Mode=TwoWay}" Minimum="0" Maximum="86400"
-                                   Opacity="{x:Bind local:InspectorPane.Dim(ViewModel.TimeoutIsSet), Mode=OneWay}"
-                                   PlaceholderText="{x:Bind ViewModel.TimeoutPlaceholder, Mode=OneWay}" SpinButtonPlacementMode="Inline" MinWidth="200" />
-                        <TextBlock Text="s" VerticalAlignment="Bottom" Margin="0,0,0,8" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-4,0,0" motion:Motion.Animate="True">
-                        <TextBlock Text="Default" Style="{StaticResource SettingsCardDescription}" VerticalAlignment="Center"
-                                   Visibility="{x:Bind local:InspectorPane.ShowDefault(ViewModel.IsStep, ViewModel.TimeoutIsSet), Mode=OneWay}" />
-                        <HyperlinkButton Command="{x:Bind ViewModel.ResetTimeoutCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.ResetTimeoutTip, Mode=OneWay}"
-                                         Visibility="{x:Bind local:InspectorPane.ShowSet(ViewModel.IsStep, ViewModel.TimeoutIsSet), Mode=OneWay}"
-                                         AutomationProperties.Name="Reset Give up after">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <FontIcon Glyph="&#xE777;" FontSize="12" />
-                                <TextBlock Text="Reset" Style="{StaticResource SettingsCardDescription}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            </StackPanel>
-                        </HyperlinkButton>
-                    </StackPanel>
-                    <TextBlock Text="{x:Bind ViewModel.DefaultsCaption, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}"
-                               Visibility="{x:Bind ViewModel.HasDefaultsCaption, Mode=OneWay}" TextWrapping="Wrap" />
-                    <!-- Use these for all … steps… (DESIGN A5): the flyout says how many steps follow; Apply has Undo below. -->
-                    <Button Margin="0,4,0,0" HorizontalAlignment="Left" Content="{x:Bind ViewModel.UseForAllText, Mode=OneWay}"
-                            AutomationProperties.Name="{x:Bind ViewModel.UseForAllText, Mode=OneWay}">
-                        <Button.Flyout>
-                            <Flyout x:Name="UseForAllFlyout" Placement="Top">
-                                <StackPanel Spacing="8" MaxWidth="300">
-                                    <ItemsControl ItemsSource="{x:Bind ViewModel.UseForAllValues, Mode=OneWay}" IsTabStop="False" />
-                                    <TextBlock Text="{x:Bind ViewModel.UseForAllApplies, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button Content="Apply" Style="{StaticResource PrimaryButton}" Command="{x:Bind ViewModel.ApplyUseForAllCommand}" Click="OnUseForAllClosed" />
-                                        <Button Content="Cancel" Click="OnUseForAllClosed" />
+                <Expander IsExpanded="{x:Bind ViewModel.ConnectionsRow.IsOpen, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Header="{x:Bind ViewModel.ConnectionsRow, Mode=OneWay}" HeaderTemplate="{StaticResource PanelRowTemplate}"
+                          AutomationProperties.Name="{x:Bind ViewModel.ConnectionsRow.AutomationName, Mode=OneWay}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Nothing runs before or after it yet." Style="{StaticResource SettingsCardDescription}"
+                                   Visibility="{x:Bind local:InspectorPane.Not(ViewModel.HasConnections), Mode=OneWay}" />
+                        <ContentControl IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" IsTabStop="False" HorizontalContentAlignment="Stretch">
+                        <!-- No row transitions: the list is rebuilt on every load, so old rows slid out over the new ones. -->
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.Connections}" IsTabStop="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vmi:ConnectionViewModel">
+                                    <StackPanel Spacing="4" Margin="0,0,0,8">
+                                        <TextBlock Text="{x:Bind Text}" TextTrimming="CharacterEllipsis" />
+                                        <ComboBox ItemsSource="{x:Bind Options}" SelectedIndex="{x:Bind WhenIndex, Mode=TwoWay}"
+                                                  HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
                                     </StackPanel>
-                                </StackPanel>
-                            </Flyout>
-                        </Button.Flyout>
-                    </Button>
-                    <InfoBar IsOpen="{x:Bind ViewModel.HasDefaultsNotice, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasDefaultsNotice, Mode=OneWay}" Severity="Success" IsClosable="True" Message="{x:Bind ViewModel.DefaultsNotice, Mode=OneWay}"
-                             CloseButtonCommand="{x:Bind ViewModel.DismissDefaultsNoticeCommand}">
-                        <InfoBar.ActionButton>
-                            <Button Content="Undo" Command="{x:Bind ViewModel.UndoDefaultsCommand}" />
-                        </InfoBar.ActionButton>
-                    </InfoBar>
-                </StackPanel>
-                </ContentControl>
-                </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        </ContentControl>
+                    </StackPanel>
+                </Expander>
+
+                <!-- D-129 (DESIGN §5.4): what this step gives later steps; a click copies the text to paste into a box that takes values. -->
+                <Expander IsExpanded="{x:Bind ViewModel.ValuesRow.IsOpen, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Header="{x:Bind ViewModel.ValuesRow, Mode=OneWay}" HeaderTemplate="{StaticResource PanelRowTemplate}"
+                          AutomationProperties.Name="{x:Bind ViewModel.ValuesRow.AutomationName, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsStep, Mode=OneWay}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="This step gives later steps no values." Style="{StaticResource SettingsCardDescription}"
+                                   Visibility="{x:Bind local:InspectorPane.Not(ViewModel.HasGivenValues), Mode=OneWay}" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.GivenValues, Mode=OneWay}" IsTabStop="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vmi:GivenValueViewModel">
+                                    <Button Tag="{x:Bind}" Click="OnCopyGivenValue" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                            AutomationProperties.Name="{x:Bind AutomationName}" ToolTipService.ToolTip="Copy it to paste into a text setting">
+                                        <StackPanel>
+                                            <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind Help}" Visibility="{x:Bind HasHelp}" Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{x:Bind Note, Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </Expander>
             </StackPanel>
 

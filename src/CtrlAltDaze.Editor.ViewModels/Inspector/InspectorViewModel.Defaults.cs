@@ -8,8 +8,8 @@ namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 
 /// <summary>
 /// The Timing and "If it fails" rows of a step as Default / Set (D-080, DESIGN A5): each row shows the effective value,
-/// dimmer when the step inherits it, with a Reset that clears only that field; "Use these for all … steps…" writes the
-/// effective values to <c>settings.stepDefaults</c>.
+/// dimmer when the step inherits it, with a Reset that clears only that field; "Also use this for all … steps" writes the
+/// effective values to <c>settings.stepDefaults</c>. One step's rows are in its "If it fails" window (D-194).
 /// </summary>
 public sealed partial class InspectorViewModel
 {
@@ -38,9 +38,6 @@ public sealed partial class InspectorViewModel
     public partial string ResetTimeoutTip { get; private set; } = "";
 
     [ObservableProperty]
-    public partial string ResetRetriesTip { get; private set; } = "";
-
-    [ObservableProperty]
     public partial string ResetRetryDelayTip { get; private set; } = "";
 
     [ObservableProperty]
@@ -56,19 +53,15 @@ public sealed partial class InspectorViewModel
 
     public bool HasDefaultsCaption => DefaultsCaption.Length > 0;
 
-    /// <summary>"Use these for all Set default device steps…"</summary>
+    /// <summary>"Also use this for all Set default device steps".</summary>
     [ObservableProperty]
     public partial string UseForAllText { get; private set; } = "";
-
-    /// <summary>The values the flyout lists, one per line.</summary>
-    [ObservableProperty]
-    public partial IReadOnlyList<string> UseForAllValues { get; private set; } = [];
 
     /// <summary>"Applies to 3 other steps in 2 flows that don't set their own".</summary>
     [ObservableProperty]
     public partial string UseForAllApplies { get; private set; } = "";
 
-    /// <summary>"Saved as the default for Set default device steps" after Apply; empty when none.</summary>
+    /// <summary>"Saved as the default for Set default device steps" after Done; empty when none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDefaultsNotice))]
     public partial string DefaultsNotice { get; private set; } = "";
@@ -86,13 +79,12 @@ public sealed partial class InspectorViewModel
         Retries = effective.RetryCount;
         RetryDelay = effective.RetryDelay.TotalSeconds;
         KeepTryingFor = effective.RetryFor?.TotalSeconds ?? 0;
-        KeepTryingNote = effective.RetryFor is null ? "Starts the step again until it works. 0 = off."
-            : $"Starts the step again until it works, for {Seconds(effective.RetryFor.Value)} in all"
-                + (effective.RetryCount > 0 ? $" or {Times(effective.RetryCount)}, whichever comes first." : ".")
-                + (effective.Timeout < effective.RetryFor ? $" One try gets {Seconds(effective.Timeout)}." : "")
-                + (KeepTrying.MayDoTwice(step) ? " A try that ran out of time isn't repeated: it may have worked, and this would do it twice." : "");
+        KeepTryingNote = effective.RetryFor is null ? "" : string.Join(" ",
+        [
+            .. effective.RetryCount > 0 ? ["It stops at the time or the number of tries, whichever comes first."] : Array.Empty<string>(),
+            .. KeepTrying.MayDoTwice(step) ? ["A try that ran out of time isn't repeated: it may have worked, and this would do it twice."] : Array.Empty<string>(),
+        ]);
         Timeout = effective.Timeout.TotalSeconds;
-        TimeoutPlaceholder = descriptor is null ? "" : Seconds(descriptor.DefaultTimeout);
 
         TimeoutIsSet = step.Timeout is not null;
         RetriesIsSet = step.RetryCount is not null;
@@ -101,31 +93,15 @@ public sealed partial class InspectorViewModel
         PolicyIsSet = step.OnFailure is not null;
         var inherited = StepSettings.Resolve(step with { Timeout = null, RetryCount = null, RetryDelay = null, RetryFor = null, OnFailure = null }, descriptor, typeDefault);
         ResetTimeoutTip = $"Use the default ({Seconds(inherited.Timeout)})";
-        ResetRetriesTip = $"Use the default ({Times(inherited.RetryCount)})";
         ResetRetryDelayTip = $"Use the default ({Seconds(inherited.RetryDelay)})";
         ResetKeepTryingForTip = $"Use the default ({(inherited.RetryFor is { } usual ? Seconds(usual) : "off")})";
         ResetPolicyTip = $"Use the default ({StepDefaultRow.OnOff(inherited.OnFailure).ToLowerInvariant()})";
 
         var title = descriptor?.Title ?? step.Step;
         DefaultsCaption = typeDefault is { IsEmpty: false } ? $"From the default for {title} steps" : "";
-        UseForAllText = $"Use these for all {title} steps…";
-        UseForAllValues =
-        [
-            $"Give up after {Seconds(effective.Timeout)}",
-            .. effective.RetryFor is { } forAll ? [$"Keep trying for {Seconds(forAll)}, wait {Seconds(effective.RetryDelay)} between tries"] : Array.Empty<string>(),
-            effective.RetryCount == 0 && effective.RetryFor is not null ? "Any number of tries" : effective.RetryCount > 0
-                ? $"Try again {Times(effective.RetryCount)}, wait {Seconds(effective.RetryDelay)} between tries"
-                : "Don't try again",
-            .. ShowsStopSwitch ? [StepDefaultRow.Policy(effective.OnFailure)] : Array.Empty<string>(),
-        ];
-        if (descriptor?.Conditions.Count > 0 && effective.Only is { } only)
-        {
-            if (only != StepNode.OnlyAlways)
-                UseForAllValues = [.. UseForAllValues, "Only if " + CanvasNodeViewModel.OnlyLabel(step.Step, only)];
-            else if (typeDefault?.Only is not null)
-                UseForAllValues = [.. UseForAllValues, "Always"]; // overrides the current default
-        }
+        UseForAllText = $"Also use this for all {title} steps";
         UseForAllApplies = Applies(step);
+        LoadTries(step, effective, typeDefault);
 
         if (_noticeNode != step.Id)
             DefaultsNotice = "";
@@ -142,8 +118,7 @@ public sealed partial class InspectorViewModel
         foreach (var flow in _session.Current.Flows)
         {
             var n = flow.Nodes.OfType<StepNode>().Count(s => s.Step == self.Step && !(flow.Id == FlowId && s.Id == self.Id)
-                && (s.Timeout is null || s.RetryCount is null || s.RetryDelay is null || s.OnFailure is null || keepsTrying && s.RetryFor is null
-                    || s.Only is null && ProviderCatalog.Find(s.Step)?.Conditions.Count > 0));
+                && (s.Timeout is null || s.RetryCount is null || s.RetryDelay is null || s.OnFailure is null || keepsTrying && s.RetryFor is null));
             steps += n;
             flows += n > 0 ? 1 : 0;
         }
@@ -168,7 +143,7 @@ public sealed partial class InspectorViewModel
     private void ResetPolicy() => EditStep(s => s with { OnFailure = null });
 
     /// <summary>
-    /// "Use these for all … steps…" → Apply: the step's effective values become the type's default. Steps keep what
+    /// "Also use this for all … steps" on Done: the step's effective values become the type's default. Steps keep what
     /// they set; the ones that inherit follow. Undo restores the previous entry.
     /// </summary>
     [RelayCommand]
@@ -186,10 +161,8 @@ public sealed partial class InspectorViewModel
             RetryCount = effective.RetryCount,
             RetryFor = effective.RetryFor,
             RetryDelay = effective.TriesAgain ? effective.RetryDelay : _previousDefault?.RetryDelay,
-            // Only what the panel shows: an older "ignore" isn't given to more steps (D-185), nor a value that changes nothing here (D-191).
+            // Only what the window shows, so not "Only if": an older "ignore" isn't given to more steps (D-185), nor a value that changes nothing here (D-191).
             OnFailure = ShowsStopSwitch ? effective.OnFailure : _previousDefault?.OnFailure,
-            // "Always" with no condition default is the built-in: no key (B8).
-            Only = effective.Only == StepNode.OnlyAlways && _previousDefault?.Only is null ? null : effective.Only,
         });
         _noticeNode = step.Id;
         DefaultsNotice = $"Saved as the default for {ProviderCatalog.Find(step.Step)?.Title ?? step.Step} steps";

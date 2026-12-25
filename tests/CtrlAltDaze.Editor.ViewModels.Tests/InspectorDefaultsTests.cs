@@ -5,7 +5,7 @@ using CtrlAltDaze.Editor.ViewModels.Inspector;
 
 namespace CtrlAltDaze.Editor.ViewModels.Tests;
 
-/// <summary>T14.4: the inspector's Default / Set rows, Reset, "Use these for all … steps…", chips and the D-059 switch.</summary>
+/// <summary>T14.4: the inspector's Default / Set rows, Reset, "Also use this for all … steps", chips and the D-059 switch.</summary>
 public sealed class InspectorDefaultsTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "CtrlAltDaze.Tests-" + Guid.NewGuid().ToString("N"));
@@ -53,12 +53,10 @@ public sealed class InspectorDefaultsTests : IDisposable
 
         _inspector.Retries = 0; // the pause still belongs to the time
         Assert.Equal(TimeSpan.FromSeconds(4), Step("vol").RetryDelay);
-        Assert.True(_inspector.CanRetryDelay);
 
         _inspector.KeepTryingFor = 0;
         Assert.Null(Step("vol").RetryFor);
         Assert.Null(Step("vol").RetryDelay);
-        Assert.False(_inspector.CanRetryDelay);
     }
 
     [Fact]
@@ -130,9 +128,8 @@ public sealed class InspectorDefaultsTests : IDisposable
     {
         _canvas.Select("w1");
         _inspector.Timeout = 4;
-        Assert.Equal("Use these for all Wait steps…", _inspector.UseForAllText);
+        Assert.Equal("Also use this for all Wait steps", _inspector.UseForAllText);
         Assert.Contains("Applies to 1 other step in 1 flow", _inspector.UseForAllApplies);
-        Assert.Contains("Give up after 4 s", _inspector.UseForAllValues);
 
         _inspector.ApplyUseForAllCommand.Execute(null);
 

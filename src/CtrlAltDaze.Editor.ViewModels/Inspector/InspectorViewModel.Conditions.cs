@@ -38,14 +38,11 @@ public sealed partial class InspectorViewModel
 
     /// <summary>A check step (<c>area.check</c>): it fails when the answer isn't what the user chose.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PolicySectionTitle), nameof(StopSwitchText), nameof(FallbackText), nameof(FallbackTip))]
+    [NotifyPropertyChangedFor(nameof(PolicySectionTitle), nameof(StopSwitchText), nameof(FallbackTip))]
     public partial bool IsCheck { get; private set; }
 
     /// <summary>"If it isn't" for a check, else "If it fails".</summary>
     public string PolicySectionTitle => IsCheck ? "If it isn't" : "If it fails";
-
-    /// <summary>The fallback menu's button.</summary>
-    public string FallbackText => IsCheck ? "If it isn't, run…" : "If it fails, run…";
 
     public string FallbackTip => IsCheck ? "Add a step that runs only if the answer is no" : "Add a step that runs only if this one fails";
 

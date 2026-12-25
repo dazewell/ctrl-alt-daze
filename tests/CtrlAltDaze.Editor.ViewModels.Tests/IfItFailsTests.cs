@@ -84,7 +84,7 @@ public sealed class IfItFailsTests : IDisposable
         Assert.Equal("If Connect (Technics) fails", _inspector.FailTitle);
         Assert.Equal("Runs: Set default device (SONY)\nDoesn't run: Set default device (Technics), Tell me (Hi)", _inspector.FailText);
         Assert.False(_inspector.ShowsStopSwitch);
-        Assert.StartsWith("If it fails: runs Set default device (SONY)", _inspector.StepMoreText);
+        Assert.Equal("Run Set default device (SONY)", _inspector.FailRow.Value);
     }
 
     [Fact]

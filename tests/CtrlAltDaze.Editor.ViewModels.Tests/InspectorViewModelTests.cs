@@ -80,7 +80,6 @@ public sealed class InspectorViewModelTests : IDisposable
         Assert.Equal(3, _inspector.Retries);
         Assert.Equal(1, _inspector.RetryDelay);
         Assert.Equal(5, _inspector.Timeout);
-        Assert.Equal("10 s", _inspector.TimeoutPlaceholder);
     }
 
     [Fact]

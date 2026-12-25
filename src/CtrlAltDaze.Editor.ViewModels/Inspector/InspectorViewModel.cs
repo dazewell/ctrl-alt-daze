@@ -185,20 +185,13 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial double Timeout { get; set; } = double.NaN;
 
-    /// <summary>"10 s" — what an empty "Give up after" means.</summary>
-    [ObservableProperty]
-    public partial string TimeoutPlaceholder { get; private set; } = "";
-
     /// <summary>"Keep trying for", seconds; 0 = off (D-188).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanRetryDelay))]
     public partial double KeepTryingFor { get; set; }
 
-    /// <summary>What "Keep trying for" does together with the settings below it.</summary>
+    /// <summary>What the two limits do together, and why a try may not be repeated; "" when there is nothing to say.</summary>
     [ObservableProperty]
     public partial string KeepTryingNote { get; private set; } = "";
-
-    public bool CanRetryDelay => Retries > 0 || KeepTryingFor > 0;
 
     // ---- Test this step ----
 
@@ -431,7 +424,6 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
         Name = step.Name ?? "";
         LoadTiming(step, descriptor);
         LoadOnlyIf(step, descriptor);
-        OnPropertyChanged(nameof(CanRetryDelay));
 
         if (step.Step != _stepType || Fields.Count == 0 && descriptor?.Params.Count > 0)
         {
@@ -945,7 +937,6 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
 
     partial void OnRetriesChanged(double value)
     {
-        OnPropertyChanged(nameof(CanRetryDelay));
         var count = double.IsNaN(value) ? 0 : (int)Math.Clamp(Math.Round(value), 0, MaxRetries);
         EditStep(s =>
         {
@@ -971,7 +962,10 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
         TimeSpan? all = double.IsNaN(value) || value <= 0 ? TypeDefault(s.Step)?.RetryFor is null ? null : TimeSpan.Zero
             : TimeSpan.FromMilliseconds(Math.Round(value * 1000));
         var next = s with { RetryFor = all };
-        return StepSettings.Resolve(next, null, TypeDefault(s.Step)).TriesAgain ? next : next with { RetryDelay = null };
+        var settings = StepSettings.Resolve(next, null, TypeDefault(s.Step));
+        // Without the time, the count's tries keep the pause the time gave them.
+        return !settings.TriesAgain ? next with { RetryDelay = null }
+            : settings.RetryFor is null && next.RetryDelay is null && TypeDefault(s.Step)?.RetryDelay is null ? next with { RetryDelay = KeepTrying.LeastPause } : next;
     });
 
     private bool KeepsTrying(StepNode s) => StepSettings.Resolve(s, null, TypeDefault(s.Step)).RetryFor is not null;

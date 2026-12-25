@@ -76,7 +76,6 @@ public sealed class ConditionsEditorTests : IDisposable
         Assert.False(_inspector.HasOnlyIf);
         Assert.False(_inspector.IsCheck);
         Assert.Equal("If it fails", _inspector.PolicySectionTitle);
-        Assert.Equal("If it fails, run…", _inspector.FallbackText);
     }
 
     [Fact]
@@ -111,7 +110,7 @@ public sealed class ConditionsEditorTests : IDisposable
         list.Add(Way("power.battery"));
         Assert.Equal(["network.wifi", "power.battery"], Bt.OnlyIf.Select(c => c.Step));
         Assert.Equal(["if1", "if2"], Bt.OnlyIf.Select(c => c.Id));
-        Assert.Contains("Wi-Fi: Home, connected and the battery level: 20, at least this much", _inspector.StepMoreText);
+        Assert.Contains("Wi-Fi: Home, connected and the battery level: 20, at least this much", _inspector.OnlyIfRow.Value);
 
         _canvas.Undo();
         Assert.Equal("Home", Assert.IsType<ScalarParam>(Assert.Single(Bt.OnlyIf).With["network"]).Text);
