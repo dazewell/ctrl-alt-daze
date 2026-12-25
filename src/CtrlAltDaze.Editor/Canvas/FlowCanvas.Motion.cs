@@ -16,7 +16,7 @@ namespace CtrlAltDaze.Editor.Canvas;
 public sealed partial class FlowCanvas
 {
     private readonly HashSet<string> _animated = new(StringComparer.Ordinal); // views the glide moves or fades
-    private bool _motionFrames;
+    private bool _motionFrames, _ended;
     private readonly FrameProbe _gestureProbe = new(), _glideProbe = new();
 
     /// <summary>After a re-layout: shows the scene's new glide from its first frame, or ends the one shown.</summary>
@@ -106,10 +106,17 @@ public sealed partial class FlowCanvas
         view.Place(); // size and opacity as laid out
     }
 
+    /// <summary>The app's window closes: no frame may arrive any more. One during the teardown ends the process with 0xC000027B (X-024).</summary>
+    public void End()
+    {
+        _ended = true;
+        UpdateFrames();
+    }
+
     /// <summary>Subscribes the per-frame handler while a gesture or a glide needs it; removes it otherwise (idle = zero).</summary>
     private void UpdateFrames()
     {
-        var on = _gestureFrames || _motionFrames || _edgeFrames;
+        var on = !_ended && (_gestureFrames || _motionFrames || _edgeFrames);
         if (on == _onFrames)
             return;
         _onFrames = on;

@@ -944,8 +944,8 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             return s with
             {
                 RetryCount = count == 0 && inherited?.RetryCount is null ? null : count,
-                // A first retry waits 1 s unless the type's default has a delay of its own.
-                RetryDelay = count == 0 ? KeepsTrying(s) ? s.RetryDelay : null : s.RetryDelay ?? (inherited?.RetryDelay is null ? TimeSpan.FromSeconds(1) : null),
+                // A first retry waits 1 s unless the type's default has a delay of its own; with a time limit it does anyway.
+                RetryDelay = count == 0 ? KeepsTrying(s) ? s.RetryDelay : null : s.RetryDelay ?? (inherited?.RetryDelay is null && !KeepsTrying(s) ? TimeSpan.FromSeconds(1) : null),
             };
         });
     }

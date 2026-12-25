@@ -54,7 +54,9 @@ internal sealed partial class IfItFailsPage : UserControl, IPanelPage
         }
         TryBoxes.ColumnSpacing = narrow ? 0 : 16;
         TryBoxes.RowSpacing = narrow ? 8 : 0;
-        TimeoutHost.MaxWidth = narrow ? double.PositiveInfinity : 340;
+        // Not MaxWidth: a stretched element that can't fill its place stands in the middle of it.
+        TimeoutHost.Width = narrow ? double.NaN : 340;
+        TimeoutHost.HorizontalAlignment = narrow ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)

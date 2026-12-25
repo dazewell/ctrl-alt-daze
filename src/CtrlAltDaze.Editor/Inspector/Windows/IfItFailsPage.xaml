@@ -76,8 +76,8 @@
                     </Grid>
                 </StackPanel>
             </StackPanel>
-            <ContentControl Content="{x:Bind ViewModel.TimeoutBox}" ContentTemplate="{StaticResource SettingBoxTemplate}" IsTabStop="False" MaxWidth="340"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" x:Name="TimeoutHost" />
+            <ContentControl Content="{x:Bind ViewModel.TimeoutBox}" ContentTemplate="{StaticResource SettingBoxTemplate}" IsTabStop="False"
+                            HorizontalContentAlignment="Stretch" x:Name="TimeoutHost" />
             <TextBlock Text="{x:Bind ViewModel.DefaultsCaption, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasDefaultsCaption, Mode=OneWay}"
                        Style="{StaticResource SettingsCardDescription}" />
         </StackPanel>

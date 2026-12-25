@@ -177,3 +177,8 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
   unchecked. X-018's `StackLayout` made it worse: it lets go of buttons outside the visible area. The view model and the file were right all along, so no view-model test can see this.
 - Fix: every `RadioButtons` in the pane goes through `OnRadioButtonsLoaded`: `StackedLayout` (never lets go of an item) and the button at `SelectedIndex` checked when it is made. A new one needs the same `Loaded`.
 - `scripts/tests/editor-choices.ps1` (CI) opens the real editor and reads the buttons.
+
+## X-024 · 2026-12-25 · The editor crashed on close after "Don't save" (0xC000027B in CoreMessagingXP.dll)
+- Discarding a change that resizes a step (a badge goes, like Keep trying's) starts the canvas's glide, and the app closed while `CompositionTarget.Rendering` was still subscribed. A change that moves nothing closed cleanly, and so did
+  a close 0.7 s later. Not the cause, though tried first: focus going back to the panel's row, and closing from inside the dialog's own closing.
+- Fix: `FlowCanvas.End()` from the window's `Closed`. Anything else that listens to `CompositionTarget.Rendering` must stop there too. Nothing managed is raised: `editor-choices.ps1` prints Windows' own report.

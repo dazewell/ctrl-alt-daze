@@ -61,6 +61,20 @@ public sealed class PanelWindowTests : IDisposable
         return _inspector.OpenIfItFails()!;
     }
 
+    [Fact]
+    public void ANumberOfTriesLeavesThePauseOfATimeLimitAtItsDefault()
+    {
+        Open("vol");
+        _inspector.KeepsTryingOn = true;
+        var pause = _inspector.PauseBox.Text;
+
+        _inspector.TriesBox.Text = "3";
+
+        Assert.Null(Step("vol").RetryDelay);
+        Assert.False(_inspector.PauseBox.IsSet);
+        Assert.Equal(pause, _inspector.PauseBox.Text);
+    }
+
     // ---- The edit session ----
 
     [Fact]

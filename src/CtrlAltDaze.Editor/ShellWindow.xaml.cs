@@ -128,6 +128,7 @@ public sealed partial class ShellWindow : Window
         HookBackForward(hwnd);
         Closed += (_, _) =>
         {
+            FlowCanvasControl.End();
             _watcher?.Dispose();
             _watchDelay.Stop();
             ViewModel.Session.PropertyChanged -= OnSessionChanged;

@@ -683,7 +683,6 @@ public sealed partial class InspectorPane : UserControl
 
     private PanelWindow? _window;
     private Task _windowShown = Task.CompletedTask; // until it is gone and forgotten
-    private bool _leaving; // no focus back to the row: that dims the canvas, and an app closing during the fade crashed (0xC000027B in CoreMessagingXP)
 
     // A box of the panel the click took the focus from hands over its text after the click: open once it has, or it would count as an edit of the window.
     private void OnOpenIfItFails(object sender, RoutedEventArgs e) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
@@ -707,8 +706,7 @@ public sealed partial class InspectorPane : UserControl
         {
             _window = null;
         }
-        if (!_leaving)
-            row.Focus(FocusState.Programmatic);
+        row.Focus(FocusState.Programmatic);
     }
 
     /// <summary>
@@ -719,10 +717,8 @@ public sealed partial class InspectorPane : UserControl
     {
         if (_window is not { } window)
             return;
-        _leaving = true;
         window.Keep();
         await Task.WhenAny(_windowShown, Task.Delay(TimeSpan.FromSeconds(1)));
-        _leaving = false;
         // This runs inside the dialog's own closing: let that finish before the caller closes the app or asks something.
         var settled = new TaskCompletionSource();
         if (DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => settled.TrySetResult()))
