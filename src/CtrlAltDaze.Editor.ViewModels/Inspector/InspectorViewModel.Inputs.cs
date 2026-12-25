@@ -186,8 +186,9 @@ public sealed partial class InspectorViewModel
 
     internal void AddInputAnswer(string name, string text) => EditInput(name, (f, input) => WithInput(f, name, input with { Choices = [.. input.Choices, text] }));
 
-    internal void SetInputDefaultAnswer(string name, int index) => EditInput(name, (f, input) => index < input.Choices.Count
-        ? WithInput(f, name, input with { Default = StepAnswers.Parse(input.Choices[index]).Value }) : f);
+    /// <summary>Past the last answer = none.</summary>
+    internal void SetInputDefaultAnswer(string name, int index) => EditInput(name, (f, input) =>
+        WithInput(f, name, input with { Default = index < input.Choices.Count ? StepAnswers.Parse(input.Choices[index]).Value : "" }));
 
     internal void SetInputAsk(string name, bool ask) =>
         EditInput(name, (f, input) => input.Ask == ask ? f : WithInput(f, name, input with { Ask = ask }));

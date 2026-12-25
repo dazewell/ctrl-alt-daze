@@ -292,4 +292,20 @@ public sealed class TableWindowsTests : IDisposable
         Assert.Equal("device", _inspector.Outputs.Single().Name);
         Assert.False(_canvas.CanUndo);
     }
+
+    [Fact]
+    public void AnInputWithAnswersCanHaveNoDefault()
+    {
+        Assert.NotNull(_inspector.OpenInputs());
+        var input = _inspector.Inputs.Single(i => i.Name == "long");
+        Assert.True(input.PicksDefault);
+
+        input.DefaultIndex = input.DefaultOptions.ToList().IndexOf("Nothing");
+
+        Assert.Equal("", Long.Default);
+        Assert.Equal("Nothing", input.DefaultOptions[input.DefaultIndex]);
+        input.DefaultIndex = 0;
+        Assert.Equal("1h", Long.Default);
+        Assert.Equal(0, input.DefaultIndex);
+    }
 }

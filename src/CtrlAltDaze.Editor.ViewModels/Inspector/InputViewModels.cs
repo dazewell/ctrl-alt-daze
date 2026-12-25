@@ -244,10 +244,13 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
     {
         var at = input.Choices.ToList().FindIndex(c => StepAnswers.Same(StepAnswers.Parse(c).Value, input.Default));
         List<string> options = [.. Answers.Rows.Select(r => r.Text)];
-        if (at < 0 && options.Count > 0)
+        if (options.Count > 0)
         {
-            at = options.Count;
-            options.Add(input.Default.Length == 0 ? NoDefault : $"{input.Default} (not one of the answers)");
+            options.Add(NoDefault);
+            if (at < 0 && input.Default.Length > 0)
+                options.Add($"{input.Default} (not one of the answers)");
+            if (at < 0)
+                at = options.Count - 1;
         }
         if (!options.SequenceEqual(DefaultOptions))
             DefaultOptions = options;
@@ -255,11 +258,12 @@ public sealed partial class FlowInputViewModel : DevicePickerViewModel
         OnPropertyChanged(nameof(DefaultIndex)); // the drop-down drops its selection when its rows are replaced
     }
 
-    internal const string NoDefault = "None yet";
+    /// <summary>After the answers: no default, as an empty box where there are none.</summary>
+    internal const string NoDefault = "Nothing";
 
     partial void OnDefaultIndexChanged(int value)
     {
-        if (!Loading && value >= 0 && value < Answers.Rows.Count)
+        if (!Loading && value >= 0 && value <= Answers.Rows.Count)
             _owner.SetInputDefaultAnswer(Name, value);
     }
 
