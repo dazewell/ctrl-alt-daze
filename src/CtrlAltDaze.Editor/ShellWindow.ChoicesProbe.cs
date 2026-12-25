@@ -334,6 +334,7 @@ public sealed partial class ShellWindow
             await Choose("LaterChoice");
             Say($"Later: [{Chosen()}] [{Settings()}] [{InspectorPaneControl.OpenWindow?.ViewModel.Sentence}]", Chosen() == "LaterChoice" && Settings() == "After, Warn a minute before"
                 && ViewModel.Editor!.Flow?.FindNode("each") is Core.Model.StepNode late && !late.With.ContainsKey("forEach"));
+            await Picture("run-flow-later");
             await Choose("EachChoice");
             Say("choosing back takes it back", Equals(ViewModel.Editor!.Flow, before));
             await Choose("RepeatChoice");
@@ -342,6 +343,7 @@ public sealed partial class ShellWindow
             await Click(InspectorPaneControl, "NeedsRowButton");
             focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot) as TextBox;
             Say($"What it needs has the focus: [{(focused is null ? "" : NameOf(focused))}]", focused is not null && NameOf(focused) == "Program");
+            await Picture("run-flow-needs");
             focused!.Text = "steam"; // still being typed as Done is pressed
             Under<Button>(InspectorPaneControl.OpenWindow!).First(b => b.Name == "DoneButton").Focus(FocusState.Programmatic);
             await Settle();
@@ -372,6 +374,7 @@ public sealed partial class ShellWindow
             var stored = (ViewModel.Editor!.Flow?.FindNode("text") as Core.Model.StepNode)?.With.GetValueOrDefault("text") as Core.Model.ScalarParam;
             Say($"a value goes in at the caret: [{stored?.Text.ReplaceLineEndings("|")}], then [{large.SelectionStart}]", stored?.Text == "First line\nSecond {ask.answer}" && large.SelectionStart == large.Text.Length
                 && ReferenceEquals(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot), large));
+            Say($"nothing is said about failures: [{InspectorPaneControl.OpenWindow?.ViewModel.Sentence}]", InspectorPaneControl.OpenWindow?.ViewModel.HasSentence == false);
             await Picture("text");
             await Click(InspectorPaneControl.OpenWindow, "DoneButton");
             ViewModel.Editor!.Undo();

@@ -388,6 +388,8 @@ public sealed partial class InspectorViewModel
             var word = label.Split(' ')[0];
             var proper = word.Length > 1 && char.IsUpper(word[1]) || word is "Bluetooth" or "Android" or "Windows";
             var text = proper ? label : char.ToLowerInvariant(label[0]) + label[1..];
+            if (text.EndsWith('s') && !text.EndsWith("ss", StringComparison.Ordinal))
+                return text; // "headphones", not "a headphones"
             return ("aeiou".Contains(char.ToLowerInvariant(text[0]), StringComparison.Ordinal) ? "an " : "a ") + text;
         }
         var parts = flow.Inputs.Values.Where(i => i.Label.Length > 0).Select(i => Article(i.Label)).ToList();

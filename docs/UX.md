@@ -230,7 +230,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   handle's menu; the focus goes along and Narrator hears the new place. "Add an answer", "Use a list from an earlier step" (each line is one). Yes/No, devices and flows only show What it runs. Under it "How it will look", a picture that takes no focus. The step's default follows its answer when that is
   reworded. Connections and the line's menu offer the same answers.
 - **Open larger** window (D-198), titled like the setting (Script, Body, Message, Arguments…): the text with room, its values as pills and its help under it; beside it (under it when narrow) "Values you can use", by step. A click puts one in at the caret, in place of what is selected, and typing goes on.
-  A setting that takes no values (a script) has the whole width. Not with several steps selected, nor for a list that is in a window already.
+  The pills start a new line where the text does. A setting that takes no values (a script) has the whole width. Not with several steps selected, nor for a list that is in a window already.
 - Connections: one row per edge at the step ("Runs after Connect", "Show message runs after this") with a
   ComboBox "Success" / "Failure" / "Always".
 - **Wait (D-186):** the picker "Wait" on top: "For a time" (How long) or "Until something is true". Until has the row "Until" ("Goes on as soon as all of these are true."), and

@@ -73,7 +73,7 @@
         </DataTemplate>
         <!-- One piece of what a setting uses: plain words, or a value as a pill (D-129). -->
         <DataTemplate x:Key="PillTemplate" x:DataType="vmi:PillSegment">
-            <Grid>
+            <Grid local:WrapLayout.StartsLine="{x:Bind StartsLine}">
                 <TextBlock Text="{x:Bind Text}" Visibility="{x:Bind IsPlain}" VerticalAlignment="Center" TextWrapping="Wrap"
                            Style="{StaticResource SettingsCardDescription}" AutomationProperties.AccessibilityView="Raw" />
                 <Button Visibility="{x:Bind IsPill}" Tag="{x:Bind}" Click="OnPillClick" KeyDown="OnPillKeyDown"

@@ -126,6 +126,8 @@ public sealed partial class InspectorViewModel
     [ObservableProperty]
     public partial bool AlsoForAll { get; set; }
 
+    private bool _failShown; // the open window is this one
+
     /// <summary>Opens the window for the selected step or card; null when it can't be edited now.</summary>
     public PanelWindowViewModel? OpenIfItFails()
     {
@@ -142,6 +144,7 @@ public sealed partial class InspectorViewModel
         Window = new(_canvas, FailRow.Glyph, PolicySectionTitle, NameOf(id), () => !boxes.Any(b => b.HasError), () => AlsoForAll, done =>
         {
             Window = null;
+            _failShown = false;
             foreach (var box in boxes)
             {
                 box.IsActive = false;
@@ -154,6 +157,7 @@ public sealed partial class InspectorViewModel
         });
         foreach (var box in boxes)
             box.PropertyChanged += OnBoxChanged;
+        _failShown = true;
         SayTries();
         return Window;
 
@@ -188,8 +192,8 @@ public sealed partial class InspectorViewModel
         FallbackNote = _failure?.Unit is { } unit
             && _canvas.Edges.Where(e => e.From == unit && e.When == EdgeWhen.Failure).Select(e => e.To).ToList() is { Count: > 0 } targets
             ? "Now: " + Names(targets) : "Nothing yet. For example: tell me on Telegram.";
-        if (_shown is not null)
-            return; // the open window is another one
+        if (!_failShown)
+            return; // no window, or another one
         Window?.Say(TriesSentence(settings), Tries is not { } strip ? ""
             : strip.Tries == 1 ? $"There is time for only one try, if it takes its full {RunWords.InFull(settings!.Timeout)}."
             : $"About {strip.Tries} tries, if each one takes its full {RunWords.InFull(settings!.Timeout)}.");

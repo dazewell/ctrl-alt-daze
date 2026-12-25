@@ -13,10 +13,10 @@
         </Style>
     </UserControl.Resources>
 
-    <StackPanel Spacing="24">
+    <StackPanel Spacing="16">
         <ContentControl x:Name="FlowHost" IsTabStop="False" HorizontalContentAlignment="Stretch" />
 
-        <StackPanel Spacing="12">
+        <StackPanel Spacing="8">
             <TextBlock x:Name="OftenTitle" Text="How often" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
             <local:ColumnsPanel x:Name="Choices" Most="4" Least="150" Spacing="8" AutomationProperties.Name="How often">
                 <RadioButton x:Name="OnceChoice" GroupName="Often" Checked="OnChosen" AutomationProperties.Name="Once, now">

@@ -262,6 +262,7 @@ public sealed class RunFlowWindowTests : IDisposable
         var window = _inspector.OpenText(script)!;
 
         Assert.Equal(("Script", "Log it (one)"), (window.Title, window.Subject));
+        Assert.False(window.HasSentence); // not what another window says
         script.Text = "one\ntwo\nthree";
         window.Cancel();
         Assert.Equal("one\ntwo\n", With("script", "script"));
@@ -283,6 +284,9 @@ public sealed class RunFlowWindowTests : IDisposable
 
         Assert.Equal("First line\nSecond {ask.answer}", With("say", "text"));
         Assert.Equal("First line\rSecond ".Length + answer.Display.Length, caret);
+        // The value shows on its own line, after what is written there.
+        Assert.Equal([("First line", false), ("Second ", true), ("Answer · Pick", false)], text.Pills.Select(p => (p.Text, p.StartsLine)));
+        Assert.Equal("Shows: First line Second Answer from Pick", text.PillsName);
         text.Text += "!";
         Assert.True(window.Done());
         _canvas.Undo();
@@ -301,4 +305,13 @@ public sealed class RunFlowWindowTests : IDisposable
         Assert.Null(_inspector.OpenText(list));
         Assert.False(_canvas.IsWindowOpen);
     }
+
+    [Theory]
+    [InlineData("Headphones", "Takes headphones")]
+    [InlineData("Address", "Takes an address")]
+    public void AFlowTakesThingsInPlainEnglish(string label, string expected) =>
+        Assert.Equal(expected, InspectorViewModel.Takes(new Flow("one", "One", [])
+        {
+            Inputs = new([KeyValuePair.Create("it", new FlowInput(LibraryKind.Bluetooth, label, "sony"))]),
+        }));
 }
