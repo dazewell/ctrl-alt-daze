@@ -87,6 +87,20 @@ public sealed partial class ParamFieldViewModel : ObservableObject
 
     public bool IsMultiline => !IsCallInputs && !IsAnswers && (Kind is ParamKind.MultilineText or ParamKind.TextMap || Kind is ParamKind.TextList && Spec.Suggest is null);
 
+    /// <summary>A setting of "How often" or "What it needs": the Run flow window has it, not the panel (D-198).</summary>
+    public bool IsInRunFlowWindow { get; init; }
+
+    /// <summary>On the panel of one step, where a window can open.</summary>
+    public bool CanOpenLarger { get; init; }
+
+    /// <summary>"Open larger" (D-198): several lines are edited in a window of their own, with the values beside them.</summary>
+    public bool OpensLarger => CanOpenLarger && IsMultiline;
+
+    public string OpenLargerName => $"Open {Title} larger";
+
+    /// <summary>The Examples button stands with the box people write in.</summary>
+    public bool ShowsExamples => HasExamples && !OpensLarger;
+
     public bool HasExamples => !IsCallInputs && Spec.Examples.Count > 0;
 
     /// <summary><c>flow.run</c>'s <c>inputs</c>: one device picker per input of the flow it runs (UX §5.4), not a text map.</summary>

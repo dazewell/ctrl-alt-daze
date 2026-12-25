@@ -208,8 +208,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 - Hotkey: OSD HotkeyRecorder with its conflict note. M13b (D-071..D-073): it also takes [ ] \ ; ' , . / ` - = and
   Num0–Num9 and Num* Num+ Num- Num. Num/ (alone or with Win/Ctrl/Alt); a refused or taken key shows why under the box (§5.7 H1–H7), and a
   number-pad shortcut alone shows the H8 tip under its row. File: TextBox + Browse, inline "Can't find this file."
-  Time: a text box that reads "2 hours", "90 s" or a bare number of minutes and shows `2h` (D-171). Key/value rows + "Add header". Script: monospace 8 lines
-  + "Open in editor".
+  Time: a text box that reads "2 hours", "90 s" or a bare number of minutes and shows `2h` (D-171). Key/value rows + "Add header". Script: monospace 8 lines.
+  A setting of several lines has the link "Open larger" (D-198).
 - **Only if** window (D-195; also Only run if and Until): the sentence ("Runs only if on battery." + "Otherwise this step is skipped and the flow carries on."); the step type's own choices as "Run this step", where it has any; the
   conditions, each a sentence with × beside it, whose settings (What to check, then the check's) open under it, one at a time; "Add a condition" = the step search with checks only, the new one opens; the flow's "Also when I start it myself".
   **Check now** asks each once, only on a click: "Now: yes / no / can't tell" + the check's own sentence, "Known when the flow runs." where it uses an earlier step's or the event's value; an answer goes when its condition changes. Off without the engine, with the reason.
@@ -229,6 +229,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   (empty = "The same") · What it runs ("Same as the others", or the steps; the button adds a new step or one in the flow, a path is taken away under Connections or on its line) · remove. Rows move by dragging the handle, with Alt+Up/Down anywhere in the row, or from the
   handle's menu; the focus goes along and Narrator hears the new place. "Add an answer", "Use a list from an earlier step" (each line is one). Yes/No, devices and flows only show What it runs. Under it "How it will look", a picture that takes no focus. The step's default follows its answer when that is
   reworded. Connections and the line's menu offer the same answers.
+- **Open larger** window (D-198), titled like the setting (Script, Body, Message, Arguments…): the text with room, its values as pills and its help under it; beside it (under it when narrow) "Values you can use", by step. A click puts one in at the caret, in place of what is selected, and typing goes on.
+  A setting that takes no values (a script) has the whole width. Not with several steps selected, nor for a list that is in a window already.
 - Connections: one row per edge at the step ("Runs after Connect", "Show message runs after this") with a
   ComboBox "Success" / "Failure" / "Always".
 - **Wait (D-186):** the picker "Wait" on top: "For a time" (How long) or "Until something is true". Until has the row "Until" ("Goes on as soon as all of these are true."), and
@@ -257,8 +259,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   AutoSuggestBox "Add a key" (home, back, dpad_up/down/left/right/center, enter, menu, media_play_pause,
   media_next, media_previous, volume_up/down/mute, power, wakeup, sleep, settings, tv_input, media_play/pause/stop/fast_forward/rewind/skip_*/step_*/record/eject/close/top_menu/audio_track,
   channel_up/down, captions, info, guide). Play sequence: the
-  chosen device's sequences, none yet → hyperlink "Add sequences in the Library" (opens Library › Android with that device's sequences open, D-078, D-156). Code boxes: DropDownButton "Examples"
-  under the box; picking fills it (replaces, Ctrl+Z undoes). Examples — PowerShell: "Open a website"
+  chosen device's sequences, none yet → hyperlink "Add sequences in the Library" (opens Library › Android with that device's sequences open, D-078, D-156). DropDownButton "Examples"
+  under the box, for several lines in the window of "Open larger" left of Done; picking fills it (replaces, Ctrl+Z undoes). Examples — PowerShell: "Open a website"
   `Start-Process 'https://example.com'` · "Start an app and wait" `Start-Process notepad -Wait` · "Close an app"
   `Stop-Process -Name 'Spotify' -ErrorAction SilentlyContinue` · "Lock the PC" `rundll32.exe user32.dll,LockWorkStation`
   · "Fail unless an app is running" `if (-not (Get-Process steam -ErrorAction SilentlyContinue)) { exit 1 }`
@@ -268,10 +270,11 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
 - Bluetooth pickers list Windows' paired devices (D-052); ones without audio are disabled with #26.
 - **Run flow** (M13, built T13.10): **Flow** ComboBox (glyph + name +
   caption: the inputs it takes, "Turned off", "Needs fixing"; its own flow and loop-making flows off with #49/#50);
-  **Wait for it to finish** toggle, on by default (#55); **Repeat (times)** 1 to 50, **Stop repeating when** It works /
-  It doesn't work, **Wait between** (catalog fields, D-151; a **For each** list hides the two Repeat boxes and shows its own "Stop before the end", D-180; Repeat over 1 with Wait off is an error); **Inputs**: a device picker per input of the chosen flow,
+  **Wait for it to finish** toggle, on by default (#55); then the rows **How often** ("For each of 4 items, until one fails", "Up to 5 times, until it works", "In 30 minutes") and **What it needs** ("Program: the item · Say it on: Sony"), which open the **Run flow** window at that part (D-198).
+  The window: the sentence ("Runs “Close one” once for each of 4 items, one after another." + "Carries on if one fails."); Flow; How often, one of Once · For each item · Again and again · Later, each with only its own settings (catalog fields, D-151, D-179, D-180). Another choice sets "Wait for it to finish" as it needs it, and starts
+  with 3 times or 30m; choosing back brings everything back as it was. "For each item" has no Done without a list. Settings of another choice that the file has too show under "Also set". What it needs: a table, Input · Gets, a device picker or a text per input of the chosen flow,
   first item "Its default: Technics", then "From this flow's inputs", then "Library" (#60); with no flow chosen
-  "Choose a flow first.", with none to give "Night takes no inputs."; **Open this flow** link (D-047 prompt). Picking
+  "Choose a flow first.", with none to give "Night takes no inputs."; **Open this flow** link (D-047 prompt), and in the window "Open that flow", which is Done first. Picking
   another flow drops the inputs it doesn't take. Pill: the called flow's glyph, title "Run Make it the default" (also the
   name box's placeholder), summary the given devices (a passed-through input by its name), "Its defaults", or
   "Doesn't wait" / "After 1h" / "Stops its timer". On every pill a switch shows only when it isn't at its usual setting, in words ("No sound").

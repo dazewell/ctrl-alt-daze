@@ -260,46 +260,9 @@
                                           DropDownOpened="OnDevicesOpened" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
                                 </StackPanel>
                                 </Grid>
-                                <!-- Run a flow › Inputs (UX §5.4): a device picker per input of the flow it runs. -->
-                                <ItemsControl motion:Motion.AnimateItems="True" Visibility="{x:Bind IsCallInputs}" ItemsSource="{x:Bind CallInputs}" IsTabStop="False"
-                                              AutomationProperties.Name="{x:Bind Title}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Spacing="8" motion:Motion.Animate="True" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vmi:CallInputViewModel">
-                                            <StackPanel>
-                                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource SettingsCardDescription}" Margin="0,0,0,4" />
-                                                <ComboBox Visibility="{x:Bind IsDevice}" ItemsSource="{x:Bind Devices}" SelectedItem="{x:Bind Device, Mode=TwoWay}"
-                                                          Loaded="OnPickerLoaded" SelectionChanged="OnPickerSelectionChanged"
-                                                          ItemTemplate="{StaticResource DeviceTemplate}" HorizontalAlignment="Stretch" Tag="{x:Bind}"
-                                                          DropDownOpened="OnPickerOpened" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
-                                                <!-- A text input (T23.7): text that may hold values of this flow's earlier steps, like {bt.device}. -->
-                                                <Grid Visibility="{x:Bind IsText}" ColumnSpacing="8">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBox Text="{x:Bind Text, Mode=TwoWay}" PlaceholderText="{x:Bind TextPlaceholder}"
-                                                             KeyDown="OnCommitOnEnter" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
-                                                    <Button Grid.Column="1" Style="{StaticResource SubtleIconButton}" VerticalAlignment="Top" Tag="{x:Bind}"
-                                                            AutomationProperties.Name="{x:Bind InsertValueName}" ToolTipService.ToolTip="Insert a value from a step">
-                                                        <FontIcon Glyph="&#xE943;" FontSize="14" />
-                                                        <Button.Flyout>
-                                                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnCallInputValuesOpening" />
-                                                        </Button.Flyout>
-                                                    </Button>
-                                                </Grid>
-                                                <TextBlock Text="{x:Bind Error, Mode=OneWay}" Visibility="{x:Bind HasError, Mode=OneWay}" Style="{StaticResource FieldError}" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Text="{x:Bind CallInputsHint, Mode=OneWay}" Visibility="{x:Bind HasCallInputsHint, Mode=OneWay}"
-                                           Style="{StaticResource SettingsCardDescription}" TextWrapping="Wrap" />
-                                <DropDownButton Visibility="{x:Bind HasExamples}" Content="Examples" Tag="{x:Bind}" Margin="0,6,0,0"
+                                <HyperlinkButton Content="Open larger" Visibility="{x:Bind OpensLarger}" Click="OnOpenText" Tag="{x:Bind}" AutomationProperties.Name="{x:Bind OpenLargerName}"
+                                                 AutomationProperties.HelpText="Opens a window" />
+                                <DropDownButton Visibility="{x:Bind ShowsExamples}" Content="Examples" Tag="{x:Bind}" Margin="0,6,0,0"
                                                 AutomationProperties.Name="{x:Bind local:InspectorPane.ExamplesName(Title)}">
                                     <DropDownButton.Flyout>
                                         <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="OnExamplesOpening" />
@@ -441,6 +404,29 @@
                                  Visibility="{x:Bind ViewModel.CanOpenCalledFlow, Mode=OneWay}" />
 
                 <!-- A named row for each thing more a step can do, always there and in this order (D-194): an arrow right opens a window, one down opens in place. -->
+                <!-- Run flow (D-198): one window, opened at either part. -->
+                <Button x:Name="OftenRowButton" Style="{StaticResource PanelRowButton}" Click="OnOpenOften" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Visibility="{x:Bind ViewModel.RunsFlow, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind ViewModel.OftenRow.AutomationName, Mode=OneWay}" AutomationProperties.HelpText="Opens a window">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ContentControl Content="{x:Bind ViewModel.OftenRow, Mode=OneWay}" ContentTemplate="{StaticResource PanelRowTemplate}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+                        <FontIcon Grid.Column="1" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+                <Button x:Name="NeedsRowButton" Style="{StaticResource PanelRowButton}" Click="OnOpenNeeds" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Visibility="{x:Bind ViewModel.RunsFlow, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind ViewModel.NeedsRow.AutomationName, Mode=OneWay}" AutomationProperties.HelpText="Opens a window">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ContentControl Content="{x:Bind ViewModel.NeedsRow, Mode=OneWay}" ContentTemplate="{StaticResource PanelRowTemplate}" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+                        <FontIcon Grid.Column="1" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
                 <!-- Answers (D-173): what people read, what it gives, and what runs for it. -->
                 <Button x:Name="AnswersRowButton" Style="{StaticResource PanelRowButton}" Click="OnOpenAnswers" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasAnswers, Mode=OneWay}"
                         AutomationProperties.Name="{x:Bind ViewModel.AnswersRow.AutomationName, Mode=OneWay}" AutomationProperties.HelpText="Opens a window">

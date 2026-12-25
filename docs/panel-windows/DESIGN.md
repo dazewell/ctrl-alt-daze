@@ -7,24 +7,15 @@ sketches: use the app's own styles and existing strings where they differ. No co
 that only make sense together, is one row (name + its value in words) that opens a window.
 
 ## Panel (`panels.png`)
-- Built but for "Run a flow", whose own rows How often and What it needs come after its settings.
+- Built. See UX §5.4.
 - Several steps selected (D-084) keep today's inline controls.
 
 ## The window
-Built (T32.1 to T32.4): the shell, one Undo, Esc, closing the app, "If it fails", "Only if", "A way to start", "Answers", "Inputs", "Values it gives back". See UX §5.4 and ARCHITECTURE (Editor, "Windows of the panel"). For the next windows:
+Built (T32.1 to T32.5): the shell, one Undo, Esc, closing the app, "If it fails", "Only if", "A way to start", "Answers", "Inputs", "Values it gives back", "Run flow", "Open larger". See UX §5.4 and ARCHITECTURE (Editor, "Windows of the panel"). For the next windows:
 - Two columns that become one: `ColumnsPanel`. Rows with columns: `RowPanel`. A page that leads to another, or a Done of its own: `PanelWindowViewModel.Show`, `HasDone`, `IsReady`, `Finish`.
 - Implement `IPanelPage`; open it with `InspectorPane.OpenLater`. Extra actions (Remove, Test, Open that flow) go in `Extra`, left of the footer.
 - When a step is added, the window's own step stays selected.
 - What a window changes outside the flow ("From Windows" adding to the Library) happens on Done or is said not to be undone by Cancel.
-
-## Windows
-### Run flow (`run-flow.png`)
-- Panel: Flow picker, "Wait for it to finish", then rows **How often** and **What it needs**; both open this window at that part.
-- **How often:** Once · For each item · Again and again · Later, derived from the config, not stored. A choice shows only its settings; switching keeps the others' values until Done, then clears what doesn't apply. A config that combines them (e.g. later + for each) opens on the main one and shows the rest: never drop a setting that the person didn't touch.
-- What it needs: input · value. "Open that flow" = Done, then opens it.
-
-### Long text (`text.png`)
-- "Open larger" on multi-line settings (script, body, message, prompt). Editor left, the values list (`D-171`) beside it; a click inserts at the caret. Examples and "Open in editor" move here too.
 
 ## Every task
 - VM logic in `CtrlAltDaze.Editor.ViewModels` with tests; XAML in `src/CtrlAltDaze.Editor/Inspector/Windows/`, not in InspectorPane.xaml. Remove the inline controls the window replaces.

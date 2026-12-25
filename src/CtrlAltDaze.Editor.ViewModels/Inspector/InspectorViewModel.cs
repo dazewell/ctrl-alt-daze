@@ -365,6 +365,7 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             Mode = mode;
             LoadIfItFails();
             OnPropertyChanged(nameof(CanTest));
+            OnPropertyChanged(nameof(RunsFlow));
             ManyText = string.Create(CultureInfo.InvariantCulture, $"{selected.Count} selected");
             if (mode == InspectorMode.Many)
                 LoadMany(selected);
@@ -449,6 +450,8 @@ public sealed partial class InspectorViewModel : ObservableObject, IDisposable
             {
                 IsCallInputs = stepType == ProviderCatalog.RunFlowId && spec.Name == FlowInputs.Param,
                 IsAnswers = stepType == ProviderCatalog.PromptAskId && spec.Name == "choices",
+                IsInRunFlowWindow = InRunFlowWindow(stepType, spec.Name),
+                CanOpenLarger = !condition && !InRunFlowWindow(stepType, spec.Name), // a window opens no second one
             };
             field.DevicePicked += OnDevicePicked;
             fields.Add(field);

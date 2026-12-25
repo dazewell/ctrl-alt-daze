@@ -27,3 +27,16 @@ flows:
     nodes:
       - { id: ask, step: prompt.ask, with: { question: "How long?", mode: choose, choices: ["1 hour = 1h", "2 hours = 2h", "Not today"] } }
       - { id: fine, step: wait, with: { duration: 10ms }, after: [{ id: ask, answer: Not today }] }
+  one:
+    name: Close one
+    inputs:
+      program: { kind: text, name: Program, default: notepad }
+      where: { kind: bluetooth, name: Headphones, default: headphones }
+    nodes:
+      - { id: x, step: wait, with: { duration: 10ms } }
+  calls: # the Run flow window and Open larger (D-198)
+    name: Calls
+    nodes:
+      - { id: ask, step: prompt.ask, with: { question: "Which?", mode: choose, choices: [Work, Games] } }
+      - { id: each, step: flow.run, with: { flow: one, forEach: [spotify, discord], inputs: { program: "{@item}" } }, after: [ask] }
+      - { id: text, step: text.make, with: { text: "First line\nSecond line" }, after: [ask] }

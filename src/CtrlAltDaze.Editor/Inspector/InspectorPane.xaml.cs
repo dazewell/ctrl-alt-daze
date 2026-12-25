@@ -334,7 +334,7 @@ public sealed partial class InspectorPane : UserControl
             DispatcherQueue.TryEnqueue(() => ResyncPicker(box));
     }
 
-    private static void ResyncPicker(ComboBox box)
+    internal static void ResyncPicker(ComboBox box)
     {
         var wanted = box.DataContext switch
         {
@@ -424,21 +424,6 @@ public sealed partial class InspectorPane : UserControl
                 return found;
         }
         return null;
-    }
-
-    /// <summary>A text input of Run flow: the values this step may use, and the item of its For each (D-180).</summary>
-    private void OnCallInputValuesOpening(object? sender, object e)
-    {
-        if (sender is not MenuFlyout { Target: Button { Tag: CallInputViewModel input, Parent: Grid { Children: [TextBox box, ..] } } } menu)
-            return;
-        if (box.Text != input.Text)
-            input.Text = box.Text;
-        FillValueMenu(menu, input.ValueGroups, row =>
-        {
-            var caret = input.InsertValue(row, box.SelectionStart, box.SelectionLength);
-            box.Focus(FocusState.Programmatic);
-            box.Select(Math.Min(caret, box.Text.Length), 0);
-        });
     }
 
     internal static void FillValueMenu(MenuFlyout menu, IReadOnlyList<ValueGroup> groups, Action<ValueChoice> pick)
@@ -552,13 +537,6 @@ public sealed partial class InspectorPane : UserControl
             _ = _viewModel?.RefreshDevicesAsync(kind);
     }
 
-    /// <summary>A call's input picker: what's on this PC now (UX §5.4).</summary>
-    private void OnPickerOpened(object? sender, object e)
-    {
-        if ((sender as FrameworkElement)?.Tag is DevicePickerViewModel picker)
-            _ = _viewModel?.RefreshDevicesAsync(picker.Kind);
-    }
-
     private void OnPolicyHover(object sender, RoutedEventArgs e) => _viewModel?.PreviewPolicy(_viewModel.PolicyIndex);
 
     private void OnPolicyLeave(object sender, RoutedEventArgs e) => _viewModel?.PreviewPolicy(null);
@@ -588,6 +566,20 @@ public sealed partial class InspectorPane : UserControl
         if (_window is null && sender is Button button && _viewModel is { } vm && vm.OpenStart(button.Tag as PanelRowViewModel) is { } window)
             _windowShown = ShowWindowAsync(new PanelWindow(window, new StartPage(vm, vm.Start!, (DataTemplate)Resources["ParamFieldTemplate"]), XamlRoot), button);
     });
+
+    private void OnOpenOften(object sender, RoutedEventArgs e) => OpenRunFlow(atNeeds: false, OftenRowButton);
+
+    private void OnOpenNeeds(object sender, RoutedEventArgs e) => OpenRunFlow(atNeeds: true, NeedsRowButton);
+
+    private void OpenRunFlow(bool atNeeds, Control row) =>
+        OpenLater(vm => vm.OpenRunFlow(), vm => new RunFlowPage(vm, (DataTemplate)Resources["ParamFieldTemplate"], (DataTemplate)Resources["DeviceTemplate"], atNeeds), row);
+
+    /// <summary>"Open larger" under a setting of several lines.</summary>
+    private void OnOpenText(object sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: ParamFieldViewModel field } link)
+            OpenLater(vm => vm.OpenText(field), _ => new TextPage(field, (DataTemplate)Resources["PillTemplate"], XamlRoot), link);
+    }
 
     private void OnOpenAnswers(object sender, RoutedEventArgs e) => OpenLater(vm => vm.OpenAnswers(), vm => new AnswersPage(vm), AnswersRowButton);
 

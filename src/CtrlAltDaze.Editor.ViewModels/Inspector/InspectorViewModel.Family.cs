@@ -47,13 +47,19 @@ public sealed partial class InspectorViewModel
         var descriptor = step is null ? null : ProviderCatalog.Find(step.Step);
         var chosen = step is null ? null : StepFamilies.VariantOf(step)?.Param;
         List<ParamFieldViewModel> shown = step is null || descriptor is null ? []
-            : [.. fields.Where(f => f.Name != chosen && !f.IsAnswers && descriptor.Shows(f.Spec, step.With))];
+            : [.. fields.Where(f => f.Name != chosen && !f.IsAnswers && !f.IsInRunFlowWindow && descriptor.Shows(f.Spec, step.With))];
+        Keep(list, shown);
+    }
+
+    /// <summary>What stays is not touched, so a box being typed in keeps its focus.</summary>
+    private static void Keep(ObservableCollection<ParamFieldViewModel> list, List<ParamFieldViewModel> shown)
+    {
         for (var i = list.Count - 1; i >= 0; i--)
         {
             if (!shown.Contains(list[i]))
                 list.RemoveAt(i);
         }
-        for (var i = 0; i < shown.Count; i++) // what stays is not touched, so a box being typed in keeps its focus
+        for (var i = 0; i < shown.Count; i++)
         {
             if (i >= list.Count || list[i] != shown[i])
                 list.Insert(i, shown[i]);

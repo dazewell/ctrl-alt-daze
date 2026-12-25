@@ -301,6 +301,7 @@ public sealed partial class InspectorViewModel
             case DeviceSource.Windows when option.Device is { } device:
                 (var library, value) = LibraryDevices.Add(_session.Current.Library, row.Kind, device);
                 _session.Update(c => c with { Library = library });
+                NoteLibrary(LibraryDevices.NameOf(library, row.Kind, value));
                 step = Node as StepNode ?? step;
                 break;
             default:

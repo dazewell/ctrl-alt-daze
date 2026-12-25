@@ -315,6 +315,69 @@ public sealed partial class ShellWindow
             await Settle();
             Say("one Undo took the value back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
 
+            // "Run flow" (D-198): a choice shows only its settings and gives them back, both rows open it, Cancel and one Undo.
+            panel = await Open("calls");
+            before = ViewModel.Editor!.Flow;
+            await Pick("each");
+            string Chosen() => string.Join(",", Under<RadioButton>(InspectorPaneControl.OpenWindow!).Where(b => InView(b) && b.IsChecked == true).Select(b => b.Name));
+            string Settings() => string.Join(", ", Under<FrameworkElement>(InspectorPaneControl.OpenWindow!).Where(b => b is TextBox or ComboBox or NumberBox or ToggleSwitch).Where(InView)
+                .Select(NameOf).Where(n => panel.OftenFields.Any(f => f.AutomationName == n)).Distinct());
+            async Task Choose(string name)
+            {
+                Under<RadioButton>(InspectorPaneControl.OpenWindow!).First(b => b.Name == name).IsChecked = true;
+                await Settle();
+            }
+            Say($"the rows: [{panel.OftenRow.Value}] [{panel.NeedsRow.Value}]", panel.OftenRow.Value == "For each of 2 items" && panel.NeedsRow.Value == "Program: the item");
+            await Click(InspectorPaneControl, "OftenRowButton");
+            Say($"How often: [{Chosen()}] [{Settings()}]", Chosen() == "EachChoice" && Settings() == "For each, Stop before the end, Wait between");
+            await Picture("run-flow");
+            await Choose("LaterChoice");
+            Say($"Later: [{Chosen()}] [{Settings()}] [{InspectorPaneControl.OpenWindow?.ViewModel.Sentence}]", Chosen() == "LaterChoice" && Settings() == "After, Warn a minute before"
+                && ViewModel.Editor!.Flow?.FindNode("each") is Core.Model.StepNode late && !late.With.ContainsKey("forEach"));
+            await Choose("EachChoice");
+            Say("choosing back takes it back", Equals(ViewModel.Editor!.Flow, before));
+            await Choose("RepeatChoice");
+            await Click(InspectorPaneControl.OpenWindow, "CancelButton");
+            Say("Cancel took the choice back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo && !InspectorPaneControl.HasWindow);
+            await Click(InspectorPaneControl, "NeedsRowButton");
+            focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot) as TextBox;
+            Say($"What it needs has the focus: [{(focused is null ? "" : NameOf(focused))}]", focused is not null && NameOf(focused) == "Program");
+            focused!.Text = "steam"; // still being typed as Done is pressed
+            Under<Button>(InspectorPaneControl.OpenWindow!).First(b => b.Name == "DoneButton").Focus(FocusState.Programmatic);
+            await Settle();
+            await Click(InspectorPaneControl.OpenWindow, "DoneButton");
+            Say($"Done kept the input: [{panel.NeedsRow.Value}]", panel.NeedsRow.Value == "Program: steam" && !InspectorPaneControl.HasWindow);
+            ViewModel.Editor!.Undo();
+            await Settle();
+            Say("one Undo took the input back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+
+            // "Open larger" (D-198): a look changes nothing, a value goes in at the caret, on the second line too.
+            async Task Larger()
+            {
+                var link = Under<HyperlinkButton>(InspectorPaneControl).First(b => InView(b) && NameOf(b) == "Open Text larger");
+                new Microsoft.UI.Xaml.Automation.Peers.HyperlinkButtonAutomationPeer(link).Invoke();
+                await Settle();
+            }
+            await Pick("text");
+            await Larger();
+            await Click(InspectorPaneControl.OpenWindow, "DoneButton");
+            Say("a look at the text changes nothing", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo && !InspectorPaneControl.HasWindow);
+            await Larger();
+            var large = Box("Box");
+            large.Focus(FocusState.Programmatic);
+            var word = large.Text.IndexOf("line", large.Text.IndexOf("Second", StringComparison.Ordinal), StringComparison.Ordinal);
+            large.Select(word, "line".Length);
+            await Settle();
+            await Press(InspectorPaneControl.OpenWindow!, "Answer");
+            var stored = (ViewModel.Editor!.Flow?.FindNode("text") as Core.Model.StepNode)?.With.GetValueOrDefault("text") as Core.Model.ScalarParam;
+            Say($"a value goes in at the caret: [{stored?.Text.ReplaceLineEndings("|")}], then [{large.SelectionStart}]", stored?.Text == "First line\nSecond {ask.answer}" && large.SelectionStart == large.Text.Length
+                && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot) == large);
+            await Picture("text");
+            await Click(InspectorPaneControl.OpenWindow, "DoneButton");
+            ViewModel.Editor!.Undo();
+            await Settle();
+            Say("one Undo took the value back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+
             panel = await Open("choices");
             before = ViewModel.Editor!.Flow;
             await Pick("stop");
