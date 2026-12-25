@@ -276,7 +276,7 @@ public sealed class ConditionsWindowTests : IDisposable
 
         condition.FixCommand.Execute(null);
 
-        Assert.False(Assert.Single(_inspector.Triggers).HasWarning);
+        Assert.False(Assert.Single(_inspector.Triggers).Warning.Length > 0);
         Assert.Equal("3m", ((ScalarParam)_canvas.Flow!.Triggers[0].OnlyIf[0].With["for"]).Text);
         Assert.DoesNotContain(_session.Problems, p => p.Path.Contains("triggers", StringComparison.Ordinal)); // a warning of the editor's, never the file's
     }

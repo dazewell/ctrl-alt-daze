@@ -46,12 +46,14 @@ internal sealed partial class PanelWindow : UserControl
         Extra.Content = page.Extra;
         _dialog = new ContentDialog { XamlRoot = root, Content = this };
         _dialog.Resources["ContentDialogMaxWidth"] = MaxWide;
-        AutomationProperties.SetName(_dialog, $"{viewModel.Title}, {viewModel.Subject}");
+        SetName();
         _dialog.Closing += OnClosing;
         Fit(root);
     }
 
     public PanelWindowViewModel ViewModel { get; }
+
+    private void SetName() => AutomationProperties.SetName(_dialog, $"{ViewModel.Title}, {ViewModel.Subject}");
 
     /// <summary>Shows it until it is closed one way or another.</summary>
     public async Task ShowAsync()
@@ -59,6 +61,7 @@ internal sealed partial class PanelWindow : UserControl
         var root = _dialog.XamlRoot;
         root.Changed += OnRootChanged;
         ViewModel.PropertyChanged += OnViewModelChanged;
+        ViewModel.Finished += _dialog.Hide;
         try
         {
             await _dialog.ShowAsync();
@@ -67,6 +70,7 @@ internal sealed partial class PanelWindow : UserControl
         {
             root.Changed -= OnRootChanged;
             ViewModel.PropertyChanged -= OnViewModelChanged;
+            ViewModel.Finished -= _dialog.Hide;
             ViewModel.Cancel(); // nothing if it has ended; else it never showed
             _page.Release();
             Bindings.StopTracking();
@@ -119,6 +123,9 @@ internal sealed partial class PanelWindow : UserControl
             case nameof(PanelWindowViewModel.Sentence):
                 // After the binding has put the words in.
                 DispatcherQueue.TryEnqueue(() => FrameworkElementAutomationPeer.FromElement(Sentence)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged));
+                break;
+            case nameof(PanelWindowViewModel.Title):
+                SetName();
                 break;
             case nameof(PanelWindowViewModel.IsAsking):
                 var asking = ViewModel.IsAsking;

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="CtrlAltDaze.Editor.Inspector.StartFooter"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:CtrlAltDaze.Editor.Inspector">
+
+    <StackPanel Spacing="4">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="BackButton" Content="Back" Click="OnBack" Visibility="{x:Bind Start.CanGoBack, Mode=OneWay}" ToolTipService.ToolTip="Pick another way to start" />
+            <Button x:Name="RemoveButton" Content="Remove" Click="OnRemove" Visibility="{x:Bind Start.CanRemove}" ToolTipService.ToolTip="Takes this way to start out of the flow" />
+            <Button x:Name="TestButton" Content="Test" Click="OnTest" Visibility="{x:Bind Start.CanTest, Mode=OneWay}"
+                    ToolTipService.ToolTip="Runs the saved flow now, the way this would start it" />
+        </StackPanel>
+        <TextBlock Text="{x:Bind Start.TestNote, Mode=OneWay}" Visibility="{x:Bind local:InspectorPane.HasText(Start.TestNote), Mode=OneWay}" Style="{StaticResource SettingsCardDescription}" />
+        <TextBlock Text="{x:Bind Start.Row.TestResult, Mode=OneWay, FallbackValue=''}" Visibility="{x:Bind Start.Row.HasTestResult, Mode=OneWay, FallbackValue=Collapsed}"
+                   Style="{StaticResource SettingsCardDescription}" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+</UserControl>

@@ -2465,3 +2465,11 @@ crosses the pipe and "no" and "couldn't tell" would read the same. Null also fro
 - **"About 4 minutes" for stepping away is measured, not documented.** Microsoft's Power Setting GUIDs page says only that "the user activity timeout has elapsed" (GUID_SESSION_USER_PRESENCE, value 2), with no length; about 4 min was seen on ZenBoo. So the rule warns above 4 min and its fix is 3.
 - **Why not** a rule for screens off + a screen check: no check says whether the screens are on ("How many screens are on" counts the desktop's screens).
 - Revisit if: the 4 minutes turn out to differ per PC; then read the real idle time when the event fires.
+
+## D-196 · 2026-12-25 · Ways to start: tiles by what people do, a search by what they call it
+T32.3 of D-194. Supersedes D-172's menu and the expander rows of T20.6.
+**Decision:** 14 tiles stand for the 25 events and kinds (one tile = connects or disconnects; "What happens" switches between all events), and the search lists each single event by its own sentence.
+- **Why not** a tile per event (25, most of them pairs) or groups by source as in the menu (Session, Power, Network: how the code gets them, not what people look for).
+- **A pick is in the flow at once, not on Done,** like every edit of a window: the validator, "Next", clash warnings and Check now work on the flow and need no second copy of it. Back and Cancel take it out.
+- **Rows are filled in place.** Remade rows would lose the focus after every box, and a ComboBox whose list is replaced writes "none" back: lists are kept when equal, and choices are announced again after them.
+- Revisit if: events come that people can't place by the five groups.

@@ -38,7 +38,10 @@ public sealed partial class InspectorViewModel
         if (Flow is { } own && Mode == InspectorMode.Flow)
             FlowOnlyIfRow.Show(own.OnlyIf.Count == 0 ? AlwaysWord : Upper(ConditionsText(own.OnlyIf)) + (own.OnlyIfByHand ? " · also when you start it yourself" : ""),
                 own.OnlyIf.Count == 0, ProblemsFrom($"flows.{FlowId}.", "onlyIf"), warning: FlowConditions.Warning);
+        if (Flow is { } starts && Mode == InspectorMode.Flow)
+            LoadStartRows(starts);
         SayConditions();
+        Start?.Refresh();
         if (Node is not { } node || !IsNode)
             return;
         var step = node as StepNode;

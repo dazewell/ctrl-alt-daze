@@ -24,20 +24,26 @@ public sealed partial class PanelWindowViewModel : ObservableObject
     /// <param name="closed">The window ended; true = by Done, with its edits kept.</param>
     internal PanelWindowViewModel(FlowCanvasViewModel canvas, string glyph, string title, string subject, Func<bool> isValid, Func<bool> changesMore, Action<bool> closed)
     {
-        (_canvas, Glyph, Title, Subject, _isValid, _changesMore, _closed) = (canvas, glyph, title, subject, isValid, changesMore, closed);
+        (_canvas, Subject, _isValid, _changesMore, _closed) = (canvas, subject, isValid, changesMore, closed);
+        Show(glyph, title);
         _canvas.PropertyChanged += OnCanvasChanged;
     }
 
-    public string Glyph { get; }
+    [ObservableProperty]
+    public partial string Glyph { get; private set; } = "";
 
-    public string Title { get; }
+    [ObservableProperty]
+    public partial string Title { get; private set; } = "";
 
     /// <summary>The step or flow it belongs to.</summary>
     public string Subject { get; }
 
     /// <summary>"Waits 10 seconds between tries and keeps trying for up to 2 minutes. If it still fails, the flow stops."</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSentence))]
     public partial string Sentence { get; private set; } = "";
+
+    public bool HasSentence => Sentence.Length > 0;
 
     /// <summary>"About 6 tries, if each one takes its full 10 seconds."</summary>
     [ObservableProperty]
@@ -56,7 +62,16 @@ public sealed partial class PanelWindowViewModel : ObservableObject
 
     public bool CanEdit => _canvas.CanEdit;
 
-    public bool CanFinish => CanEdit && _isValid();
+    /// <summary>There is something for Done to keep; nothing is wrong when not, so Esc doesn't ask because of it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanFinish))]
+    public partial bool IsReady { get; internal set; } = true;
+
+    /// <summary>Done shows; a first page that only leads to the next has none.</summary>
+    [ObservableProperty]
+    public partial bool HasDone { get; internal set; } = true;
+
+    public bool CanFinish => CanEdit && IsReady && _isValid();
 
     public bool HasChanges => _canvas.WindowHasChanges || _changesMore() || !_isValid();
 
@@ -69,6 +84,9 @@ public sealed partial class PanelWindowViewModel : ObservableObject
 
     /// <summary>Only Close is left when nothing can be changed.</summary>
     public bool ShowsClose => !IsAsking && IsBlocked;
+
+    /// <summary>What the window is about now: a page of it may lead to another.</summary>
+    internal void Show(string glyph, string title) => (Glyph, Title) = (glyph, title);
 
     internal void Say(string sentence, string note)
     {
@@ -84,6 +102,15 @@ public sealed partial class PanelWindowViewModel : ObservableObject
             return false;
         End(keep: true, done: true);
         return true;
+    }
+
+    /// <summary>A button of the page did what Done does.</summary>
+    public event Action? Finished;
+
+    internal void Finish()
+    {
+        if (Done())
+            Finished?.Invoke();
     }
 
     /// <summary>The Cancel button: it doesn't ask.</summary>

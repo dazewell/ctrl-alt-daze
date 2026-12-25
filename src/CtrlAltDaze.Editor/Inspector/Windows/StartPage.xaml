@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="CtrlAltDaze.Editor.Inspector.StartPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:CtrlAltDaze.Editor.Inspector"
+    xmlns:vmi="using:CtrlAltDaze.Editor.ViewModels.Inspector">
+
+    <StackPanel>
+        <!-- What to pick from. -->
+        <StackPanel Visibility="{x:Bind Start.IsPicking, Mode=OneWay}" Spacing="16">
+            <TextBox x:Name="SearchBox" PlaceholderText="Search: lock, Wi-Fi, 22:30, file…" TextChanged="OnSearchChanged" KeyDown="OnSearchKeyDown"
+                     AutomationProperties.Name="Search the ways to start" />
+            <ItemsControl x:Name="Tiles" ItemsSource="{x:Bind Start.Groups, Mode=OneWay}" IsTabStop="False" XYFocusKeyboardNavigation="Enabled" AutomationProperties.Name="Ways to start">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="16" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vmi:StartGroup">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource SettingsCardDescription}" AutomationProperties.HeadingLevel="Level2" />
+                            <ItemsControl ItemsSource="{x:Bind Choices}" IsTabStop="False" AutomationProperties.Name="{x:Bind Title}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <local:ColumnsPanel Most="3" Least="200" Spacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vmi:StartChoice">
+                                        <Button Style="{StaticResource TileButton}" Tag="{x:Bind}" Click="OnPick" AutomationProperties.Name="{x:Bind AutomationName}">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{x:Bind Note}" Style="{StaticResource SettingsCardDescription}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Nothing matches. Try another word, like screen, folder or battery." Visibility="{x:Bind Start.FoundNothing, Mode=OneWay}"
+                       Style="{StaticResource SettingsCardDescription}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <!-- A shortcut: its keys. -->
+        <StackPanel x:Name="ShortcutSettings" Visibility="{x:Bind Start.IsShortcut, Mode=OneWay}" Spacing="4">
+            <local:HotkeyRecorder x:Name="Recorder" Hotkey="{x:Bind Start.Shortcut.Hotkey, Mode=OneWay, FallbackValue=''}" AccessibleName="Shortcut" HorizontalAlignment="Left"
+                                  Recorded="OnRecorded" Rejected="OnRejected" TypedRefused="OnTypedRefused" RecordingChanged="OnRecording" />
+            <!-- UX §5.7 H1–H4, H7 or the shortcut's problem; a refusal is read out by the recorder's UIA notification (no live region: it would read twice). -->
+            <TextBlock Text="{x:Bind Start.Shortcut.Note, Mode=OneWay, FallbackValue=''}" Visibility="{x:Bind Start.Shortcut.HasNote, Mode=OneWay, FallbackValue=Collapsed}"
+                       Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" />
+            <!-- UX §5.7 H8: a number-pad key alone takes that digit from typing. -->
+            <TextBlock Text="{x:Bind Start.Shortcut.Tip, Mode=OneWay, FallbackValue=''}" Visibility="{x:Bind Start.Shortcut.HasTip, Mode=OneWay, FallbackValue=Collapsed}"
+                       Style="{StaticResource SettingsCardDescription}" />
+        </StackPanel>
+
+        <!-- A schedule or an event: made for the one picked. -->
+        <ContentControl x:Name="SettingsHost" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+    </StackPanel>
+</UserControl>

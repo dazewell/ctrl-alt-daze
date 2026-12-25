@@ -1,4 +1,3 @@
-using CtrlAltDaze.Core.Input;
 using CtrlAltDaze.Editor.Canvas;
 using CtrlAltDaze.Editor.ViewModels.Canvas;
 using CtrlAltDaze.Editor.ViewModels.Inspector;
@@ -22,38 +21,6 @@ public sealed partial class InspectorPane : UserControl
     public InspectorPane()
     {
         InitializeComponent();
-    }
-
-    /// <summary>"Add a way to start": a shortcut, a schedule, then the events by group. Built once; the events are fixed.</summary>
-    private void OnStartsMenuOpening(object? sender, object e)
-    {
-        if (StartsMenu.Items.Count > 0)
-            return;
-        StartsMenu.Items.Add(Item("A shortcut", () => _viewModel?.AddShortcutCommand.Execute(null)));
-        StartsMenu.Items.Add(Item("A time", () => _viewModel?.AddScheduleCommand.Execute(null)));
-        StartsMenu.Items.Add(new MenuFlyoutSeparator());
-        foreach (var group in InspectorViewModel.EventGroups)
-        {
-            var sub = new MenuFlyoutSubItem { Text = group.Title };
-            foreach (var choice in group.Events)
-                sub.Items.Add(Item(choice.Sentence, () => _viewModel?.AddEvent(choice.Name)));
-            StartsMenu.Items.Add(sub);
-        }
-
-        static MenuFlyoutItem Item(string text, Action add)
-        {
-            var item = new MenuFlyoutItem { Text = text };
-            item.Click += (_, _) => add();
-            return item;
-        }
-    }
-
-    /// <summary>"Add a condition" (D-175) to an event: what to check, for the list the button stands under.</summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "XAML wires it on the instance")]
-    private void OnConditionSearchOpening(object? sender, object e)
-    {
-        if (sender is Flyout { Target.Tag: ConditionsViewModel list } flyout)
-            ConditionsPage.FillSearch(flyout, list);
     }
 
     /// <summary>The window the file picker belongs to (unpackaged apps must say).</summary>
@@ -691,6 +658,13 @@ public sealed partial class InspectorPane : UserControl
             _windowShown = ShowWindowAsync(new PanelWindow(window, new ConditionsPage(vm, list, (DataTemplate)Resources["ParamFieldTemplate"]), XamlRoot), row);
     });
 
+    /// <summary>A row of "Starts when", or the button under them for another one.</summary>
+    private void OnOpenStart(object sender, RoutedEventArgs e) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (_window is null && sender is Button button && _viewModel is { } vm && vm.OpenStart(button.Tag as PanelRowViewModel) is { } window)
+            _windowShown = ShowWindowAsync(new PanelWindow(window, new StartPage(vm, vm.Start!, (DataTemplate)Resources["ParamFieldTemplate"]), XamlRoot), button);
+    });
+
     private async Task ShowWindowAsync(PanelWindow window, Control row)
     {
         _window = window;
@@ -706,7 +680,8 @@ public sealed partial class InspectorPane : UserControl
         {
             _window = null;
         }
-        row.Focus(FocusState.Programmatic);
+        if (!row.IsLoaded || !row.Focus(FocusState.Programmatic)) // its row was removed
+            AddStartButton.Focus(FocusState.Programmatic);
     }
 
     /// <summary>
@@ -812,28 +787,6 @@ public sealed partial class InspectorPane : UserControl
         if (e.ClickedItem is GlyphOption option)
             _viewModel?.PickGlyphCommand.Execute(option);
         GlyphFlyout.Hide();
-    }
-
-    private void OnShortcutRecorded(object? sender, string hotkey)
-    {
-        if ((sender as FrameworkElement)?.Tag is ShortcutViewModel shortcut)
-            _viewModel?.SetShortcut(shortcut.Index, hotkey);
-    }
-
-    // Why the key was refused shows under the box (UX §5.7 H1–H4, H7) and is read out, since focus stays in the box.
-    private void OnShortcutRejected(object? sender, HotkeyRejection reason)
-    {
-        if (sender is not HotkeyRecorder { Tag: ShortcutViewModel shortcut } recorder)
-            return;
-        _viewModel?.RejectShortcut(shortcut.Index, reason);
-        if (shortcut.Rejection is { } text)
-            recorder.Announce(text);
-    }
-
-    private void OnShortcutTypedRefused(object? sender, string text)
-    {
-        if ((sender as FrameworkElement)?.Tag is ShortcutViewModel shortcut)
-            _viewModel?.RejectShortcutText(shortcut.Index, text);
     }
 
     private void OnShortcutRecording(object? sender, bool recording) => _viewModel?.SetRecordingShortcut(recording);

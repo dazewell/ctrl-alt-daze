@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="CtrlAltDaze.Editor.Inspector.StartSettings"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:CtrlAltDaze.Editor.Inspector"
+    xmlns:vmi="using:CtrlAltDaze.Editor.ViewModels.Inspector">
+
+    <UserControl.Resources>
+        <!-- Value controls never take the mouse wheel; it scrolls the window (as in InspectorPane). -->
+        <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
+            <Setter Property="local:WheelGuard.IsEnabled" Value="True" />
+        </Style>
+        <Style TargetType="NumberBox">
+            <Setter Property="local:WheelGuard.IsEnabled" Value="True" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="16">
+        <!-- ItemsSource stands before SelectedIndex: a box drops its choice when its list changes. -->
+        <local:ColumnsPanel>
+            <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.KindNames}" SelectedIndex="{x:Bind Row.KindIndex, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch" Header="Starts" AutomationProperties.Name="Starts" />
+
+            <!-- An event -->
+            <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.EventNames}" SelectedIndex="{x:Bind Row.EventIndex, Mode=TwoWay}" Visibility="{x:Bind Row.IsEvent, Mode=OneWay}"
+                      HorizontalAlignment="Stretch" Header="What happens" AutomationProperties.Name="What happens" />
+            <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.ConnectionNames}" SelectedIndex="{x:Bind Row.ConnectionIndex, Mode=TwoWay}"
+                      Visibility="{x:Bind Row.IsNetwork, Mode=OneWay}" HorizontalAlignment="Stretch" Header="Connection" AutomationProperties.Name="Connection" />
+            <TextBox x:Name="NetworkBox" Text="{x:Bind Row.NetworkName, Mode=TwoWay}" Visibility="{x:Bind Row.ShowNetworkName, Mode=OneWay}" KeyDown="OnBoxKeyDown"
+                     Header="Wi-Fi network name" PlaceholderText="Any Wi-Fi network" AutomationProperties.Name="Wi-Fi network name" />
+            <TextBox x:Name="DeviceBox" Text="{x:Bind Row.DeviceText, Mode=TwoWay}" Visibility="{x:Bind Row.IsDeviceEvent, Mode=OneWay}" KeyDown="OnBoxKeyDown"
+                     Header="Device name contains" PlaceholderText="Any device" AutomationProperties.Name="Device name contains" />
+            <ComboBox ItemsSource="{x:Bind Row.SoundDevices, Mode=OneWay}" SelectedIndex="{x:Bind Row.SoundDevice, Mode=TwoWay}"
+                      Visibility="{x:Bind Row.IsSoundEvent, Mode=OneWay}" HorizontalAlignment="Stretch" Header="Sound device" AutomationProperties.Name="Sound device" />
+            <ComboBox ItemsSource="{x:Bind Row.FlowNames, Mode=OneWay}" SelectedIndex="{x:Bind Row.FlowChoice, Mode=TwoWay}"
+                      Visibility="{x:Bind Row.IsFlowEvent, Mode=OneWay}" HorizontalAlignment="Stretch" Header="Which flow" AutomationProperties.Name="Which flow" />
+            <TextBox x:Name="FolderBox" Text="{x:Bind Row.FolderText, Mode=TwoWay}" Visibility="{x:Bind Row.IsFileEvent, Mode=OneWay}" KeyDown="OnBoxKeyDown"
+                     Header="Folder" PlaceholderText="C:\Users\you\Downloads" AutomationProperties.Name="Folder to watch" />
+            <TextBox x:Name="FilterBox" Text="{x:Bind Row.FilterText, Mode=TwoWay}" Visibility="{x:Bind Row.IsFileEvent, Mode=OneWay}" KeyDown="OnBoxKeyDown"
+                     Header="File names" PlaceholderText="Any file, or like *.pdf" AutomationProperties.Name="File names" />
+            <TextBox x:Name="LogBox" Text="{x:Bind Row.LogText, Mode=TwoWay}" Visibility="{x:Bind Row.IsWindowsEvent, Mode=OneWay}" KeyDown="OnBoxKeyDown"
+                     Header="Windows log" PlaceholderText="System" AutomationProperties.Name="Windows log" />
+            <TextBox x:Name="SourceBox" Text="{x:Bind Row.SourceText, Mode=TwoWay}" Visibility="{x:Bind Row.IsWindowsEvent, Mode=OneWay}" KeyDown="OnBoxKeyDown"
+                     Header="Source" PlaceholderText="Any source, or like Microsoft-Windows-Power-Troubleshooter" AutomationProperties.Name="Event source" />
+            <TextBox x:Name="EventIdBox" Text="{x:Bind Row.EventIdText, Mode=TwoWay}" Visibility="{x:Bind Row.IsWindowsEvent, Mode=OneWay}" KeyDown="OnBoxKeyDown"
+                     Header="Event ID" PlaceholderText="Any number" InputScope="Number" AutomationProperties.Name="Event ID" />
+
+            <!-- Every so often -->
+            <NumberBox Value="{x:Bind Row.IntervalCount, Mode=TwoWay}" Minimum="1" Maximum="{x:Bind Row.IntervalMax, Mode=OneWay}" SpinButtonPlacementMode="Compact"
+                       Visibility="{x:Bind Row.IsEvery, Mode=OneWay}" Header="Every" AutomationProperties.Name="Interval" />
+            <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.UnitNames}" SelectedIndex="{x:Bind Row.IntervalUnitIndex, Mode=TwoWay}"
+                      Visibility="{x:Bind Row.IsEvery, Mode=OneWay}" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" AutomationProperties.Name="Unit" />
+
+            <!-- Once, or at a time -->
+            <DatePicker Date="{x:Bind Row.OnceDate, Mode=TwoWay}" Visibility="{x:Bind Row.IsOnce, Mode=OneWay}" HorizontalAlignment="Stretch" Header="On" />
+            <TimePicker Time="{x:Bind Row.Time, Mode=TwoWay}" Visibility="{x:Bind Row.HasTime, Mode=OneWay}" HorizontalAlignment="Stretch" ClockIdentifier="24HourClock" Header="At" />
+        </local:ColumnsPanel>
+
+        <TextBox x:Name="QueryBox" Text="{x:Bind Row.QueryText, Mode=TwoWay}" Visibility="{x:Bind Row.IsWindowsEvent, Mode=OneWay}"
+                 Header="Or a query (Event Viewer XML or Task Scheduler)" PlaceholderText="*[System[EventID=1]]"
+                 AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="Event query" />
+
+        <StackPanel Spacing="8" Visibility="{x:Bind Row.IsAt, Mode=OneWay}">
+            <TextBlock Text="On" />
+            <ItemsRepeater ItemsSource="{x:Bind Row.DayToggles}" AutomationProperties.Name="Days">
+                <ItemsRepeater.Layout>
+                    <UniformGridLayout MinItemWidth="52" MinRowSpacing="4" MinColumnSpacing="4" ItemsStretch="Fill" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="vmi:DayToggleViewModel">
+                        <ToggleButton Content="{x:Bind Name}" IsChecked="{x:Bind IsOn, Mode=TwoWay}" Style="{StaticResource ChipToggleButton}"
+                                      HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Bind Name}" />
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </StackPanel>
+
+        <StackPanel Spacing="8" Visibility="{x:Bind Row.IsEvery, Mode=OneWay}">
+            <CheckBox Content="Only between two times" IsChecked="{x:Bind Row.HasWindow, Mode=TwoWay}" />
+            <local:ColumnsPanel Visibility="{x:Bind Row.HasWindow, Mode=OneWay}">
+                <TimePicker Time="{x:Bind Row.From, Mode=TwoWay}" ClockIdentifier="24HourClock" Header="From" HorizontalAlignment="Stretch" />
+                <TimePicker Time="{x:Bind Row.To, Mode=TwoWay}" ClockIdentifier="24HourClock" Header="Until" HorizontalAlignment="Stretch" />
+            </local:ColumnsPanel>
+        </StackPanel>
+
+        <!-- Missed runs are chosen per schedule when it is created (D-107). -->
+        <local:ColumnsPanel Visibility="{x:Bind Row.IsSchedule, Mode=OneWay}">
+            <ComboBox ItemsSource="{x:Bind vmi:TriggerRowViewModel.IfMissedNames}" SelectedIndex="{x:Bind Row.IfMissedIndex, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch" Header="If the PC was off or asleep at that time" AutomationProperties.Name="If the PC was off or asleep at that time" />
+            <NumberBox Value="{x:Bind Row.GraceMinutes, Mode=TwoWay}" Minimum="0" Maximum="1440" SpinButtonPlacementMode="Compact"
+                       Header="At most this many minutes late" Visibility="{x:Bind Row.ShowGrace, Mode=OneWay}" AutomationProperties.Name="Minutes late" />
+        </local:ColumnsPanel>
+
+        <TextBlock Text="{x:Bind Start.Problem, Mode=OneWay}" Visibility="{x:Bind local:InspectorPane.HasText(Start.Problem), Mode=OneWay}"
+                   Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+        <StackPanel Spacing="8">
+            <TextBlock Text="Only if" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+            <ContentControl x:Name="ConditionsHost" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

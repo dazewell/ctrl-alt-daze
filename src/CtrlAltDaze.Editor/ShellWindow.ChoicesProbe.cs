@@ -155,6 +155,45 @@ public sealed partial class ShellWindow
             await Click(InspectorPaneControl, "FlowOnlyIfRowButton");
             Say("the flow's conditions open", InspectorPaneControl.OpenWindow?.ViewModel.Title == "Only run if");
             await Click(InspectorPaneControl.OpenWindow, "CancelButton");
+
+            // "A way to start" (D-194): the tiles, what one picks, a box with the focus as Done is pressed, the row, Remove.
+            static string NameOf(DependencyObject o) => Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(o);
+            async Task Press(DependencyObject inside, string startOfName)
+            {
+                var button = Under<Button>(inside).First(b => InView(b) && NameOf(b).StartsWith(startOfName, StringComparison.Ordinal));
+                new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(button).Invoke();
+                await Settle();
+            }
+            string Boxes() => string.Join(", ", Under<ComboBox>(InspectorPaneControl.OpenWindow!).Where(InView).Select(b => $"{NameOf(b)}={b.SelectedIndex}"));
+            await Click(InspectorPaneControl, "AddStartButton");
+            var tiles = Under<Button>(InspectorPaneControl.OpenWindow!).Count(b => InView(b) && b.Tag is StartChoice);
+            Say($"the gallery shows {tiles} tiles and no Done", tiles == StartGallery.Groups.Sum(g => g.Choices.Count) && !Under<Button>(InspectorPaneControl.OpenWindow!).Any(b => b.Name == "DoneButton" && InView(b)));
+            await Press(InspectorPaneControl.OpenWindow!, "Every so often");
+            Say($"a schedule's settings: [{Boxes()}]", Boxes() == "Starts=1, Unit=1, If the PC was off or asleep at that time=0" && ViewModel.Editor!.Flow?.Triggers.Count == 1);
+            await Click(InspectorPaneControl.OpenWindow, "BackButton");
+            Say("Back took it out", Equals(ViewModel.Editor!.Flow, before));
+            await Press(InspectorPaneControl.OpenWindow!, "A device connects");
+            var what = WhenThisRuns.EventChoices.ToList().FindIndex(c => c.Name == "device.added");
+            Say($"an event's settings: [{Boxes()}]", Boxes() == $"Starts=3, What happens={what}");
+            await Click(InspectorPaneControl.OpenWindow, "CancelButton");
+            Say("Cancel added no way to start", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo && !InspectorPaneControl.HasWindow);
+            await Click(InspectorPaneControl, "AddStartButton");
+            await Press(InspectorPaneControl.OpenWindow!, "A device connects");
+            var deviceBox = Under<TextBox>(InspectorPaneControl.OpenWindow!).First(b => b.Name == "DeviceBox" && InView(b));
+            deviceBox.Focus(FocusState.Programmatic);
+            deviceBox.Text = "Xbox";
+            Under<Button>(InspectorPaneControl.OpenWindow!).First(b => b.Name == "DoneButton").Focus(FocusState.Programmatic);
+            await Settle();
+            await Click(InspectorPaneControl.OpenWindow, "DoneButton");
+            Say($"Done added it: [{panel.StartRows.FirstOrDefault()?.Title}]", panel.StartRows is [{ Title: "When 'Xbox' is connected" }]);
+            await Press(InspectorPaneControl, "When 'Xbox' is connected");
+            Say($"its row opens it: [{InspectorPaneControl.OpenWindow?.ViewModel.Title}] [{Boxes()}]", Boxes() == $"Starts=3, What happens={what}");
+            await Click(InspectorPaneControl.OpenWindow, "RemoveButton");
+            Say("Remove closed the window", !InspectorPaneControl.HasWindow && panel.StartRows.Count == 0);
+            ViewModel.Editor!.Undo();
+            ViewModel.Editor!.Undo();
+            await Settle();
+            Say("two Undos: as it was", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
             await Pick("stop");
 
             async Task Change()
