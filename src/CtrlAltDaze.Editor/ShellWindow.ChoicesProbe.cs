@@ -86,6 +86,33 @@ public sealed partial class ShellWindow
             Say($"{what}: closed", !InspectorPaneControl.HasWindow);
         }
 
+        // <log>.<name>-dark.png and -light.png beside the log: CI keeps them, so a window can be looked at without a PC at hand.
+        async Task Picture(string name)
+        {
+            DependencyObject? at = InspectorPaneControl.OpenWindow;
+            while (at is not null and not ContentDialog)
+                at = VisualTreeHelper.GetParent(at);
+            if (at is not ContentDialog dialog)
+                return;
+            var theme = dialog.RequestedTheme;
+            foreach (var each in new[] { ElementTheme.Dark, ElementTheme.Light })
+            {
+                dialog.RequestedTheme = each;
+                await Settle();
+                var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+                await bitmap.RenderAsync(dialog);
+                var pixels = await bitmap.GetPixelsAsync();
+                using var file = new FileStream($"{logPath}.{name}-{each}.png".ToLowerInvariant(), FileMode.Create, FileAccess.ReadWrite);
+                using var stream = file.AsRandomAccessStream();
+                var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+                encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+                    (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(pixels));
+                await encoder.FlushAsync();
+            }
+            dialog.RequestedTheme = theme;
+            await Settle();
+        }
+
         async Task<InspectorViewModel> Open(string flow)
         {
             ViewModel.OpenFlow(flow);
@@ -235,6 +262,7 @@ public sealed partial class ShellWindow
             Say($"a step that asks has the row: [{panel.AnswersRow.Value}]", panel.HasAnswers);
             await Click(InspectorPaneControl, "AnswersRowButton");
             Say($"the answers: [{Words("WordsBox")}] give [{Words("GivesBox")}]", Words("WordsBox") == "1 hour, 2 hours, Not today" && Words("GivesBox") == "1h, 2h, ");
+            await Picture("answers");
             var runs = Under<DropDownButton>(InspectorPaneControl.OpenWindow!).Count(b => b.Name == "RunsButton" && InView(b));
             Say($"{runs} of them say what they run", runs == 3);
             await Type(Box("WordsBox", 1), "Two hours");
@@ -257,6 +285,7 @@ public sealed partial class ShellWindow
             await Settle();
             await Click(InspectorPaneControl, "InputsRowButton");
             Say($"an input's settings: [{Words("NameBox")}] [{Words("WordsBox")}] [{Boxes()}]", Words("NameBox") == "How long" && Words("WordsBox") == "1 hour, 2 hours" && Boxes().Contains("=0", StringComparison.Ordinal));
+            await Picture("inputs");
             await Type(Box("NameBox"), "For how long");
             await Click(InspectorPaneControl.OpenWindow, "AddInputButton");
             Say($"a second input is the one shown: [{Words("NameBox")}]", panel.Inputs.Count == 2 && panel.SelectedInput == panel.Inputs[1] && Words("NameBox") == panel.Inputs[1].Label);
@@ -273,7 +302,8 @@ public sealed partial class ShellWindow
             Say("one Undo took the input back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
 
             await Click(InspectorPaneControl, "OutputsRowButton");
-            Say($"the values: [{Words("OutputNameBox")}] = [{Words("GivesBox")}]", Words("OutputNameBox") == "picked" && Words("GivesBox") == "{ask.answer}");
+            Say($"the values: [{Words("OutputNameBox")}] = [{Words("GivesBox")}]", Words("OutputNameBox") == "picked" && Words("GivesBox") == "{Ask: Answer}");
+            await Picture("values");
             await Type(Box("OutputNameBox"), "chosen");
             await Click(InspectorPaneControl.OpenWindow, "CancelButton");
             Say("Cancel took the name back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
