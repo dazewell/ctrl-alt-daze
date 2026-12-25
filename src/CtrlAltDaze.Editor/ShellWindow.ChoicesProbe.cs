@@ -94,6 +94,34 @@ public sealed partial class ShellWindow
             const string running = "If it's already running";
             await Settle();
             var panel = await Open("choices");
+            var ending = Environment.GetEnvironmentVariable("CAD_PROBE_END") ?? "";
+            if (ending.Length > 0)
+            {
+                await Pick("stop");
+                if (ending != "nowindow")
+                {
+                    await Click(InspectorPaneControl, "FailRowButton");
+                    if (ending != "nochange")
+                        Switch("StopSwitch").IsOn = false;
+                    if (ending is not ("nochange" or "stoponly"))
+                        Switch("KeepTryingSwitch").IsOn = true;
+                    await Settle();
+                    if (ending == "done")
+                        await Click(InspectorPaneControl.OpenWindow, "DoneButton");
+                    else
+                        await InspectorPaneControl.KeepWindowAsync();
+                }
+                if (ending is "settle" or "settleboth")
+                    await Settle();
+                if (ending != "nodiscard")
+                    ViewModel.Editor!.Discard();
+                if (ending is "discardsettle" or "settleboth")
+                    await Settle();
+                _closeAnyway = true;
+                log.WriteLine("done");
+                Close();
+                return;
+            }
 
             foreach (var (id, want) in steps)
             {
