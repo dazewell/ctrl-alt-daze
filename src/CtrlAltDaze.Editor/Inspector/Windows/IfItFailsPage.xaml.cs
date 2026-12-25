@@ -24,16 +24,14 @@ internal sealed partial class IfItFailsPage : UserControl, IPanelPage
         ToolTipService.SetToolTip(_forAll, viewModel.UseForAllApplies);
         _forAll.Checked += (_, _) => ViewModel.AlsoForAll = true;
         _forAll.Unchecked += (_, _) => ViewModel.AlsoForAll = false;
-        Loaded += (_, _) =>
-        {
-            ViewModel.PropertyChanged += OnViewModelChanged;
-            DrawTries();
-        };
-        Unloaded += (_, _) =>
-        {
-            ViewModel.PropertyChanged -= OnViewModelChanged;
-            Bindings.StopTracking();
-        };
+        ViewModel.PropertyChanged += OnViewModelChanged;
+        DrawTries();
+    }
+
+    public void Release()
+    {
+        ViewModel.PropertyChanged -= OnViewModelChanged;
+        Bindings.StopTracking();
     }
 
     public InspectorViewModel ViewModel { get; }

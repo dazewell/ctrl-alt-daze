@@ -138,8 +138,10 @@ public sealed partial class ShellWindow
             }
             bool Changed() => ViewModel.Editor!.Flow?.FindNode("stop") is Core.Model.StepNode { OnFailure: Core.Model.FailurePolicy.Skip, RetryFor.TotalSeconds: 60 };
 
+            string Holds() => ViewModel.Editor!.Flow?.FindNode("stop") is Core.Model.StepNode s ? $"[{s.OnFailure}, for {s.RetryFor}]" : "[no step]";
+
             await Change();
-            Say("a window's edits show at once", Changed());
+            Say($"a window's edits show at once: {Holds()}", Changed());
             var root = Content.XamlRoot;
             var done = Under<Button>(InspectorPaneControl.OpenWindow!).First(b => b.Name == "DoneButton");
             var at = done.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, done.ActualWidth, done.ActualHeight));
@@ -149,14 +151,14 @@ public sealed partial class ShellWindow
 
             await Change();
             await Click(InspectorPaneControl.OpenWindow, "DoneButton");
-            Say("Done kept them", Changed() && ViewModel.Editor!.HasChanges && !InspectorPaneControl.HasWindow);
+            Say($"Done kept them: {Holds()}", Changed() && ViewModel.Editor!.HasChanges && !InspectorPaneControl.HasWindow);
             ViewModel.Editor!.Undo();
             await Settle();
             Say("one Undo took them back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
 
             await Change();
             await InspectorPaneControl.KeepWindowAsync(); // what closing the app does
-            Say("closing the app kept them", Changed() && !InspectorPaneControl.HasWindow);
+            Say($"closing the app kept them: {Holds()}", Changed() && !InspectorPaneControl.HasWindow);
             ViewModel.Editor!.Discard(); // nothing left to ask about on close
             log.WriteLine(failed ? "failed" : "done");
         }

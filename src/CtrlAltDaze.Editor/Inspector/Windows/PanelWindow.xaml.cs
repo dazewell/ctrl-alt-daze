@@ -19,6 +19,9 @@ internal interface IPanelPage
 
     /// <summary>Under 640 wide, columns stack.</summary>
     void Stack(bool narrow);
+
+    /// <summary>The window has closed. Not on Unloaded: a dialog can move its content as it opens, and stopped bindings write nothing.</summary>
+    void Release();
 }
 
 /// <summary>
@@ -66,6 +69,7 @@ internal sealed partial class PanelWindow : UserControl
             root.Changed -= OnRootChanged;
             ViewModel.PropertyChanged -= OnViewModelChanged;
             ViewModel.Cancel(); // nothing if it has ended; else it never showed
+            _page.Release();
             Bindings.StopTracking();
             _closed.TrySetResult();
         }

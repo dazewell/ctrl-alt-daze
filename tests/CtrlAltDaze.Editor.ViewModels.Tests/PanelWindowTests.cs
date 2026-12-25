@@ -64,6 +64,33 @@ public sealed class PanelWindowTests : IDisposable
     // ---- The edit session ----
 
     [Fact]
+    public void TheStopSwitchAndKeepTryingWorkTogether()
+    {
+        // As in the editor's own check in CI: a step beside others, whose failure stops them.
+        File.WriteAllText(_path, """
+            version: 1
+            flows:
+              f:
+                name: F
+                nodes:
+                  - { id: stop, step: wait, with: { duration: 10ms } }
+                  - { id: chain, step: wait, with: { duration: 10ms }, after: [stop, beside] }
+                  - { id: beside, step: wait, with: { duration: 10ms } }
+            """);
+        _session.Load();
+        var window = Open("stop");
+        Assert.True(_inspector.ShowsStopSwitch);
+
+        _inspector.StopsFlow = false;
+        Assert.Equal(FailurePolicy.Skip, Step("stop").OnFailure);
+        _inspector.KeepsTryingOn = true;
+
+        Assert.Equal(FailurePolicy.Skip, Step("stop").OnFailure);
+        Assert.Equal(TimeSpan.FromMinutes(1), Step("stop").RetryFor);
+        Assert.True(window.Done());
+    }
+
+    [Fact]
     public void KeepTryingALimitAndAFallbackAreOneUndo()
     {
         var before = _canvas.Flow;
