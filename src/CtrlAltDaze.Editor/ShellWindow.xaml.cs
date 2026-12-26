@@ -1541,6 +1541,7 @@ public sealed partial class ShellWindow : Window
             return;
         _responsiveNarrow = narrow;
         PageGrid.Padding = narrow ? new Thickness(16, 8, 16, 24) : new Thickness(36, 8, 36, 36);
+        FlowHeader.Margin = new Thickness(narrow ? 16 : 36, 0, 16, 4); // at the smallest size and 225% text, Run fits only with this
         LayoutCommandBar(narrow);
     }
 

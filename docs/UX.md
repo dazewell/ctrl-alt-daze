@@ -61,8 +61,8 @@ Builds on OSD `SettingsWindow.xaml` (cards, InfoBar, HotkeyRecorder), `OsdWindow
 ### Narrow windows (M22 F-005, F-014)
 
 The editor window has a minimum size (640 × 420 DIP). Below 900 DIP wide the Steps pane hides on its own (the Steps
-toggle keeps the user's choice), the Flows page margins shrink to 16 and the command bar wraps to three rows (search; sort and show;
-Make this my order and Select); below 760 the inspector narrows to 240. Card captions trim with an ellipsis. A flow row under 620 DIP drops its marks and the word beside its switch, so the
+toggle keeps the user's choice), the Flows page margins and the left one of a flow's top shrink to 16 and the command bar wraps to three rows (search; sort and show;
+Make this my order and Select); below 760 the inspector narrows to 240. Card captions trim with an ellipsis. The top of a flow's page puts the name on a row of its own when Run and More options would not fit beside it (narrow window, large text, long name). A flow row under 620 DIP drops its marks and the word beside its switch, so the
 name keeps room. Dragging a Flows row shows
 only the drop cues and the dimmed source row: no system ghost or "Move" label.
 
