@@ -952,15 +952,11 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Grid Margin="36,0,16,4" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                    <!-- The name goes above the rest when the commands would not fit beside it (large text, narrow window, long name). -->
+                    <local:FlowHeaderPanel x:Name="FlowHeader" Margin="36,0,16,4">
                         <BreadcrumbBar x:Name="FlowBreadcrumb" VerticalAlignment="Center" ItemClicked="OnBreadcrumbClicked" />
                         <!-- Save / Cancel (D-047): flow edits are a draft until Save. -->
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <!-- Unsaved edits: a dot in a slot that is always there (no text, nothing moves, D-141); Save turns enabled as well. -->
                             <Grid x:Name="DraftSlot" Width="12" Height="12" VerticalAlignment="Center" Background="Transparent">
                                 <Ellipse x:Name="DraftDot" Width="8" Height="8" Opacity="0" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
@@ -970,7 +966,7 @@
                             <Button x:Name="CancelButton" Content="Cancel" IsEnabled="False" Click="OnCancelFlow"
                                     ToolTipService.ToolTip="Throw away your changes since the last save. Layout and view choices stay." />
                         </StackPanel>
-                        <CommandBar Grid.Column="2" HorizontalAlignment="Right" DefaultLabelPosition="Right" Background="Transparent" IsDynamicOverflowEnabled="True">
+                        <CommandBar HorizontalAlignment="Right" DefaultLabelPosition="Right" Background="Transparent" IsDynamicOverflowEnabled="True">
                             <!-- Runs (UX §5.5): Run / Dry run, or "Running · 2 of 4" + Stop while it runs. -->
                             <AppBarButton x:Name="RunButton" Label="Run" ToolTipService.ToolTip="Run this flow now" Click="OnRun">
                                 <AppBarButton.Icon><FontIcon Glyph="&#xE768;" /></AppBarButton.Icon>
@@ -1055,7 +1051,7 @@
                                 <AppBarButton.Icon><FontIcon Glyph="&#xE8A3;" /></AppBarButton.Icon>
                             </AppBarButton>
                         </CommandBar>
-                    </Grid>
+                    </local:FlowHeaderPanel>
                     <!-- A run on the canvas: "You can edit again when this run finishes" (§5.7 #22), then how it went. -->
                     <!-- Overlay over the canvas column only (palette 240 left, inspector 320 right), so it never covers the
                          search box or inspector. InfoBar fills are translucent by design, hence the opaque host with a border. -->

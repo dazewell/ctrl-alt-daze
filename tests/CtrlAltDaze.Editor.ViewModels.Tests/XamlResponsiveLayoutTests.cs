@@ -80,6 +80,18 @@ public sealed class XamlResponsiveLayoutTests
     public void TheWholeFlowPageTakesUndo() =>
         Assert.Contains("x:Name=\"FlowEditorPage\" Grid.Row=\"1\" Visibility=\"Collapsed\" KeyboardAcceleratorPlacementMode=\"Hidden\" KeyDown=\"OnFlowEditorKeyDown\"", Src("ShellWindow.xaml"));
 
+    /// <summary>In a plain row the name and Save took all of it, and Run and the rest were out of the window.</summary>
+    [Fact]
+    public void TheFlowHeaderMakesRoomForItsCommands()
+    {
+        var xaml = Src("ShellWindow.xaml");
+        var start = xaml.IndexOf("<local:FlowHeaderPanel", StringComparison.Ordinal);
+        var header = xaml[start..xaml.IndexOf("</local:FlowHeaderPanel>", start, StringComparison.Ordinal)];
+        Assert.Contains("x:Name=\"FlowBreadcrumb\"", header);
+        Assert.Contains("x:Name=\"SaveButton\"", header);
+        Assert.Contains("x:Name=\"RunButton\"", header);
+    }
+
     [Fact]
     public void WindowHasAMinimumSizeAndDragGhostIsHidden()
     {
