@@ -2508,3 +2508,9 @@ The user asked for draggable menu options; built for every ordered list there (S
 - **Why not move live like `AnswerTable`:** that one is in a window, where all edits are one Undo and rows are filled in place. In the panel each passed row would be an Undo step, and a menu's rows are made anew on every change, which takes the handle away mid-drag.
 - **Why not ListView's CanReorderItems:** it reorders the collection, which here is refilled from the flow (D-197).
 - Revisit if: the panel's lists move to windows; then use one way for both.
+
+## D-201 · 2026-12-30 · Precise waits use a high-resolution waitable timer, never `timeBeginPeriod`
+**Decision:** the frames of the menu and the pop-up and the pad's polls wait on `Interop/PreciseTimer` (`CREATE_WAITABLE_TIMER_HIGH_RESOLUTION`). `FineTimer` (a 1 ms system tick) is gone; `NativeImportTests` fails if the engine imports it again.
+- **Why:** the 1 ms tick could freeze the whole engine (X-028). Without it the new timer kept 16 ms: median 16.2 to 16.3 ms, 95 % under 17 ms, idle and under full load (ZenBoo, 3,600 ticks each), and no create or set call took over 1 ms. 180 menus in a live AOT build never stalled, but main didn't either that day, so the evidence for the cause is X-028's snapshots.
+- **Why not only move the call off the message thread:** Windows holds one lock per process around it, so any thread stuck there blocks the next, and the pad's thread would still stall.
+- Revisit if: a snapshot shows the engine stuck in a waitable timer call.

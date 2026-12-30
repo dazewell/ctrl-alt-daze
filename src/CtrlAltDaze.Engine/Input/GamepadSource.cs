@@ -114,10 +114,9 @@ internal sealed class GamepadSource : IPadBackend
 
     private void Run()
     {
-        var fine = new Interop.FineTimer(); // 1 ms tick so the 8/16 ms poll waits are not rounded up to 16/31 ms
         try
         {
-            fine.Begin();
+            using var timer = new Interop.PreciseTimer(); // the 8/16 ms poll waits must not be rounded up to 16/31 ms
             _poller.Scan();
             while (!_stop)
             {
@@ -128,7 +127,7 @@ internal sealed class GamepadSource : IPadBackend
                     _wake.WaitOne();
                     _poller.Scan();
                 }
-                else if (_wake.WaitOne(delay.Value))
+                else if (timer.Wait(_wake, delay.Value))
                 {
                     _poller.Scan();
                 }
@@ -137,10 +136,6 @@ internal sealed class GamepadSource : IPadBackend
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             Log.Error("gamepad: reader stopped", e);
-        }
-        finally
-        {
-            fine.End();
         }
     }
 }

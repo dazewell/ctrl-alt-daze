@@ -250,10 +250,10 @@ internal abstract unsafe class AcrylicSurface : IDisposable
             if (_frames is null)
             {
                 // Not SetTimer: WM_TIMER is tied to the 15.6 ms system tick (frames alternated 14 and 30 ms, measured), and it is
-                // the lowest-priority message. A 1 ms tick + a real timer that posts the same message gives even 16 ms frames.
-                _fineTimer.Begin();
+                // the lowest-priority message. A precise timer that posts the same message gives even 16 ms frames.
                 var hwnd = (nint)_hwnd.Value;
-                _frames = new Timer(_ => PInvoke.PostMessage(new HWND(hwnd), PInvoke.WM_TIMER, FrameTimer, 0), null, 16, 16);
+                _frames = new Interop.PreciseTimer();
+                _frames.Start(TimeSpan.FromMilliseconds(16), () => PInvoke.PostMessage(new HWND(hwnd), PInvoke.WM_TIMER, FrameTimer, 0));
             }
         }
         else
@@ -264,12 +264,9 @@ internal abstract unsafe class AcrylicSurface : IDisposable
     {
         _frames?.Dispose();
         _frames = null;
-        _fineTimer.End();
     }
 
-    private Timer? _frames;
-
-    private readonly Interop.FineTimer _fineTimer = new();
+    private Interop.PreciseTimer? _frames;
 
     private void Frame()
     {

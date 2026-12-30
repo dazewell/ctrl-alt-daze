@@ -197,3 +197,7 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 ## X-027 · 2026-12-25 · A dialog left at the default theme: white titles on white after Windows went from dark to light
 - Seen on ZenBoo: with the editor open, a new `ContentDialog` got a light background, but its title, sentence and arrows (the inherited colours) stayed white. A restart in light was fine, and so were the CI pictures, which set `RequestedTheme` themselves.
 - Fix: `ThemedDialog.ShowThemedAsync` gives every dialog the window's `ActualTheme`, also while it is open. Never call `ContentDialog.ShowAsync` directly (a test checks).
+
+## X-028 · 2026-12-30 · `timeBeginPeriod(1)` around the menu's fade froze the engine for 8 to 22 s
+- ZenBoo, 5 of about 70 menus opened with `cad run`. Two snapshots: the main thread, or the pad's thread while the main one waited for the same kernel32 lock, was inside `NtSetTimerResolution` (`timeBeginPeriod` and `timeEndPeriod` both call it).
+- Why Windows blocks there is unknown: 900 begin/end pairs in a separate program, also under full load, never took over 2 ms. A kernel trace needs admin. Replaced instead (D-201).

@@ -1031,3 +1031,4 @@ No config, engine or run change, except T32.2's clash rules in Core. Each task a
 
 ## M33 Small editor asks (user, 2026-12-30)
 - [x] T33.1 (`claude/project-thread-i1ab8p`, D-200) Drag to reorder a menu's flows, and the keys to send, in the side panel.
+- [x] T33.2 (`claude/project-thread-cy0cyr`, D-201, X-028) The engine no longer freezes in `timeBeginPeriod` when a menu fades or a controller is read.

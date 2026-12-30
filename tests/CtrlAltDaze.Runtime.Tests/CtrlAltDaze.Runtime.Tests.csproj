@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks> <!-- the linked file's generated P/Invokes -->
   </PropertyGroup>
 
   <ItemGroup>
@@ -11,6 +12,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CtrlAltDaze.Runtime\CtrlAltDaze.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The engine is an AOT exe without a test project; this file stands alone. -->
+    <Compile Include="..\..\src\CtrlAltDaze.Engine\Interop\PreciseTimer.cs" Link="PreciseTimer.cs" />
   </ItemGroup>
 
   <ItemGroup>
