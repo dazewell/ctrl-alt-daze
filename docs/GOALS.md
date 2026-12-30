@@ -27,7 +27,7 @@ lives in [DECISIONS.md](DECISIONS.md).
   another flow, shown with that flow's icon and name; it works with a controller. (A controller button combo that starts a flow was built, then removed 2026-11-04: too
   complex across pads and Steam Input, D-086; map the button to a key in Steam and use it as a shortcut.) Designed first as its own sub-project
   ([flow-menu/DESIGN.md](flow-menu/DESIGN.md), D-053..D-057). Pads: an Xbox controller and the Steam Controller (through
-  Steam). The menu never takes focus; polling a pad only while one is on is acceptable (all 2026-11-03).
+  Steam). The menu has the focus only while it is open, to keep the controller off the app underneath (user, 2026-12-30, D-199; was never); polling a pad only while one is on is acceptable (all 2026-11-03).
 - Priority after v0.23.0 (user, 2026-11-03), before all other planned work (PLAN M13, designed 2026-11-03,
   D-061..D-070). The editor: right-drag panning, a better layout after wrapped chains (what follows goes on a new
   line under it), flow icons in the Flows list, nav "Flows" returns to the list, a "Run" button on each flow card,
