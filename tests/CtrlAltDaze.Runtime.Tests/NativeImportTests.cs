@@ -25,20 +25,42 @@ public sealed partial class NativeImportTests
     [DllImport("kernel32.dll", ExactSpelling = true)]
     private static extern nint GetProcAddress(nint module, nint ordinal);
 
-    [Fact]
-    public void EveryEngineImportExistsInItsDll()
+    private static string EngineFolder()
     {
         var root = AppContext.BaseDirectory;
         while (root is not null && !Directory.Exists(Path.Combine(root, "src", "CtrlAltDaze.Engine")))
             root = Path.GetDirectoryName(root);
         Assert.NotNull(root);
+        return Path.Combine(root, "src", "CtrlAltDaze.Engine");
+    }
+
+    private static IEnumerable<string> Sources(string folder) => Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
+        .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"));
+
+    [GeneratedRegex(@"\b(timeBeginPeriod|timeEndPeriod|NtSetTimerResolution)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex TimerResolution();
+
+    /// <summary>In any form: LibraryImport, DllImport, or a line in CsWin32's NativeMethods.txt. Comments may name it.</summary>
+    [Fact]
+    public void TheEngineNeverSetsTheTimerResolution()
+    {
+        var engine = EngineFolder();
+        var found = Sources(engine).Append(Path.Combine(engine, "NativeMethods.txt"))
+            .SelectMany(file => File.ReadLines(file).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && TimerResolution().IsMatch(line))
+                .Select(line => $"{Path.GetFileName(file)}: {line.Trim()}"))
+            .ToList();
+        Assert.True(found.Count == 0, "Can freeze the engine for seconds, use PreciseTimer (X-028): " + string.Join(", ", found));
+    }
+
+    [Fact]
+    public void EveryEngineImportExistsInItsDll()
+    {
+        var engine = EngineFolder();
 
         var missing = new List<string>();
-        var frozen = new List<string>();
         var checkedCount = 0;
         var ordinals = 0;
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src", "CtrlAltDaze.Engine"), "*.cs", SearchOption.AllDirectories)
-                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")))
+        foreach (var file in Sources(engine))
         {
             foreach (Match m in Import().Matches(File.ReadAllText(file)))
             {
@@ -48,15 +70,12 @@ public sealed partial class NativeImportTests
                 checkedCount++;
                 if (name.StartsWith('#'))
                     ordinals++;
-                if (name is "timeBeginPeriod" or "timeEndPeriod" or "NtSetTimerResolution")
-                    frozen.Add($"{name} ({Path.GetFileName(file)})");
                 if (!NativeLibrary.TryLoad(dll, out var lib) || !HasExport(lib, name))
                     missing.Add($"{dll}!{name} ({Path.GetFileName(file)})");
             }
         }
         Assert.True(ordinals >= 2, "the ordinal imports (uxtheme #135/#136) weren't scanned");
         Assert.True(checkedCount > 10, "the import scan found almost nothing: the pattern is broken");
-        Assert.True(frozen.Count == 0, "Can freeze the engine for seconds, use PreciseTimer (X-028): " + string.Join(", ", frozen));
         Assert.True(missing.Count == 0, "Missing native entry points: " + string.Join(", ", missing));
     }
 }
