@@ -348,5 +348,13 @@ public sealed class MenuModel : IDisposable
             Completed?.Invoke(completed);
     }
 
-    public void Dispose() => _timer.Dispose();
+    /// <summary>Final, also for a timer callback already on its way: it must not set the timer again.</summary>
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            _done = true;
+            _timer.Dispose();
+        }
+    }
 }

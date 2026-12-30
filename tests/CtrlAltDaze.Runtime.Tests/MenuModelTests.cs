@@ -227,8 +227,10 @@ public sealed class MenuModelTests : IDisposable
         {
             _now += (long)Due!.Value.TotalMilliseconds - earlyMs;
             Due = null; // one-shot
-            _callback!(null);
+            CallBack();
         }
+
+        public void CallBack() => _callback!(null);
 
         private sealed class Timer(EarlyTimers owner) : ITimer
         {
@@ -256,6 +258,18 @@ public sealed class MenuModelTests : IDisposable
         Assert.NotNull(time.Due);
         time.Ring(earlyMs: 0);
         Assert.Equal(MenuCloseReason.TimedOut, m.Outcome?.Reason);
+    }
+
+    [Fact]
+    public void ACloseTimerThatRingsAfterDisposeDoesNothing()
+    {
+        var time = new EarlyTimers();
+        var m = new MenuModel(Items(2), MenuLayout.List, TimeSpan.FromSeconds(5), time);
+        m.Dispose();
+        time.Ring(earlyMs: 8);
+        Assert.Null(time.Due);
+        time.CallBack();
+        Assert.Null(m.Outcome);
     }
 
     [Fact]
