@@ -34,7 +34,7 @@ flows:
       where: { kind: bluetooth, name: Headphones, default: headphones }
     nodes:
       - { id: x, step: wait, with: { duration: 10ms } }
-  menu: # rows dragged in the side panel (D-199)
+  menu: # rows dragged in the side panel (D-200)
     name: Menu
     nodes:
       - { id: show, step: menu.show, with: { items: [choices, other, asks] } }

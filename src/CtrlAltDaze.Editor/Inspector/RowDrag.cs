@@ -10,7 +10,7 @@ using VirtualKey = Windows.System.VirtualKey;
 namespace CtrlAltDaze.Editor.Inspector;
 
 /// <summary>
-/// Drags a row of the side panel by its handle (D-199). The rows only look moved until it is let go: here a change is an Undo step
+/// Drags a row of the side panel by its handle (D-200). The rows only look moved until it is let go: here a change is an Undo step
 /// at once and makes the rows anew, which would take the handle away from under the pointer. Escape puts the row back.
 /// </summary>
 internal sealed class RowDrag

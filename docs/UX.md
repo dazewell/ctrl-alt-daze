@@ -256,7 +256,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   Text: editable ComboBox, items glyph + name + Caption (service: display name · Running; credential: "Saved in
   Windows"; flag: "Used in 2 flows"; program: its folder); typing stays allowed. Screens (`display.outputs`):
   checklist rows name + Caption "DP-3 · On now", plus "Use the screens that are on now" (#27); saved but unplugged
-  rows stay checked with #8. Send keys: token list in send order (handle and × per token, moved as in the menu step, D-199) + an
+  rows stay checked with #8. Send keys: token list in send order (handle and × per token, moved as in the menu step, D-200) + an
   AutoSuggestBox "Add a key" (home, back, dpad_up/down/left/right/center, enter, menu, media_play_pause,
   media_next, media_previous, volume_up/down/mute, power, wakeup, sleep, settings, tv_input, media_play/pause/stop/fast_forward/rewind/skip_*/step_*/record/eject/close/top_menu/audio_track,
   channel_up/down, captions, info, guide). Play sequence: the
@@ -290,7 +290,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   flows (handle, glyph + name, ×, "Add a flow", own flow not offered, a missing one caution with #40), Title,
   Layout List / Grid, Size Normal / Large "For a TV across the room", Close after (s), "Wait for it to finish" (#41).
   "Test this step" shows the real menu and runs nothing (#42).
-  **Moving rows** (D-199, here and in Send keys / Press keys): drag the handle (the others make room, letting go is one Undo, Escape puts it back), Alt+Up/Down on the handle or ×, or the handle's menu Move up / Move down. One row alone has no handle. (Controller-button chords and their recorder were removed, D-086.)
+  **Moving rows** (D-200, here and in Send keys / Press keys): drag the handle (the others make room, letting go is one Undo, Escape puts it back), Alt+Up/Down on the handle or ×, or the handle's menu Move up / Move down. One row alone has no handle. (Controller-button chords and their recorder were removed, D-086.)
 
 **Motion (D-097).** Changes in the configuration pages animate instead of jumping: new rows fade in (120 ms) and their neighbours slide (WinUI's reposition timing); selecting another step fades the pane from 0.4 to full. Only opacity and position move, never size of text, and the control being used never moves under the pointer. Put `motion:Motion.Animate="True"` on a panel (or `AnimateItems` on an ItemsControl) in a new page. With Windows "Animation effects" off nothing animates.
 

@@ -319,7 +319,7 @@ public sealed partial class ShellWindow
             await Settle();
             Say("one Undo took the value back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
 
-            // Rows dragged in the side panel (D-199): they change places on letting go, as one Undo; Escape's way changes nothing.
+            // Rows dragged in the side panel (D-200): they change places on letting go, as one Undo; Escape's way changes nothing.
             panel = await Open("menu");
             before = ViewModel.Editor!.Flow;
             foreach (var step in new[] { "show", "keys" })

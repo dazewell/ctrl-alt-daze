@@ -1030,4 +1030,4 @@ No config, engine or run change, except T32.2's clash rules in Core. Each task a
   The user compared the real question pop-up with "How it will look": it matches. Narrator speech is not checked (the user skipped it, 2026-12-25). The flow page's commands (Run, Undo, …), pushed out at 225% in a narrow window, now stay in view (`claude/project-thread-0tsef7`).
 
 ## M33 Small editor asks (user, 2026-12-30)
-- [x] T33.1 (`claude/project-thread-i1ab8p`, D-199) Drag to reorder a menu's flows, and the keys to send, in the side panel.
+- [x] T33.1 (`claude/project-thread-i1ab8p`, D-200) Drag to reorder a menu's flows, and the keys to send, in the side panel.

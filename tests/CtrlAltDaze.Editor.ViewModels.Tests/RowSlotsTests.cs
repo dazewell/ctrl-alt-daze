@@ -2,7 +2,7 @@ using CtrlAltDaze.Editor.ViewModels.Inspector;
 
 namespace CtrlAltDaze.Editor.ViewModels.Tests;
 
-/// <summary>Dragging a row of the side panel (D-199).</summary>
+/// <summary>Dragging a row of the side panel (D-200).</summary>
 public class RowSlotsTests
 {
     // Four rows with 4 between them; the third is taller, as with a problem under it.
