@@ -1,0 +1,23 @@
+name: tmp menu memory
+on:
+  push:
+    branches: [claude/project-thread-jezq5r]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        budget: ["", "100000", "40000"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: out, run-id: 52691132713, github-token: "${{ github.token }}" }
+      - shell: pwsh
+        run: |
+          if ('${{ matrix.budget }}') { $env:DOTNET_GCGen0MaxBudget = '${{ matrix.budget }}' }
+          ./scripts/tmp/menu-memory.ps1 -Exe (Resolve-Path out/engine/CtrlAltDaze.exe) -Cad (Resolve-Path out/cli/cad.exe) -Mode menu
