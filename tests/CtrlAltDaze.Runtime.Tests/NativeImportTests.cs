@@ -34,6 +34,7 @@ public sealed partial class NativeImportTests
         Assert.NotNull(root);
 
         var missing = new List<string>();
+        var frozen = new List<string>();
         var checkedCount = 0;
         var ordinals = 0;
         foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src", "CtrlAltDaze.Engine"), "*.cs", SearchOption.AllDirectories)
@@ -47,12 +48,15 @@ public sealed partial class NativeImportTests
                 checkedCount++;
                 if (name.StartsWith('#'))
                     ordinals++;
+                if (name is "timeBeginPeriod" or "timeEndPeriod" or "NtSetTimerResolution")
+                    frozen.Add($"{name} ({Path.GetFileName(file)})");
                 if (!NativeLibrary.TryLoad(dll, out var lib) || !HasExport(lib, name))
                     missing.Add($"{dll}!{name} ({Path.GetFileName(file)})");
             }
         }
         Assert.True(ordinals >= 2, "the ordinal imports (uxtheme #135/#136) weren't scanned");
         Assert.True(checkedCount > 10, "the import scan found almost nothing: the pattern is broken");
+        Assert.True(frozen.Count == 0, "Can freeze the engine for seconds, use PreciseTimer (X-028): " + string.Join(", ", frozen));
         Assert.True(missing.Count == 0, "Missing native entry points: " + string.Join(", ", missing));
     }
 }
