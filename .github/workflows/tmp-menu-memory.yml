@@ -1,0 +1,38 @@
+name: tmp menu memory
+on:
+  push:
+    branches: [claude/project-thread-jezq5r]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { global-json-file: global.json }
+      - run: dotnet publish src/CtrlAltDaze.Engine -c Release -r win-x64 -o out/engine -nologo
+      - run: dotnet publish src/CtrlAltDaze.Cli -c Release -r win-x64 -o out/cli -nologo
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: out, retention-days: 1 }
+  measure:
+    needs: build
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mode: menu, budget: "" }
+          - { mode: menu, budget: "100000" }
+          - { mode: menu, budget: "40000" }
+          - { mode: popup, budget: "" }
+          - { mode: quiet, budget: "" }
+          - { mode: quiet, budget: "100000" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: out }
+      - shell: pwsh
+        run: |
+          if ('${{ matrix.budget }}') { $env:DOTNET_GCGen0MaxBudget = '${{ matrix.budget }}' }
+          ./scripts/tmp/menu-memory.ps1 -Exe (Resolve-Path out/engine/CtrlAltDaze.exe) -Cad (Resolve-Path out/cli/cad.exe) -Mode ${{ matrix.mode }}
