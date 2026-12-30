@@ -29,6 +29,8 @@ IDI_APPLICATION
 RegisterHotKey
 UnregisterHotKey
 IsWindow
+IsIconic
+ShowWindowAsync
 TRACK_POPUP_MENU_FLAGS
 CheckMenuRadioItem
 MENU_ITEM_FLAGS

@@ -17,8 +17,8 @@ namespace CtrlAltDaze.Engine.Shell;
 
 /// <summary>
 /// The window both the run pop-up (D-012) and the flow menu (D-055) are: a Win32 <c>WS_POPUP</c> with the DWM acrylic
-/// backdrop, drawn with Direct2D/DirectWrite. Topmost, never activated (<c>WM_MOUSEACTIVATE</c> → no activate, no
-/// <c>SetForegroundWindow</c>), not in Alt+Tab, fades through the layered alpha. Message thread only. The window is
+/// backdrop, drawn with Direct2D/DirectWrite. Topmost, shown and clicked without activating (the menu then
+/// asks for the focus itself, D-199; the pop-up never does), not in Alt+Tab, fades through the layered alpha. Message thread only. The window is
 /// made on the first show; the d2d1/DWrite modules, render target and text layouts exist only while it is visible.
 /// What to draw is the subclass's job.
 /// </summary>

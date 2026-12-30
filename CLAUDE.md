@@ -54,7 +54,7 @@ If a skill or this file is wrong, fix it in the same change that found the probl
   0 ms CPU over 10 idle minutes, back within +2 MB after a run. Editor closed = not running.
 - Engine stays Native AOT with zero AOT/trim warnings (warnings are errors). No reflection-based serializers.
 - No admin (D-008), no code injection, no focus stealing (the pop-up never activates; the editor activates
-  only when opened).
+  only when opened; the menu has the focus only while open, D-199).
 - Secrets never in YAML or logs (D-014).
 - User-facing text never says "node", "DAG" or "OSD" (UX.md).
 - Don't contradict a recorded decision silently — follow it, or ask the user and record a superseding one.

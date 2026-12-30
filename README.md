@@ -59,10 +59,13 @@ with their settings ([docs/FEATURES.md](docs/FEATURES.md) has the whole model).
 
 ### Menu with a controller
 
-A `menu.show` step pops up a menu of flows over every window, without taking focus. A flow with that step is started like
+A `menu.show` step pops up a menu of flows over every window. A flow with that step is started like
 any other (shortcut, tray, `cad run`). Choose with the mouse, the keys (arrows, Enter, Esc, 1–9) or, while the menu is
 open, an Xbox pad (a Steam Controller reaches it as arrows, Enter and Esc): D-pad or left stick to move, A to run, B to
-close. Buttons already held when the menu opens are ignored until you let go. Ctrl Alt Daze reads the pad only while a menu
+close. Buttons already held when the menu opens are ignored until you let go. While it is open the menu (a question from
+`prompt.ask` too) has the focus, so apps and games that ignore the controller in the background don't react to it; the
+focus goes back once you let go of the buttons. Windows has no way to hide a controller from other apps, so a game that
+reads it in the background still does, and a game may pause while the menu is open. Ctrl Alt Daze reads the pad only while a menu
 is open.
 
 Known limits: games still see your pad presses while the menu is open; it shows over borderless and windowed games, not

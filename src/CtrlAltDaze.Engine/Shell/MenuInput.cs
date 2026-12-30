@@ -21,6 +21,21 @@ internal static class FullScreen
     }
 }
 
+/// <summary>user32's foreground window for <see cref="CtrlAltDaze.Runtime.Menus.MenuFocus"/> (D-199). Message thread only.</summary>
+internal sealed class Foreground : IForeground
+{
+    public unsafe nint Current => (nint)PInvoke.GetForegroundWindow().Value;
+
+    public bool Activate(nint window)
+    {
+        var hwnd = new HWND(window);
+        // Some games minimize themselves when they lose the focus; the foreground alone would leave them in the taskbar.
+        if (PInvoke.IsIconic(hwnd))
+            PInvoke.ShowWindowAsync(hwnd, SHOW_WINDOW_CMD.SW_RESTORE);
+        return PInvoke.SetForegroundWindow(hwnd);
+    }
+}
+
 /// <summary>
 /// The keys an open menu owns (DESIGN §3.3): <c>RegisterHotKey</c> on the engine's message window, only between
 /// <see cref="Enable"/> and <see cref="Disable"/>. A key another app holds just doesn't work (one log line). Registered

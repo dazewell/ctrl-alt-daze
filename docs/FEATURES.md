@@ -57,7 +57,7 @@ locks, idempotency check ("already in state → no-op"), and an optional enumera
   Technics and Sony (D-064); an input can be a **bound device** (`kind: bound`: Bluetooth steps use its Bluetooth side,
   audio steps its audio side, D-125); the editor adds inputs in flow settings, offers them in device pickers, and gives a call
   one device picker per input; the Runs page expands a call into the called flow's steps · M12: `menu.show` — a
-  no-focus menu of flows over every window (list or grid, normal or large), keyboard/mouse, and an Xbox pad while it is open; picking launches the flow, or with "wait" runs it nested (D-054, D-055, D-061, D-086). Not over exclusive full-screen games (#32).
+  menu of flows over every window, with the focus while it is open, D-199 (list or grid, normal or large), keyboard/mouse, and an Xbox pad while it is open; picking launches the flow, or with "wait" runs it nested (D-054, D-055, D-061, D-086). Not over exclusive full-screen games (#32).
 
 **Wait (D-186):** for a time (`duration`), or until something is true: `mode: until`, `until:` a list of checks written like `onlyIf` (all must hold), `limit` (default 1m, up to 24h, takes values). Past the
 limit the step fails with what was still wrong; `{wait.waited}` says how long it took. A check step with "Try again" still works too. The PowerShell step's examples also cover sleep, power plan and dark mode.
