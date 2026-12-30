@@ -14,7 +14,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace CtrlAltDaze.Engine.Shell;
 
 /// <summary>
-/// The flow menu window (M12, DESIGN §3.3, §4): a borderless, never-activated pop-up on the shared
+/// The flow menu window (M12, DESIGN §3.3, §4): a borderless pop-up, in front while it is open (D-199), on the shared
 /// <see cref="AcrylicSurface"/> that shows a <see cref="MenuModel"/> as a list or a grid. Keys come from
 /// <see cref="MenuKeys"/> (hotkeys, only while open), the mouse from the window and a pass-through hook, the pad from
 /// an <see cref="IMenuPadFeed"/>. It is the engine's <see cref="IMenuPresenter"/>: <see cref="ShowAsync"/> may be called
@@ -39,6 +39,7 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
     private readonly MenuKeys _keys;
     private readonly MenuMouseHook _mouse = new();
     private readonly IMenuPadFeed? _pad;
+    private readonly MenuFocus _focus;
 
     /// <summary>A menu is up (message thread): the pad drives it.</summary>
     public bool IsOpen => _model is not null;
@@ -73,6 +74,7 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
         _keys = new MenuKeys(messages);
         _pad = pad;
         _time = time;
+        _focus = new MenuFocus(new Foreground(), time, messages.Post);
     }
 
     protected override bool Animating => _sliding || _shaking;
@@ -102,7 +104,8 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
             return; // cancelled while queued
         try
         {
-            Teardown(); // a previous menu may still be fading out
+            _focus.Settle(); // a previous menu may still wait for its button to be let go
+            Teardown(); // or be fading out
             _request = request;
             _result = result;
             BeginShow();
@@ -122,8 +125,14 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
             SetClickable(true);
             _keys.Enable(key => MenuKeyMap.Apply(model, key));
             _mouse.Start(OnMouse);
-            _padSubscription = _pad?.Start(model.Pad);
             ShowWindow(FadeIn);
+            if (!_focus.Take(Hwnd))
+                Log.Info("menu: Windows kept the focus where it was, the app underneath may react to the controller too");
+            _padSubscription = _pad?.Start(reading =>
+            {
+                _focus.OnReading(reading); // first: the press that ends the menu must count as held when it closes
+                model.Pad(reading);
+            });
             ArmCountdown();
             Invalidate();
         }
@@ -131,6 +140,8 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
         {
             Log.Error("menu: couldn't open", e);
             Teardown();
+            _focus.Release(static () => { });
+            _focus.Settle();
             result.TrySetException(new StepFailedException("The menu couldn't open. Try again."));
             if (Visible)
                 HideWindow(FadeOut);
@@ -139,23 +150,37 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
         }
     }
 
-    /// <summary>The menu ended on its own (pick, Esc, B, click outside, close timer): free everything, answer, fade out.</summary>
+    /// <summary>
+    /// The menu ended on its own (pick, Esc, B, click outside, close timer): free everything, give the focus back, then
+    /// answer and fade out. In that order, so the picked flow's steps find the user's app in front, not the menu.
+    /// </summary>
     private void Complete(MenuModel model, MenuOutcome outcome)
     {
         if (!ReferenceEquals(model, _model))
             return;
         var result = _result;
-        Teardown();
-        result?.TrySetResult(outcome);
-        HideWindow(FadeOut);
+        Close(() => result?.TrySetResult(outcome));
     }
 
     private void CloseFor(TaskCompletionSource<MenuOutcome> result)
     {
         if (!ReferenceEquals(result, _result))
             return;
+        Close(null);
+    }
+
+    /// <summary>The pad is read, and the window stays up (hiding it would hand the focus on), until the buttons are let go.</summary>
+    private void Close(Action? answer)
+    {
+        var pad = _padSubscription;
+        _padSubscription = null;
         Teardown();
-        HideWindow(FadeOut);
+        _focus.Release(() =>
+        {
+            pad?.Dispose();
+            answer?.Invoke();
+            HideWindow(FadeOut);
+        });
     }
 
     /// <summary>Keys, hook, pad and model go on every close path; the window itself fades on its own.</summary>
@@ -198,7 +223,7 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
     /// <summary>The monitor of the foreground window (a game on the TV), else the cursor's; its work area, or all of it under a covering window.</summary>
     private Area Monitor()
     {
-        var foreground = PInvoke.GetForegroundWindow();
+        var foreground = new HWND(_focus.Underneath);
         HMONITOR monitor;
         RECT window = default;
         var covering = false;
@@ -488,6 +513,9 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
                     click.Activate(MenuInput.Mouse);
                 }
                 return true;
+            case PInvoke.WM_CLOSE:
+                _model?.Cancel(); // Alt+F4 reaches the menu now that it has the focus: close it, keep the window
+                return true;
             case PInvoke.WM_TIMER when wParam == CountdownTimer:
                 ArmCountdown();
                 Invalidate();
@@ -533,6 +561,7 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
         // A hide with a menu still open (a drawing failure) frees the keys and answers the waiting step.
         _result?.TrySetException(new StepFailedException("The menu closed unexpectedly. Try again."));
         Teardown();
+        _focus.Settle();
         _request = null;
     }
 
@@ -775,6 +804,7 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
 
     public override void Dispose()
     {
+        _focus.Settle();
         Teardown();
         _keys.Dispose();
         _mouse.Dispose();

@@ -632,7 +632,7 @@ Status: accepted (M12 design); `wait: true` amended by D-061 (it nests instead o
 - Revisit if: users want a flow to continue differently per pick (then an edge `when: picked <id>`).
 
 ## D-055 · 2026-11-03 · The menu window never activates: borrowed keys via RegisterHotKey, a pass-through mouse hook
-Status: accepted, borderless only (user, 2026-11-04: "Borderless only", after spike S2 failed gate (a) for
+Status: "never activates" superseded by D-199; the rest accepted, borderless only (user, 2026-11-04: "Borderless only", after spike S2 failed gate (a) for
 full-screen games, X-010). The menu shows over borderless and windowed games and over the desktop. Before
 drawing anything or taking any key, it checks `SHQueryUserNotificationState`. `QUNS_RUNNING_D3D_FULL_SCREEN`
 covers exclusive mode and FSO alike, and then the menu doesn't open: we never knock a game out of full screen.
@@ -2491,3 +2491,13 @@ T32.5 of D-194. The settings stay D-151, D-179 and D-180; nothing new is stored.
 - **"Open larger" is for every setting of several lines,** not only scripts and messages: lists and headers are as cramped. Its box isn't bound: the setting tidies what it stores, which put the caret back to the start.
 - **A script gets no values list:** scripts take none on purpose (D-171).
 - Revisit if: a fifth way to run a flow comes, or people want values in scripts.
+
+## D-199 · 2026-12-30 · The menu has the focus while it is open, to keep the controller off the app underneath
+Status: accepted (user, 2026-12-30). Supersedes "never activates" of D-055 and, for the menu window, D-107. The run pop-up still never activates.
+**Decision:** the menu window (`menu.show`, `prompt.ask`, pick, ask-at-start) asks for the foreground when it opens and gives it back when it ends, after the pad's buttons and stick are let go (2 s at most), and only then answers the step.
+- **Why:** Windows has no per-app block for a pad: XInput, Raw Input and HID readers all see every report. Many apps ignore it when not in front (SDL's default; GameInput v2's default), and Steam users report that it leaves a game's layout when the game loses focus. From docs, not measured here.
+- **Not covered:** apps that read the pad in the background. A game may pause.
+- **Why after letting go:** the A that picks would be a held A for the game that gets the focus. Why answer last: the picked flow's steps ("the app in front") must find the user's app.
+- **Refused by the foreground lock** (a menu opened by a schedule while the user types elsewhere): the menu works as before D-199. No way around the lock is tried.
+- **Why not HidHide:** driver and admin (D-008), its FAQ calls hiding XInput pads "not reliable", and a pad must be reconnected to be hidden. Why not `XInputEnable(FALSE)`: our own process only. Why not GameInput's exclusive input: hides from GameInput readers only.
+- Revisit if: games that pause or minimize make it worse than the leak (then a setting on the step).

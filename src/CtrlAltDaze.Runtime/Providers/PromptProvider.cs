@@ -6,8 +6,8 @@ using CtrlAltDaze.Runtime.Menus;
 namespace CtrlAltDaze.Runtime.Providers;
 
 /// <summary>
-/// <c>prompt.ask</c> (M20, D-107): asks the person a Yes/No or a choose-one question on the no-activate menu window
-/// (the same <see cref="IMenuPresenter"/> seam as <c>menu.show</c>, so it never takes focus and a controller works).
+/// <c>prompt.ask</c> (M20, D-107): asks the person a Yes/No or a choose-one question on the menu window
+/// (the same <see cref="IMenuPresenter"/> seam as <c>menu.show</c>, so a controller works).
 /// Yes goes on and No fails the step like a check step, unless a link is for No (D-173); a chosen answer turns on the flag <c>name:answer</c>. No answer
 /// in time follows <c>onTimeout</c>: <c>stop</c> (the default, "No answer" in history), <c>use-default</c> or <c>skip</c>.
 /// </summary>

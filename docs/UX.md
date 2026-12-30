@@ -342,7 +342,7 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   running"); invalid flow greyed "TV only (needs fixing)"; then separator · Open Ctrl Alt Daze · Pause
   shortcuts (checked) · separator · Exit. Icon variants busy / paused; tooltip "Ctrl Alt Daze · Running
   Connect Technics".
-- Flow menu (M12, built): the pop-up's surface (acrylic, radius 8, padding 16, 4-px grid) as a no-focus menu, centred on
+- Flow menu (M12, built): the pop-up's surface (acrylic, radius 8, padding 16, 4-px grid) with the focus while it is open (D-199), centred on
   the foreground window's monitor. **List** (default) 400 DIP wide (Large 560): title row (Subtitle, Large: Title) with
   a Caption "4 choices"; rows 56 (Large 72), glyph 24 (32) in a 40 (48) square, name Body one line, state caption right
   ("Running", "Needs fixing", "Turned off"); scrolls under work-area height − 48. **Grid** tiles 136×112 (Large 184×152),
