@@ -134,6 +134,18 @@ public sealed class MenuEditorTests : IDisposable
     }
 
     [Fact]
+    public void ARowMovesAnyNumberOfPlacesAndStopsAtTheEnds()
+    {
+        var items = Items();
+        Assert.Equal(2, items.FlowTokens[0].Move(+2));
+        Assert.Equal(["desk", "gone", "tv"], Written());
+        Assert.Equal(0, items.FlowTokens[2].Move(-9));
+        Assert.Equal(["tv", "desk", "gone"], Written());
+        Assert.Equal(0, items.FlowTokens[0].Move(-1));
+        Assert.True(items.FlowTokens[0].CanMove);
+    }
+
+    [Fact]
     public void ADeletedFlowStaysAsACautionChipUntilRemoved()
     {
         var items = Items();

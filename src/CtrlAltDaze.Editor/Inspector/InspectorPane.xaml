@@ -142,7 +142,7 @@
                                     </ItemsControl>
                                     <HyperlinkButton Content="Use the screens that are on now" Tag="{x:Bind}" Click="OnUseScreensOnNow" />
                                 </StackPanel>
-                                <!-- Android keys: tokens in send order; Alt+Up/Down on a token's remove button moves it. -->
+                                <!-- Android keys: tokens in send order; dragged by the handle (RowDrag), Alt+Up/Down on either button moves one. -->
                                 <StackPanel Visibility="{x:Bind IsTokenList}" Spacing="4">
                                     <ItemsControl motion:Motion.AnimateItems="True" ItemsSource="{x:Bind Tokens}" AutomationProperties.Name="{x:Bind Title}" IsTabStop="False">
                                         <ItemsControl.ItemsPanel>
@@ -152,14 +152,19 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vmi:KeyTokenViewModel">
-                                                <Grid ColumnSpacing="8" Padding="10,2,2,2" CornerRadius="{StaticResource ControlCornerRadius}"
+                                                <Grid ColumnSpacing="8" Padding="2" CornerRadius="{StaticResource ControlCornerRadius}"
                                                       Background="{ThemeResource ControlFillColorSecondaryBrush}" AutomationProperties.Name="{x:Bind AutomationName}">
                                                     <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{x:Bind Text}" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
-                                                    <Button Grid.Column="1" Tag="{x:Bind}" Click="OnRemoveToken" KeyDown="OnTokenKeyDown" AutomationProperties.Name="{x:Bind RemoveName}"
+                                                    <Button x:Name="MoveButton" Tag="{x:Bind}" Visibility="{x:Bind CanMove}" Loaded="OnRowHandleLoaded" KeyDown="OnRowKeyDown" ManipulationMode="None" Style="{StaticResource SubtleIconButton}"
+                                                            AutomationProperties.Name="{x:Bind MoveName}" AutomationProperties.HelpText="Alt+Up or Alt+Down moves it" ToolTipService.ToolTip="Drag it, or press Alt+Up or Alt+Down">
+                                                        <FontIcon Glyph="&#xE76F;" FontSize="14" />
+                                                    </Button>
+                                                    <TextBlock Grid.Column="1" Text="{x:Bind Text}" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
+                                                    <Button x:Name="RemoveButton" Grid.Column="2" Tag="{x:Bind}" Click="OnRemoveRow" KeyDown="OnRowKeyDown" AutomationProperties.Name="{x:Bind RemoveName}"
                                                             ToolTipService.ToolTip="Remove (Alt+Up or Alt+Down moves it)" Style="{StaticResource SubtleIconButton}">
                                                         <FontIcon Glyph="&#xE711;" FontSize="14" />
                                                     </Button>
@@ -172,7 +177,7 @@
                                     <!-- Press keys: or record the chord by pressing it (D-157). -->
                                     <local:KeyChordRecorder Visibility="{x:Bind RecordsKeys}" Tag="{x:Bind}" Recorded="OnKeyRecorded" RecordingChanged="OnShortcutRecording" />
                                 </StackPanel>
-                                <!-- menu.show: the flows of the menu in menu order (DESIGN 3.7); Alt+Up/Down on a remove button moves it. -->
+                                <!-- menu.show: the flows of the menu in menu order (DESIGN 3.7); moved like the keys above. -->
                                 <StackPanel Visibility="{x:Bind IsFlowList}" Spacing="4">
                                     <ItemsControl motion:Motion.AnimateItems="True" ItemsSource="{x:Bind FlowTokens, Mode=OneWay}" AutomationProperties.Name="{x:Bind Title}" IsTabStop="False">
                                         <ItemsControl.ItemsPanel>
@@ -183,20 +188,25 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vmi:FlowTokenViewModel">
                                                 <StackPanel>
-                                                    <Grid ColumnSpacing="8" Padding="10,2,2,2" CornerRadius="{StaticResource ControlCornerRadius}"
+                                                    <Grid ColumnSpacing="8" Padding="2" CornerRadius="{StaticResource ControlCornerRadius}"
                                                           Background="{ThemeResource ControlFillColorSecondaryBrush}" AutomationProperties.Name="{x:Bind AutomationName}">
                                                         <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
-                                                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="1" Text="{x:Bind Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Grid.Column="2" Text="{x:Bind Caption}" VerticalAlignment="Center"
+                                                        <Button x:Name="MoveButton" Tag="{x:Bind}" Visibility="{x:Bind CanMove}" Loaded="OnRowHandleLoaded" KeyDown="OnRowKeyDown" ManipulationMode="None" Style="{StaticResource SubtleIconButton}"
+                                                                AutomationProperties.Name="{x:Bind MoveName}" AutomationProperties.HelpText="Alt+Up or Alt+Down moves it" ToolTipService.ToolTip="Drag it, or press Alt+Up or Alt+Down">
+                                                            <FontIcon Glyph="&#xE76F;" FontSize="14" />
+                                                        </Button>
+                                                        <FontIcon Grid.Column="1" Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2" Text="{x:Bind Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="3" Text="{x:Bind Caption}" VerticalAlignment="Center"
                                                                    Style="{StaticResource CaptionTextBlockStyle}"
                                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                        <Button Grid.Column="3" Tag="{x:Bind}" Click="OnRemoveFlow" KeyDown="OnFlowKeyDown" AutomationProperties.Name="{x:Bind RemoveName}"
+                                                        <Button x:Name="RemoveButton" Grid.Column="4" Tag="{x:Bind}" Click="OnRemoveRow" KeyDown="OnRowKeyDown" AutomationProperties.Name="{x:Bind RemoveName}"
                                                                 ToolTipService.ToolTip="Remove (Alt+Up or Alt+Down moves it)" Style="{StaticResource SubtleIconButton}">
                                                             <FontIcon Glyph="&#xE711;" FontSize="14" />
                                                         </Button>

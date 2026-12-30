@@ -34,6 +34,11 @@ flows:
       where: { kind: bluetooth, name: Headphones, default: headphones }
     nodes:
       - { id: x, step: wait, with: { duration: 10ms } }
+  menu: # rows dragged in the side panel (D-199)
+    name: Menu
+    nodes:
+      - { id: show, step: menu.show, with: { items: [choices, other, asks] } }
+      - { id: keys, step: pc.keys, with: { keys: [a, b, c] }, after: [show] }
   calls: # the Run flow window and Open larger (D-198)
     name: Calls
     nodes:

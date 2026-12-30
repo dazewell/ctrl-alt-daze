@@ -207,7 +207,8 @@ public sealed partial class ParamFieldViewModel : ObservableObject
 
     public void RemoveFlow(FlowTokenViewModel token) => RemoveAt(token.Index);
 
-    public void MoveFlow(FlowTokenViewModel token, int by) => MoveAt(token.Index, by);
+    /// <summary>Moves a flow that many places in the menu; returns where it is then.</summary>
+    public int MoveFlow(FlowTokenViewModel token, int by) => MoveAt(token.Index, by);
 
     /// <summary>The list as the step has it (checklist and tokens).</summary>
     private List<string> _items = [];
@@ -599,17 +600,21 @@ public sealed partial class ParamFieldViewModel : ObservableObject
             WriteItems([.. _items.Where((_, i) => i != index)]);
     }
 
-    /// <summary>Alt+Up/Down: moves a key one place in the send order.</summary>
-    public void MoveToken(KeyTokenViewModel token, int by) => MoveAt(token.Index, by);
+    /// <summary>Moves a key that many places in the send order; returns where it is then.</summary>
+    public int MoveToken(KeyTokenViewModel token, int by) => MoveAt(token.Index, by);
 
-    private void MoveAt(int index, int by)
+    private int MoveAt(int index, int by)
     {
-        var to = index + by;
-        if (index < 0 || index >= _items.Count || to < 0 || to >= _items.Count)
-            return;
+        if (index < 0 || index >= _items.Count)
+            return index;
+        var to = Math.Clamp(index + by, 0, _items.Count - 1);
+        if (to == index)
+            return index;
         var items = _items.ToList();
-        (items[index], items[to]) = (items[to], items[index]);
+        items.RemoveAt(index);
+        items.Insert(to, _items[index]);
         WriteItems(items);
+        return to;
     }
 
     private void WriteItems(List<string> items)

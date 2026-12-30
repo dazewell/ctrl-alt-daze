@@ -53,10 +53,21 @@ public sealed partial class ScreenCheckViewModel(string title, string caption, s
 }
 
 /// <summary>One key of an ordered list (android.keys): "home, 1 of 3".</summary>
-public sealed record KeyTokenViewModel(string Text, int Index, int Count)
+public sealed record KeyTokenViewModel(string Text, int Index, int Count) : IMovableRow
 {
     /// <summary>The list it belongs to, for the row's remove and move keys.</summary>
     public ParamFieldViewModel? Owner { get; init; }
+
+    public string Label => Text;
+
+    /// <summary>One row alone has nowhere to go, so it shows no handle.</summary>
+    public bool CanMove => Count > 1;
+
+    public string MoveName => $"Move {Text}";
+
+    public int Move(int by) => Owner?.MoveToken(this, by) ?? Index;
+
+    public void Remove() => Owner?.RemoveToken(this);
 
     public string RemoveName => $"Remove {Text}";
 
