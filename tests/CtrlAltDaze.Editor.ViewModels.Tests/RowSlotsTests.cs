@@ -21,6 +21,13 @@ public class RowSlotsTests
     public void ARowTakesAPlaceOnceItsEdgeIsPastTheMiddle(int from, double by, int to) => Assert.Equal(to, new RowSlots(Rows, from).Target(by));
 
     [Fact]
+    public void ATallRowReachesBothEnds()
+    {
+        Assert.Equal(0, new RowSlots([(0, 36), (40, 100)], 1).Target(-40));
+        Assert.Equal(1, new RowSlots([(0, 100), (104, 36)], 0).Target(40));
+    }
+
+    [Fact]
     public void ItStaysWithinTheList()
     {
         var slots = new RowSlots(Rows, 1);

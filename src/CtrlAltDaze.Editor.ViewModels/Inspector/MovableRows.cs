@@ -32,9 +32,10 @@ public sealed class RowSlots(IReadOnlyList<(double Top, double Height)> rows, in
         var top = rows[from].Top + Clamp(by);
         var bottom = top + rows[from].Height;
         var to = from;
-        while (to > 0 && top < Middle(to - 1))
+        while (by < 0 && to > 0 && top < Middle(to - 1))
             to--;
-        while (to < rows.Count - 1 && bottom > Middle(to + 1))
+        // Only the way it goes: a tall row at the top still reaches below its own old middle.
+        while (by > 0 && to < rows.Count - 1 && bottom > Middle(to + 1))
             to++;
         return to;
     }

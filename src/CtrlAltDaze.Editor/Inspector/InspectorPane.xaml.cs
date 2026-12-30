@@ -270,6 +270,8 @@ public sealed partial class InspectorPane : UserControl
     /// <summary>Moves the row; the rows are made anew, so the focus goes to the same button of its new place to allow another move.</summary>
     private void MoveRow(ItemsControl list, IMovableRow row, int by, string button)
     {
+        if (_viewModel is not { CanEdit: true })
+            return; // a run that began during the drag locks the flow: the rows would show an order that isn't kept
         var to = row.Move(by);
         if (to == row.Index)
             return;
