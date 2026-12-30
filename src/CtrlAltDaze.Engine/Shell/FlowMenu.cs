@@ -47,6 +47,10 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
 
     private MenuRequest? _request;
     private MenuModel? _model;
+    private MenuModel? _closing; // ended, takes no input, but still drawn until the window is gone
+
+    /// <summary>What the window draws: the open menu, or the one that waits for the buttons and fades out.</summary>
+    private MenuModel? Shown => _model ?? _closing;
     private TaskCompletionSource<MenuOutcome>? _result;
     private IDisposable? _padSubscription;
 
@@ -174,7 +178,9 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
     {
         var pad = _padSubscription;
         _padSubscription = null;
+        var model = _model;
         Teardown();
+        _closing = model;
         _focus.Release(() =>
         {
             pad?.Dispose();
@@ -302,7 +308,7 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
     private void Layout(float maxHeightDip)
     {
         ReleaseLayouts();
-        if (_request is not { } request || _model is not { } model)
+        if (_request is not { } request || Shown is not { } model)
             return;
         _maxHeight = maxHeightDip;
         EnsureFactories();
@@ -419,7 +425,7 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
 
     private D2D_RECT_F ItemRect(int index)
     {
-        if (_request is not { } request || _model is not { } model)
+        if (_request is not { } request || Shown is not { } model)
             return default;
         if (request.Layout == MenuLayout.List)
         {
@@ -436,7 +442,7 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
     /// <summary>Keeps the focused choice in the viewport with one row of context (DESIGN §4.1).</summary>
     private void EnsureFocusVisible()
     {
-        if (_model is not { } model || _content <= _viewport)
+        if (Shown is not { } model || _content <= _viewport)
         {
             _scroll = 0;
             return;
@@ -563,13 +569,14 @@ internal sealed unsafe class FlowMenu : AcrylicSurface, IMenuPresenter
         Teardown();
         _focus.Settle();
         _request = null;
+        _closing = null;
     }
 
     // ---- drawing ----
 
     protected override void Render(ID2D1RenderTarget* target, ID2D1SolidColorBrush* solid)
     {
-        if (_request is not { } request || _model is not { } model || _title is null)
+        if (_request is not { } request || Shown is not { } model || _title is null)
             return;
         var brush = (ID2D1Brush*)solid;
         var theme = Theme;
