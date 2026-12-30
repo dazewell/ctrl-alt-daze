@@ -33,6 +33,11 @@ foreach ($i in $items) { $yaml += "  ${i}:`n    name: Flow number $i`n    nodes:
 $yaml += "  menu:`n    name: Menu`n    nodes:`n      - { id: m, step: menu.show, with: { items: [$($items -join ', ')], closeAfter: 5s } }`n"
 $yaml += "  quiet:`n    name: Quiet`n    popup: false`n    nodes:`n      - { id: w, step: wait, with: { duration: 10ms } }`n"
 $config = Join-Path $env:TEMP "menu-memory.yaml"; Set-Content $config $yaml
+if ($Mode -eq 'timeout') {
+  $p = Start-Process $Exe -ArgumentList "`"$config`"" -PassThru; Start-Sleep 5
+  foreach ($i in 1..3) { $sw = [Diagnostics.Stopwatch]::StartNew(); $c = Start-Process $Cad -ArgumentList 'run', 'menu', '--wait' -PassThru -WindowStyle Hidden; $null = $c.Handle
+    $ended = $c.WaitForExit(20000); Start-Sleep 1; Write-Host "RESULT closes by itself: ended $ended after $($sw.ElapsedMilliseconds) ms, still up $([Map]::MenuUp())" }
+  Get-Content "$env:LOCALAPPDATA\CtrlAltDaze\logs\*" -Tail 30; Stop-Process -Id $p.Id -Force; return }
 $flow = @{ menu = 'menu'; popup = 'f1'; quiet = 'quiet' }[$Mode]
 Write-Host "mode $Mode; GCGen0MaxBudget=$env:DOTNET_GCGen0MaxBudget; L3 KB: $((Get-CimInstance Win32_Processor).L3CacheSize) ; $((Get-CimInstance Win32_Processor).Name)"
 $p = Start-Process $Exe -ArgumentList "`"$config`"" -PassThru
@@ -60,3 +65,6 @@ try {
     Reading $done
   }
 } finally { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }; Get-Content "$env:LOCALAPPDATA\CtrlAltDaze\logs\*" -Tail 8 -ErrorAction SilentlyContinue }
+
+$trims = @(Get-Content "$env:LOCALAPPDATA\CtrlAltDaze\logs\*" | Select-String 'TMP trim (\w+) ([\d.,]+)' | ForEach-Object { [double]$_.Matches[0].Groups[2].Value }) | Sort-Object
+if ($trims) { Write-Host "RESULT trims $($trims.Count), median $($trims[[int]($trims.Count/2)]) ms, worst $($trims[-1]) ms" }
