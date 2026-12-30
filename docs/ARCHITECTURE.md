@@ -661,6 +661,8 @@ surface is ~700×700 px at 175 % (≈2 MB) against the pop-up's ~600×180. Accep
 M5: absolute budget holds; the pop-up's first showing costs ~+2.5 MB private once (flat from 3 to 10 runs); the user
 accepted it and the post-run line now allows it (D-036).
 
+2026-12-30 (D-202, CI runner, AOT): after 600 menus private 9.3 MB (+2.6), private working set 4.9 (+0.9); before, 36.5 after 240.
+
 T10.4 gate passed (2026-11-02, row above). T0.5 gate passed: no AOT/trim warnings; hotkey press and tray icon checked on the desktop. T3.7 gate passed
 (rows above). The post-run delta covers runner, history and pipe only; re-measure with real providers (M4, M10).
 

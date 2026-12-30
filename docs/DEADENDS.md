@@ -201,3 +201,7 @@ D-117 read `SessionFlags` at byte 12. `WTSINFOEXW` is `Level` (4) + 4 bytes padd
 ## X-028 · 2026-12-30 · `timeBeginPeriod(1)` around the menu's fade froze the engine for 8 to 22 s
 - ZenBoo, 5 of about 70 menus opened with `cad run`. Two snapshots: the main thread, or the pad's thread while the main one waited for the same kernel32 lock, was inside `NtSetTimerResolution` (`timeBeginPeriod` and `timeEndPeriod` both call it).
 - Why Windows blocks there is unknown: 900 begin/end pairs in a separate program, also under full load, never took over 2 ms. A kernel trace needs admin. Replaced instead (D-201).
+
+## X-029 · 2026-12-30 · A menu that never closed by itself: the close timer rang a few ms before its deadline
+`MenuModel` checked the deadline (`GetTimestamp`, precise) when its timer rang (tick clock, up to ~16 ms coarse), took "not yet" for an input's restart and returned without setting the timer again. Seen in the first menu of a CI run: open after 21 s with `closeAfter: 5s`.
+- Fix: set the timer again for what is left. Do the same wherever a timer's callback compares with a timestamp.

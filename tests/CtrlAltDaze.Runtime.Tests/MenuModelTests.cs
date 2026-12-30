@@ -207,6 +207,57 @@ public sealed class MenuModelTests : IDisposable
         Assert.True(d.NothingRunnable);
     }
 
+    /// <summary>Windows' timers go by a coarser clock than the deadline, so one can ring a few ms early.</summary>
+    private sealed class EarlyTimers : TimeProvider
+    {
+        private long _now;
+        private TimerCallback? _callback;
+        public TimeSpan? Due { get; private set; }
+
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => _now;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            (_callback, Due) = (callback, dueTime);
+            return new Timer(this);
+        }
+
+        public void Ring(int earlyMs)
+        {
+            _now += (long)Due!.Value.TotalMilliseconds - earlyMs;
+            Due = null; // one-shot
+            _callback!(null);
+        }
+
+        private sealed class Timer(EarlyTimers owner) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                owner.Due = dueTime;
+                return true;
+            }
+
+            public void Dispose()
+            {
+            }
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public void ACloseTimerThatRingsEarlyIsSetAgain()
+    {
+        var time = new EarlyTimers();
+        using var m = new MenuModel(Items(2), MenuLayout.List, TimeSpan.FromSeconds(5), time);
+        time.Ring(earlyMs: 8);
+        Assert.Null(m.Outcome);
+        Assert.NotNull(time.Due);
+        time.Ring(earlyMs: 0);
+        Assert.Equal(MenuCloseReason.TimedOut, m.Outcome?.Reason);
+    }
+
     [Fact]
     public void CloseTimerEndsAsTimedOut()
     {

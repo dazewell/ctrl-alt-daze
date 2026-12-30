@@ -303,12 +303,7 @@ internal abstract unsafe class AcrylicSurface : IDisposable
         OnHidden();
         // Back to the idle footprint: no factory, target or layout outlives a showing.
         ReleaseGraphics();
-        if (Environment.GetEnvironmentVariable("TMP_TRIM") is not null)
-        {
-            var t = Stopwatch.GetTimestamp();
-            var ok = Interop.NativeHeaps.Trim();
-            Log.Info($"TMP trim {ok} {Stopwatch.GetElapsedTime(t).TotalMilliseconds:0.0} ms");
-        }
+        Interop.NativeHeaps.Trim(); // under 2 ms; without it up to 10 MB of freed drawing memory stayed committed (D-202)
     }
 
     // ---- drawing resources ----
