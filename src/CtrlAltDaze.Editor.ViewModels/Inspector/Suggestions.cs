@@ -53,8 +53,23 @@ public sealed partial class ScreenCheckViewModel(string title, string caption, s
 }
 
 /// <summary>One key of an ordered list (android.keys): "home, 1 of 3".</summary>
-public sealed record KeyTokenViewModel(string Text, int Index, int Count) : IMovableRow
+/// <remarks>A row stays for its place and is filled again: made anew, Undo would drop the focus into "Add a key", whose list then opens over the rows.</remarks>
+public sealed partial class KeyTokenViewModel : ObservableObject, IMovableRow
 {
+    public KeyTokenViewModel(string text, int index, int count) => (Text, Index, Count) = (text, index, count);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Label), nameof(MoveName), nameof(RemoveName), nameof(AutomationName))]
+    public partial string Text { get; private set; }
+
+    public int Index { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanMove), nameof(AutomationName))]
+    public partial int Count { get; private set; }
+
+    internal void Load(string text, int count) => (Text, Count) = (text, count);
+
     /// <summary>The list it belongs to, for the row's remove and move keys.</summary>
     public ParamFieldViewModel? Owner { get; init; }
 

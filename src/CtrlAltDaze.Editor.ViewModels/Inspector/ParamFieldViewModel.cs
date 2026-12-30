@@ -661,9 +661,15 @@ public sealed partial class ParamFieldViewModel : ObservableObject
     {
         if (!IsTokenList)
             return;
-        Tokens.Clear();
+        while (Tokens.Count > _items.Count)
+            Tokens.RemoveAt(Tokens.Count - 1);
         for (var i = 0; i < _items.Count; i++)
-            Tokens.Add(new KeyTokenViewModel(ItemLabel(_items[i]), i, _items.Count) { Owner = this });
+        {
+            if (i < Tokens.Count)
+                Tokens[i].Load(ItemLabel(_items[i]), _items.Count);
+            else
+                Tokens.Add(new KeyTokenViewModel(ItemLabel(_items[i]), i, _items.Count) { Owner = this });
+        }
     }
 
     private (Flow Flow, string StepId)? _values;

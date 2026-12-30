@@ -2505,6 +2505,6 @@ Status: accepted (user, 2026-12-30). Supersedes "never activates" of D-055 and, 
 ## D-200 · 2026-12-30 · Lists in the side panel whose order counts drag by a handle, written once on letting go
 The user asked for draggable menu options; built for every ordered list there (Show menu's flows, keys to send). The handle, Alt+Up/Down and its menu are D-197's.
 **Decision:** `RowDrag` only shifts the rows' pictures while dragging; letting go is one move and one Undo, Escape puts the row back.
-- **Why not move live like `AnswerTable`:** that one is in a window, where all edits are one Undo and rows are filled in place. In the panel each passed row would be an Undo step, and its rows are made anew on every change, which takes the handle away mid-drag.
+- **Why not move live like `AnswerTable`:** that one is in a window, where all edits are one Undo and rows are filled in place. In the panel each passed row would be an Undo step, and a menu's rows are made anew on every change, which takes the handle away mid-drag.
 - **Why not ListView's CanReorderItems:** it reorders the collection, which here is refilled from the flow (D-197).
 - Revisit if: the panel's lists move to windows; then use one way for both.

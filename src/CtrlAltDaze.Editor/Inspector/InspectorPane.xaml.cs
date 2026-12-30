@@ -267,11 +267,12 @@ public sealed partial class InspectorPane : UserControl
         MoveRow(list, row, e.Key == VirtualKey.Up ? -1 : 1, button.Name);
     }
 
-    /// <summary>Moves the row; the rows are made anew, so the focus goes to the same button of its new place to allow another move.</summary>
+    /// <summary>Moves the row; a row is made anew or stays for its place, so the focus goes to the same button of its new place to allow another move.</summary>
     private void MoveRow(ItemsControl list, IMovableRow row, int by, string button)
     {
         if (_viewModel is not { CanEdit: true })
             return; // a run that began during the drag locks the flow: the rows would show an order that isn't kept
+        var label = row.Label; // a row that is filled again has another one after the move
         var to = row.Move(by);
         if (to == row.Index)
             return;
@@ -280,7 +281,7 @@ public sealed partial class InspectorPane : UserControl
             list.UpdateLayout();
             if (list.ContainerFromIndex(to) is { } made)
                 AnswerTable.Named(made, button)?.Focus(FocusState.Programmatic);
-            RowDrag.Announce(list, row.Label, to, row.Count);
+            RowDrag.Announce(list, label, to, row.Count);
         });
     }
 

@@ -353,6 +353,12 @@ public sealed partial class ShellWindow
                 ViewModel.Editor!.Undo();
                 await Settle();
                 Say($"{step}: one Undo put it back: [{Order()}]", Order() == was && Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+                if (step == "keys")
+                {
+                    var after = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot) as FrameworkElement;
+                    Say($"keys: Undo leaves the focus on a handle: [{after?.Name}]", after is Button { Name: "MoveButton" });
+                    Say("keys: Undo opens no list over the rows", !Under<AutoSuggestBox>(InspectorPaneControl).Any(b => b.IsSuggestionListOpen));
+                }
             }
 
             // "Run flow" (D-198): a choice shows only its settings and gives them back, both rows open it, Cancel and one Undo.

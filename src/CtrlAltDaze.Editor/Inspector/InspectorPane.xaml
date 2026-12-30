@@ -153,18 +153,18 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vmi:KeyTokenViewModel">
                                                 <Grid ColumnSpacing="8" Padding="2" CornerRadius="{StaticResource ControlCornerRadius}"
-                                                      Background="{ThemeResource ControlFillColorSecondaryBrush}" AutomationProperties.Name="{x:Bind AutomationName}">
+                                                      Background="{ThemeResource ControlFillColorSecondaryBrush}" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <Button x:Name="MoveButton" Tag="{x:Bind}" Visibility="{x:Bind CanMove}" Loaded="OnRowHandleLoaded" KeyDown="OnRowKeyDown" ManipulationMode="None" Style="{StaticResource SubtleIconButton}"
-                                                            AutomationProperties.Name="{x:Bind MoveName}" AutomationProperties.HelpText="Alt+Up or Alt+Down moves it" ToolTipService.ToolTip="Drag it, or press Alt+Up or Alt+Down">
+                                                    <Button x:Name="MoveButton" Tag="{x:Bind}" Visibility="{x:Bind CanMove, Mode=OneWay}" Loaded="OnRowHandleLoaded" KeyDown="OnRowKeyDown" ManipulationMode="None" Style="{StaticResource SubtleIconButton}"
+                                                            AutomationProperties.Name="{x:Bind MoveName, Mode=OneWay}" AutomationProperties.HelpText="Alt+Up or Alt+Down moves it" ToolTipService.ToolTip="Drag it, or press Alt+Up or Alt+Down">
                                                         <FontIcon Glyph="&#xE76F;" FontSize="14" />
                                                     </Button>
-                                                    <TextBlock Grid.Column="1" Text="{x:Bind Text}" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
-                                                    <Button x:Name="RemoveButton" Grid.Column="2" Tag="{x:Bind}" Click="OnRemoveRow" KeyDown="OnRowKeyDown" AutomationProperties.Name="{x:Bind RemoveName}"
+                                                    <TextBlock Grid.Column="1" Text="{x:Bind Text, Mode=OneWay}" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
+                                                    <Button x:Name="RemoveButton" Grid.Column="2" Tag="{x:Bind}" Click="OnRemoveRow" KeyDown="OnRowKeyDown" AutomationProperties.Name="{x:Bind RemoveName, Mode=OneWay}"
                                                             ToolTipService.ToolTip="Remove (Alt+Up or Alt+Down moves it)" Style="{StaticResource SubtleIconButton}">
                                                         <FontIcon Glyph="&#xE711;" FontSize="14" />
                                                     </Button>

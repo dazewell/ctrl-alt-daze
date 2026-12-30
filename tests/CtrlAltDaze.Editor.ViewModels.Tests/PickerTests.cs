@@ -209,6 +209,12 @@ public sealed class PickerTests : IDisposable
         Assert.Equal(2, field.Tokens[0].Move(+2));
         Assert.Equal(["dpad_down", "back", "home"], Items("keys", "keys"));
         field.Tokens[2].Remove();
+
+        var row = field.Tokens[0];
+        field.MoveToken(row, +1);
+        Assert.Same(row, field.Tokens[0]); // rows stay, so the focus does too
+        Assert.Equal("back, 1 of 2", row.AutomationName);
+        field.MoveToken(row, +1);
         Assert.False(new KeyTokenViewModel("home", 0, 1).CanMove);
 
         Assert.Equal(["dpad_down", "back"], Items("keys", "keys"));
