@@ -315,9 +315,16 @@ public sealed class MenuModel : IDisposable
     {
         lock (_lock)
         {
-            // An input may have restarted the deadline after this callback was queued.
-            if (_done || _time.GetTimestamp() < _deadline)
+            if (_done)
                 return;
+            // Not due yet: an input restarted the deadline after this callback was queued, or the timer rang a few ms early
+            // (it goes by a coarser clock). Set it again: without that the menu stayed open for good.
+            var left = _deadline - _time.GetTimestamp();
+            if (left > 0)
+            {
+                _timer.Change(TimeSpan.FromMilliseconds(Math.Ceiling(left * 1000d / _time.TimestampFrequency)), Timeout.InfiniteTimeSpan);
+                return;
+            }
             Finish(new MenuOutcome(null, MenuCloseReason.TimedOut));
         }
         Raise();
@@ -341,5 +348,13 @@ public sealed class MenuModel : IDisposable
             Completed?.Invoke(completed);
     }
 
-    public void Dispose() => _timer.Dispose();
+    /// <summary>Final, also for a timer callback already on its way: it must not set the timer again.</summary>
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            _done = true;
+            _timer.Dispose();
+        }
+    }
 }

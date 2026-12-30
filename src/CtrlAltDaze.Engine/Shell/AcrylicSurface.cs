@@ -303,6 +303,7 @@ internal abstract unsafe class AcrylicSurface : IDisposable
         OnHidden();
         // Back to the idle footprint: no factory, target or layout outlives a showing.
         ReleaseGraphics();
+        Interop.NativeHeaps.Trim(); // under 2 ms; without it up to 10 MB of freed drawing memory stayed committed (D-202)
     }
 
     // ---- drawing resources ----

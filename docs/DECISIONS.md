@@ -2514,3 +2514,10 @@ The user asked for draggable menu options; built for every ordered list there (S
 - **Why:** the 1 ms tick could freeze the whole engine (X-028). Without it the new timer kept 16 ms: median 16.2 to 16.3 ms, 95 % under 17 ms, idle and under full load (ZenBoo, 3,600 ticks each), and no create or set call took over 1 ms. 180 menus in a live AOT build never stalled, but main didn't either that day, so the evidence for the cause is X-028's snapshots.
 - **Why not only move the call off the message thread:** Windows holds one lock per process around it, so any thread stuck there blocks the next, and the pad's thread would still stall.
 - Revisit if: a snapshot shows the engine stuck in a waitable timer call.
+
+## D-202 · 2026-12-30 · The engine collects garbage at 1 MB and returns freed native memory after each window
+**Decision:** `System.GC.Gen0MaxBudget` = 1 MB in the engine's project file, and `NativeHeaps.Trim` (`HeapSetInformation`, `HeapOptimizeResources`, all heaps) when a menu or pop-up is hidden. CI runs `scripts/tests/engine-memory.ps1`.
+- **Why:** memory grew by ~18 MB over 240 menus (ZenBoo). Two causes, neither a leak. With concurrent GC off, .NET's first collection waits for ~80 % of the CPU's L3 cache in garbage, so any run adds to it and the size depends on the CPU. And the process's heaps kept freed drawing memory (Direct2D, DirectWrite) committed, 3 to 10 MB in jumps.
+- **Measured** (GitHub Windows runners, AOT, private MB at start / 240 / 600 menus): neither 7.0 / 36.5 / not run; budget only 6.7 / 12.0 to 18.1 / 16.7 to 18.5; both 6.7 / 9.0 / 9.3. A trim takes 0.7 ms, worst 1.5 of 1,200. The menu is again well inside D-036's +6.5 MB.
+- **Why not `GC.Collect` when idle:** it needs a timer or a hook on every end of work. **Why not 256 KB:** no better (the .NET heap stayed at 2 MB either way), more collections.
+- Revisit if: the engine gets work that allocates a lot at once, where 1 MB means many small collections.

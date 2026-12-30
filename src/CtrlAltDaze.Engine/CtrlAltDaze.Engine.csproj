@@ -19,6 +19,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- .NET otherwise waits for about 80 % of the CPU's L3 cache in garbage before its first collection, so memory grew
+         by ~18 MB over many menus. Bytes; decimal here, hex in DOTNET_GCGen0MaxBudget (D-202, scripts/tests/engine-memory.ps1). -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="1048576" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
   </ItemGroup>
 

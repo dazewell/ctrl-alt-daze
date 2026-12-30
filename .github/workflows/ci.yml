@@ -43,6 +43,10 @@ jobs:
       - name: Pack (Velopack)
         shell: pwsh
         run: ./scripts/pack.ps1
+      # Runs must not leave garbage behind in the idle engine (D-202): only the built AOT engine has its GC settings.
+      - name: Engine memory after runs
+        shell: pwsh
+        run: ./scripts/tests/engine-memory.ps1
       # A major update must never install without a yes (D-170); a mistake there can't be undone on users' PCs.
       - name: Update rehearsal
         shell: pwsh
