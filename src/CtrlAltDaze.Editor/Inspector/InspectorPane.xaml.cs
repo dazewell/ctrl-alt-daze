@@ -247,27 +247,41 @@ public sealed partial class InspectorPane : UserControl
             _ = _viewModel.UseScreensOnNowAsync(field);
     }
 
-    private void OnRemoveFlow(object sender, RoutedEventArgs e)
+    // ---- Rows whose order counts: a menu's flows, the keys to send ----
+
+    private void OnRemoveRow(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is FlowTokenViewModel { Owner: { } field } token)
-            field.RemoveFlow(token);
+        if ((sender as FrameworkElement)?.Tag is IMovableRow row)
+            row.Remove();
     }
 
-    private void OnFlowKeyDown(object sender, KeyRoutedEventArgs e)
+    private void OnRowHandleLoaded(object sender, RoutedEventArgs e) => RowDrag.Wire((Button)sender, (list, row, by) => MoveRow(list, row, by, "MoveButton"));
+
+    private void OnRowKeyDown(object sender, KeyRoutedEventArgs e)
     {
         var alt = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu)
             .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-        if (!alt || e.Key is not (VirtualKey.Up or VirtualKey.Down) || (sender as FrameworkElement)?.Tag is not FlowTokenViewModel { Owner: { } field } token)
+        if (!alt || e.Key is not (VirtualKey.Up or VirtualKey.Down) || sender is not Button { Tag: IMovableRow row } button || Ancestor<ItemsControl>(button) is not { } list)
             return;
-        var list = Ancestor<ItemsControl>((DependencyObject)sender);
-        var by = e.Key == VirtualKey.Up ? -1 : 1;
-        field.MoveFlow(token, by);
         e.Handled = true;
+        MoveRow(list, row, e.Key == VirtualKey.Up ? -1 : 1, button.Name);
+    }
+
+    /// <summary>Moves the row; a row is made anew or stays for its place, so the focus goes to the same button of its new place to allow another move.</summary>
+    private void MoveRow(ItemsControl list, IMovableRow row, int by, string button)
+    {
+        if (_viewModel is not { CanEdit: true })
+            return; // a run that began during the drag locks the flow: the rows would show an order that isn't kept
+        var label = row.Label; // a row that is filled again has another one after the move
+        var to = row.Move(by);
+        if (to == row.Index)
+            return;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            list?.UpdateLayout();
-            if (list?.ContainerFromIndex(token.Index + by) is DependencyObject row && Descendant<Button>(row) is { } remove)
-                remove.Focus(FocusState.Keyboard);
+            list.UpdateLayout();
+            if (list.ContainerFromIndex(to) is { } made)
+                AnswerTable.Named(made, button)?.Focus(FocusState.Programmatic);
+            RowDrag.Announce(list, label, to, row.Count);
         });
     }
 
@@ -280,47 +294,11 @@ public sealed partial class InspectorPane : UserControl
         }
     }
 
-    private void OnRemoveToken(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is KeyTokenViewModel { Owner: { } field } token)
-            field.RemoveToken(token);
-    }
-
-    private void OnTokenKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        var alt = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu)
-            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-        if (!alt || e.Key is not (VirtualKey.Up or VirtualKey.Down) || (sender as FrameworkElement)?.Tag is not KeyTokenViewModel { Owner: { } field } token)
-            return;
-        var list = Ancestor<ItemsControl>((DependencyObject)sender);
-        var to = token.Index + (e.Key == VirtualKey.Up ? -1 : 1);
-        field.MoveToken(token, e.Key == VirtualKey.Up ? -1 : 1);
-        e.Handled = true;
-        // The rows are rebuilt, so the focused × is gone: focus the moved key's × to allow another move.
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-        {
-            list?.UpdateLayout();
-            if (list?.ContainerFromIndex(to) is DependencyObject row && Descendant<Button>(row) is { } remove)
-                remove.Focus(FocusState.Keyboard);
-        });
-    }
-
-    private static T? Ancestor<T>(DependencyObject? node) where T : class
+    internal static T? Ancestor<T>(DependencyObject? node) where T : class
     {
         while (node is not null and not T)
             node = VisualTreeHelper.GetParent(node);
         return node as T;
-    }
-
-    private static T? Descendant<T>(DependencyObject node) where T : class
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
-        {
-            var child = VisualTreeHelper.GetChild(node, i);
-            if ((child as T ?? Descendant<T>(child)) is { } found)
-                return found;
-        }
-        return null;
     }
 
     // A ComboBox whose items were rebuilt while its selection was being committed ends up empty although the view model

@@ -2,8 +2,6 @@ using CtrlAltDaze.Editor.ViewModels.Inspector;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -76,10 +74,7 @@ internal sealed partial class AnswerTable : UserControl
         if (to == row.Index)
             return;
         Focus(to, string.IsNullOrEmpty(control) ? MoveButtonName : control);
-        // The focus lands on the same name, which says nothing about the place.
-        var peer = FrameworkElementAutomationPeer.FromElement(RowsList) ?? FrameworkElementAutomationPeer.CreatePeerForElement(RowsList);
-        peer?.RaiseNotificationEvent(AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.MostRecent,
-            $"{Table.Rows[to].Text}, now {to + 1} of {Table.Rows.Count}", "AnswerMoved");
+        RowDrag.Announce(RowsList, Table.Rows[to].Text, to, Table.Rows.Count);
     }
 
     private const string MoveButtonName = "MoveButton";
@@ -146,20 +141,12 @@ internal sealed partial class AnswerTable : UserControl
         return Table.Rows.Count - 1;
     }
 
-    /// <summary>A click without a drag: the same two moves, for whoever can't drag and has no Alt key at hand.</summary>
     private void OnHandleClick(object sender, RoutedEventArgs e)
     {
         // A drag that ends on the handle clicks it too.
         if (_hasMoved || sender is not Button { Tag: AnswerRowViewModel row } handle)
             return;
-        var menu = new MenuFlyout();
-        foreach (var (text, key, by, can) in new[] { ("Move up", "Alt+Up", -1, row.Index > 0), ("Move down", "Alt+Down", 1, row.Index < Table.Rows.Count - 1) })
-        {
-            var item = new MenuFlyoutItem { Text = text, KeyboardAcceleratorTextOverride = key, IsEnabled = can };
-            item.Click += (_, _) => Move(row, by, MoveButtonName);
-            menu.Items.Add(item);
-        }
-        menu.ShowAt(handle);
+        RowDrag.ShowMenu(handle, row.Index, Table.Rows.Count, by => Move(row, by, MoveButtonName));
     }
 
     // ---- The rest of a row ----
@@ -193,7 +180,7 @@ internal sealed partial class AnswerTable : UserControl
             box.SelectAll();
     });
 
-    private static Control? Named(DependencyObject parent, string name)
+    internal static Control? Named(DependencyObject parent, string name)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {

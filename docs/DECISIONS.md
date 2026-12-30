@@ -2501,3 +2501,10 @@ Status: accepted (user, 2026-12-30). Supersedes "never activates" of D-055 and, 
 - **Refused by the foreground lock** (a menu opened by a schedule while the user types elsewhere): the menu works as before D-199. No way around the lock is tried.
 - **Why not HidHide:** driver and admin (D-008), its FAQ calls hiding XInput pads "not reliable", and a pad must be reconnected to be hidden. Why not `XInputEnable(FALSE)`: our own process only. Why not GameInput's exclusive input: hides from GameInput readers only.
 - Revisit if: games that pause or minimize make it worse than the leak (then a setting on the step).
+
+## D-200 · 2026-12-30 · Lists in the side panel whose order counts drag by a handle, written once on letting go
+The user asked for draggable menu options; built for every ordered list there (Show menu's flows, keys to send). The handle, Alt+Up/Down and its menu are D-197's.
+**Decision:** `RowDrag` only shifts the rows' pictures while dragging; letting go is one move and one Undo, Escape puts the row back.
+- **Why not move live like `AnswerTable`:** that one is in a window, where all edits are one Undo and rows are filled in place. In the panel each passed row would be an Undo step, and a menu's rows are made anew on every change, which takes the handle away mid-drag.
+- **Why not ListView's CanReorderItems:** it reorders the collection, which here is refilled from the flow (D-197).
+- Revisit if: the panel's lists move to windows; then use one way for both.

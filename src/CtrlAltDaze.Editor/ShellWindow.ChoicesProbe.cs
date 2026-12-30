@@ -92,8 +92,12 @@ public sealed partial class ShellWindow
             DependencyObject? at = InspectorPaneControl.OpenWindow;
             while (at is not null and not ContentDialog)
                 at = VisualTreeHelper.GetParent(at);
-            if (at is not ContentDialog dialog)
-                return;
+            if (at is ContentDialog dialog)
+                await PictureOf(dialog, name);
+        }
+
+        async Task PictureOf(FrameworkElement dialog, string name)
+        {
             var theme = dialog.RequestedTheme;
             foreach (var each in new[] { ElementTheme.Dark, ElementTheme.Light })
             {
@@ -314,6 +318,48 @@ public sealed partial class ShellWindow
             ViewModel.Editor!.Undo();
             await Settle();
             Say("one Undo took the value back", Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+
+            // Rows dragged in the side panel (D-200): they change places on letting go, as one Undo; Escape's way changes nothing.
+            panel = await Open("menu");
+            before = ViewModel.Editor!.Flow;
+            foreach (var step in new[] { "show", "keys" })
+            {
+                await Pick(step);
+                List<Button> Handles() => [.. Under<Button>(InspectorPaneControl).Where(b => b.Name == "MoveButton" && InView(b))];
+                string Order() => string.Join(", ", Handles().Select(b => ((IMovableRow)b.Tag).Label));
+                async Task Drag(int row, int places, bool keep)
+                {
+                    var handles = Handles();
+                    var height = handles[1].TransformToVisual(handles[0]).TransformPoint(default).Y;
+                    var drag = Inspector.RowDrag.Of(handles[row]) ?? throw new InvalidOperationException("The handle doesn't drag");
+                    Say($"{step}: row {row + 1} can be dragged", drag.Begin());
+                    drag.To(places * height);
+                    if (keep)
+                        await PictureOf(InspectorPaneControl, "drag-" + step);
+                    drag.End(keep);
+                    await Settle();
+                }
+                var was = Order();
+                var names = was.Split(", ");
+                Say($"{step}: its rows have handles: [{was}]", names.Length == 3);
+                await Drag(2, -2, keep: false);
+                Say($"{step}: a drag given up changes nothing: [{Order()}]", Order() == was && Equals(ViewModel.Editor!.Flow, before));
+                await Drag(2, -2, keep: true);
+                var wanted = $"{names[2]}, {names[0]}, {names[1]}";
+                Say($"{step}: the last row dragged to the top: [{Order()}]", Order() == wanted && !Equals(ViewModel.Editor!.Flow, before));
+                var button = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot) as Button;
+                Say($"{step}: the focus went along: [{(button?.Tag as IMovableRow)?.Label}]", button is { Name: "MoveButton", Tag: IMovableRow { Index: 0 } });
+                Say($"{step}: no row is left out of place", Handles().Select(b => b.TransformToVisual(InspectorPaneControl).TransformPoint(default).Y).ToList() is var tops && tops.SequenceEqual(tops.Order()));
+                ViewModel.Editor!.Undo();
+                await Settle();
+                Say($"{step}: one Undo put it back: [{Order()}]", Order() == was && Equals(ViewModel.Editor!.Flow, before) && !ViewModel.Editor!.CanUndo);
+                if (step == "keys")
+                {
+                    var after = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot) as FrameworkElement;
+                    Say($"keys: Undo leaves the focus on a handle: [{after?.Name}]", after is Button { Name: "MoveButton" });
+                    Say("keys: Undo opens no list over the rows", !Under<AutoSuggestBox>(InspectorPaneControl).Any(b => b.IsSuggestionListOpen));
+                }
+            }
 
             // "Run flow" (D-198): a choice shows only its settings and gives them back, both rows open it, Cancel and one Undo.
             panel = await Open("calls");

@@ -5,10 +5,21 @@ using CtrlAltDaze.Core.Validation;
 namespace CtrlAltDaze.Editor.ViewModels.Inspector;
 
 /// <summary>One flow of the menu's list (UX §5.4, DESIGN §3.7): glyph + name, and #38 / #40 when it can't be offered.</summary>
-public sealed record FlowTokenViewModel(string Id, string Name, string Glyph, string Caption, string? Problem, int Index, int Count)
+public sealed record FlowTokenViewModel(string Id, string Name, string Glyph, string Caption, string? Problem, int Index, int Count) : IMovableRow
 {
     /// <summary>The list it belongs to, for the row's remove and move keys.</summary>
     public ParamFieldViewModel? Owner { get; init; }
+
+    public string Label => Name;
+
+    /// <summary>One row alone has nowhere to go, so it shows no handle.</summary>
+    public bool CanMove => Count > 1;
+
+    public string MoveName => $"Move {Name}";
+
+    public int Move(int by) => Owner?.MoveFlow(this, by) ?? Index;
+
+    public void Remove() => Owner?.RemoveFlow(this);
 
     public bool IsMissing => Caption == FlowTokens.Gone;
 
