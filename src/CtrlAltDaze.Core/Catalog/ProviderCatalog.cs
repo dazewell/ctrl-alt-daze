@@ -367,7 +367,7 @@ public static class ProviderCatalog
             Ref("device", "Android device", LibraryKind.Android),
             new("keys", ParamKind.TextList, "Keys")
             {
-                Required = true, Help = "Sent in order. Alt+Up or Alt+Down on a key's × moves it.",
+                Required = true, Help = "Sent in order. Drag a key by its handle, or press Alt+Up or Alt+Down on it, to move it.",
                 Suggest = ParamSuggest.Static("androidKeys", AndroidKeys.Names), Ordered = true,
             },
         ])
@@ -535,7 +535,7 @@ public static class ProviderCatalog
             new("keys", ParamKind.TextList, "Keys")
             {
                 Required = true, Ordered = true, RecordsKeys = true, Suggest = ParamSuggest.Static("pcKeys", Input.KeyChord.Examples),
-                Help = "Pressed in order, like Ctrl+Shift+M, F11 or Enter. Alt+Up or Alt+Down on a key's × moves it.",
+                Help = "Pressed in order, like Ctrl+Shift+M, F11 or Enter. Drag a key by its handle, or press Alt+Up or Alt+Down on it, to move it.",
             },
             new("program", ParamKind.Text, "Send to")
             {
