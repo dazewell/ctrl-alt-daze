@@ -28,18 +28,69 @@ public sealed class MenuModelTests : IDisposable
     private static readonly PadReading Up = new(GamepadButtons.None);
 
     [Fact]
-    public void ListMovesAndStopsAtTheEnds()
+    public void ListMovesAndGoesRoundAtTheEnds()
     {
         using var m = Menu(3);
         Assert.Equal(0, m.Focus);
         m.KeyMove(MenuDirection.Up);
+        Assert.Equal(2, m.Focus);
+        m.KeyMove(MenuDirection.Down);
+        Assert.Equal(0, m.Focus);
+        m.KeyMove(MenuDirection.Previous);
+        Assert.Equal(2, m.Focus);
+        m.KeyMove(MenuDirection.Next);
         Assert.Equal(0, m.Focus);
         m.KeyMove(MenuDirection.Down);
-        m.KeyMove(MenuDirection.Down);
-        m.KeyMove(MenuDirection.Down);
+        Assert.Equal(1, m.Focus);
+        m.KeyMove(MenuDirection.Left); // a list has one column
+        m.KeyMove(MenuDirection.Right);
+        Assert.Equal(1, m.Focus);
+    }
+
+    [Fact]
+    public void DpadAndStickGoRoundAtTheEnds()
+    {
+        using var m = Menu(3);
+        m.Pad(Press(GamepadButtons.Up));
         Assert.Equal(2, m.Focus);
-        m.KeyMove(MenuDirection.Left);
-        Assert.Equal(2, m.Focus);
+        m.Pad(Up);
+        m.Pad(new PadReading(GamepadButtons.None, 0, -0.9f));
+        Assert.Equal(0, m.Focus);
+    }
+
+    [Fact]
+    public void HoldingADirectionKeepsGoingRound()
+    {
+        using var m = Menu(2);
+        m.Pad(Press(GamepadButtons.Down));
+        Assert.Equal(1, m.Focus);
+        _time.Advance(MenuModel.RepeatDelay);
+        m.Pad(Press(GamepadButtons.Down));
+        Assert.Equal(0, m.Focus);
+        _time.Advance(MenuModel.RepeatInterval);
+        m.Pad(Press(GamepadButtons.Down));
+        Assert.Equal(1, m.Focus);
+    }
+
+    [Fact]
+    public void GoingRoundStopsOnAChoiceThatIsOff()
+    {
+        using var m = new MenuModel([Item("a"), Item("b"), Item("c", MenuItemState.TurnedOff)], MenuLayout.List, TimeSpan.FromSeconds(30), _time);
+        m.KeyMove(MenuDirection.Up);
+        Assert.Equal(2, m.Focus); // its reason can be read
+    }
+
+    [Theory]
+    [InlineData(MenuLayout.List)]
+    [InlineData(MenuLayout.Grid)]
+    public void ASingleChoiceKeepsTheFocus(MenuLayout layout)
+    {
+        using var m = Menu(1, layout);
+        foreach (var direction in Enum.GetValues<MenuDirection>())
+        {
+            m.KeyMove(direction);
+            Assert.Equal(0, m.Focus);
+        }
     }
 
     [Theory]
@@ -56,28 +107,28 @@ public sealed class MenuModelTests : IDisposable
         Assert.Equal(columns, m.Columns);
     }
 
-    [Fact]
-    public void GridMovesInTwoDimensionsWithoutWrap()
+    [Theory] // 5 choices, 3 columns: [0 1 2] [3 4]
+    [InlineData(0, MenuDirection.Right, 1)]
+    [InlineData(2, MenuDirection.Right, 0)]
+    [InlineData(0, MenuDirection.Left, 2)]
+    [InlineData(4, MenuDirection.Right, 3)] // the short row goes round within itself
+    [InlineData(3, MenuDirection.Left, 4)]
+    [InlineData(0, MenuDirection.Down, 3)]
+    [InlineData(3, MenuDirection.Down, 0)]
+    [InlineData(4, MenuDirection.Down, 1)]
+    [InlineData(0, MenuDirection.Up, 3)]
+    [InlineData(3, MenuDirection.Up, 0)]
+    [InlineData(2, MenuDirection.Down, 4)] // column 2 is missing in the last row: its last choice
+    [InlineData(2, MenuDirection.Up, 4)]
+    [InlineData(2, MenuDirection.Next, 3)]
+    [InlineData(4, MenuDirection.Next, 0)]
+    [InlineData(0, MenuDirection.Previous, 4)]
+    public void GridGoesRoundWithinItsRowsAndColumns(int from, MenuDirection direction, int to)
     {
-        using var m = Menu(5, MenuLayout.Grid); // 3 columns: [0 1 2] [3 4]
-        m.KeyMove(MenuDirection.Right);
-        m.KeyMove(MenuDirection.Right);
-        m.KeyMove(MenuDirection.Right);
-        Assert.Equal(2, m.Focus);
-        m.KeyMove(MenuDirection.Down); // column 2 is missing in row 2: last item
-        Assert.Equal(4, m.Focus);
-        m.KeyMove(MenuDirection.Down);
-        Assert.Equal(4, m.Focus);
-        m.KeyMove(MenuDirection.Right);
-        Assert.Equal(4, m.Focus);
-        m.KeyMove(MenuDirection.Left);
-        m.KeyMove(MenuDirection.Left);
-        m.KeyMove(MenuDirection.Left);
-        Assert.Equal(3, m.Focus);
-        m.KeyMove(MenuDirection.Up);
-        Assert.Equal(0, m.Focus);
-        m.KeyMove(MenuDirection.Up);
-        Assert.Equal(0, m.Focus);
+        using var m = Menu(5, MenuLayout.Grid, last: $"f{from + 1}");
+        Assert.Equal(from, m.Focus);
+        m.KeyMove(direction);
+        Assert.Equal(to, m.Focus);
     }
 
     [Fact]

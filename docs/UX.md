@@ -347,7 +347,8 @@ changing anyway). The slot rule above is for standalone status and buttons, not 
   the foreground window's monitor. **List** (default) 400 DIP wide (Large 560): title row (Subtitle, Large: Title) with
   a Caption "4 choices"; rows 56 (Large 72), glyph 24 (32) in a 40 (48) square, name Body one line, state caption right
   ("Running", "Needs fixing", "Turned off"); scrolls under work-area height − 48. **Grid** tiles 136×112 (Large 184×152),
-  glyph 32 (48) over a two-line name; 1–3 items one row, 4 → 2×2, 5–9 → 3 columns, 10–12 → 4; moves in 2D, no wrap.
+  glyph 32 (48) over a two-line name; 1–3 items one row, 4 → 2×2, 5–9 → 3 columns, 10–12 → 4; moves in 2D.
+  Moving past an end goes round (D-203): a list from last to first and back, a grid within the focused row or column.
   Focus = accent fill, on-accent text, 2-DIP two-tone ring, semibold name; slides in 120 ms (animations off: instant);
   hover = subtle fill; high contrast: Highlight fill, 3-DIP ring. Never colour alone. An off choice can be focused (its
   reason reads) but A/Enter only shakes it. Hint row (Caption) follows the last input: pad "Ⓐ Run  Ⓑ Close", keys
