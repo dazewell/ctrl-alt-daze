@@ -245,30 +245,30 @@ public sealed class MenuModel : IDisposable
         MoveFocus(direction);
     }
 
+    /// <summary>Every direction goes round (D-203): a list end to end, a grid within the focused column or row.</summary>
     private void MoveFocus(MenuDirection direction)
     {
         var count = Items.Count;
         if (count == 0)
             return;
-        var target = direction switch
+        var column = Focus % Columns;
+        var rowStart = Focus - column;
+        var rowLength = Math.Min(Columns, count - rowStart); // the last row can be partly filled
+        var lastRowStart = (count - 1) / Columns * Columns;
+        Focus = direction switch
         {
             MenuDirection.First => 0,
             MenuDirection.Last => count - 1,
-            MenuDirection.Next => Focus + 1,
-            MenuDirection.Previous => Focus - 1,
-            MenuDirection.Up => Focus - Columns,
-            MenuDirection.Down => Below(),
-            MenuDirection.Left => Columns > 1 && Focus % Columns > 0 ? Focus - 1 : Focus,
-            _ => Columns > 1 && Focus % Columns < Columns - 1 ? Focus + 1 : Focus,
+            MenuDirection.Next => (Focus + 1) % count,
+            MenuDirection.Previous => (Focus + count - 1) % count,
+            MenuDirection.Up => InColumn(rowStart == 0 ? lastRowStart : rowStart - Columns),
+            MenuDirection.Down => InColumn(rowStart == lastRowStart ? 0 : rowStart + Columns),
+            MenuDirection.Left => rowStart + (column + rowLength - 1) % rowLength,
+            _ => rowStart + (column + 1) % rowLength,
         };
-        Focus = Math.Clamp(target, 0, count - 1);
 
-        // A partly filled last row: down from a column it lacks lands on its last item.
-        int Below()
-        {
-            var next = Focus + Columns;
-            return next < count ? next : Focus / Columns < (count - 1) / Columns ? count - 1 : Focus;
-        }
+        // A partly filled last row: a column it lacks lands on its last item.
+        int InColumn(int row) => Math.Min(row + column, count - 1);
     }
 
     private bool ActivateFocus()

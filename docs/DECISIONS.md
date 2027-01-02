@@ -2521,3 +2521,10 @@ The user asked for draggable menu options; built for every ordered list there (S
 - **Measured** (GitHub Windows runners, AOT, private MB at start / 240 / 600 menus): neither 7.0 / 36.5 / not run; budget only 6.7 / 12.0 to 18.1 / 16.7 to 18.5; both 6.7 / 9.0 / 9.3. A trim takes 0.7 ms, worst 1.5 of 1,200. The menu is again well inside D-036's +6.5 MB.
 - **Why not `GC.Collect` when idle:** it needs a timer or a hook on every end of work. **Why not 256 KB:** no better (the .NET heap stayed at 2 MB either way), more collections.
 - Revisit if: the engine gets work that allocates a lot at once, where 1 MB means many small collections.
+
+## D-203 · 2027-01-01 · Moving past the end of a menu goes round, in every menu and with every input
+Status: accepted (user, 2027-01-01). Supersedes "no wrap" of the M12 design.
+**Decision:** up on the first choice goes to the last, and back. It lives in `MenuModel`, so flow menus and questions, D-pad, stick and keys all do it. A grid goes round within the focused row or column; Tab and Shift+Tab go round all choices. Holding a direction keeps going round.
+- **Why not on to the next row at a grid's edge:** up and down stay in the column, so left and right stay in the row; Tab already reads all tiles in order.
+- **Why no setting:** the old stop at the ends did nothing useful with the press.
+- Revisit if: people overshoot when holding a direction (then let only a new press go round).
